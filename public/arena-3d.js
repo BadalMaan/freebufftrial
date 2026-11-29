@@ -16,8 +16,9 @@ const CHAR_FILES = {
   reaper:   { url: '/models/kratos-hd.glb?v=2',                        height: 5.20 }
 };
 
+
 // Six different bodies at six different sizes: the ogre towers over the rest,
-// the spider is the lightest and shortest, the monster is the widest.
+// the spider is the lightest and shortest.
 const LOOKS = {
   giant:   { model: 'giant',   height: 5.20 },
   wizard:  { model: 'wizard',  height: 4.98 },
@@ -64,8 +65,11 @@ const STYLES = {
 // for the four new champions, lowercase names for the ogre and the knight).
 const RIG_SLOTS = {
   pelvis: [/^Hips$/, /pelvis/i],
-  spineA: [/^Spine02$/, /^spine1$/],
-  spineB: [/^Spine01$/, /^spine2$/],
+  // Mixamo scans name the stack Spine, Spine1, Spine2 (no zero padding); the
+  // Blender exports use spine1/spine2. Both families have to answer, or the
+  // spider and superhero lose every torso bend in the movelist.
+  spineA: [/^Spine02$/, /^Spine2$/, /^spine1$/],
+  spineB: [/^Spine01$/, /^Spine1$/, /^spine2$/],
   spineC: [/^Spine$/, /^chest$/],
   neck:   [/^neck$/i],
   head:   [/^Head$/i],
@@ -91,6 +95,9 @@ const STANCE = {
   wizard:    { spineB: [-.02, 0, 0], armL: [-.16, 0, -.30], armR: [-.20, 0, .18], head: [-.02, 0, 0] },
   soldier:   { spineB: [.03, -.05, 0], armL: [-.16, 0, -.14], armR: [-.28, 0, .10], foreR: [-.55, 0, 0], head: [0, -.04, 0] },
   superhero: { spineB: [-.04, 0, 0], armL: [-.10, 0, -.30], armR: [-.10, 0, .30], head: [-.03, 0, 0] },
+  // SPIDER: knees loaded, arms out and low, weight forward — a perched stance
+  // even before the first bell, so he never reads as a mannequin.
+  captain:   { spineB: [.10, 0, 0], spineC: [.06, 0, 0], head: [-.06, 0, 0], armL: [-.18, 0, -.52], armR: [-.18, 0, .52], foreL: [-.45, 0, 0], foreR: [-.45, 0, 0], legL: [-.16, 0, 0], legR: [.12, 0, 0], shinL: [.26, 0, 0], shinR: [.18, 0, 0] },
   // Shoulders square, fists loose, chin up: a hero waiting for the bell.
   spartan:   { spineB: [-.05, 0, 0], armL: [-.14, 0, -.34], armR: [-.14, 0, .34], head: [-.04, 0, 0], legL: [-.06, 0, 0], legR: [.05, 0, 0] },
   // Blade forward, off shoulder dropped, weight on the back foot.
@@ -151,6 +158,60 @@ function makeGetup(c) {
     { t: .78, p: { spineB: [.32, 0, 0], spineC: [.14, 0, 0], head: [-.04, 0, 0], legL: [-.52, 0, 0], legR: [-.16, 0, 0], shinL: [.78, 0, 0], shinR: [.22, 0, 0], armL: [-.45, 0, -.40], armR: [-.40, 0, .38] } },
     // Upright, carrying the last of the sway.
     { t: 1, p: { spineB: [.04, 0, 0], spineC: [0, 0, 0], head: [-.02, 0, 0], legL: [-.06, 0, 0], shinL: [.10, 0, 0], armL: [-.10, 0, -.12], armR: [-.10, 0, .12] } }
+  ] };
+}
+
+// Deep coil: the anticipation beat. Everything sinks, the arms swing back, the
+// chest drops over the knees. Per champion depth and arm draw (heavy = the ogre
+// and the brute, floaty = the wizard and the superhero).
+function makeCrouch(c) {
+  const deep = Math.min(c.deep == null ? 1 : c.deep, 1.2);
+  const back = c.back == null ? 1 : c.back;
+  // A real squat, not a waist hinge: the hips travel down between the heels,
+  // the thighs fold and the knees pass ninety degrees. The ankle takes back the
+  // shin's angle so the soles stay flat, and footPlant then sinks the body by
+  // exactly the amount the folded legs lift it — the feet never leave the floor.
+  const thigh = .5 * deep, knee = .9 * deep, ankle = knee - thigh;
+  return { dur: .62, keys: [
+    { t: 0, p: {} },
+    { t: .55, p: {
+      spineA: [.05 * deep, 0, 0], spineB: [.22 * deep, 0, 0], spineC: [.12 * deep, 0, 0],
+      head: [-.20 * deep, 0, 0],
+      legL: [-thigh, 0, 0], legR: [-thigh, 0, 0],
+      shinL: [knee, 0, 0], shinR: [knee, 0, 0],
+      footL: [-ankle, 0, 0], footR: [-ankle, 0, 0],
+      armL: [.55 * back, 0, -.42 * back], armR: [.55 * back, 0, .42 * back],
+      foreL: [-.5, 0, 0], foreR: [-.5, 0, 0]
+    } },
+    { t: 1, p: {
+      spineA: [.06 * deep, 0, 0], spineB: [.28 * deep, 0, 0], spineC: [.15 * deep, 0, 0],
+      head: [-.26 * deep, 0, 0],
+      legL: [-thigh * 1.1, 0, 0], legR: [-thigh * 1.1, 0, 0],
+      shinL: [knee * 1.06, 0, 0], shinR: [knee * 1.06, 0, 0],
+      footL: [-ankle * 1.07, 0, 0], footR: [-ankle * 1.07, 0, 0],
+      armL: [.68 * back, 0, -.50 * back], armR: [.68 * back, 0, .50 * back],
+      foreL: [-.55, 0, 0], foreR: [-.55, 0, 0]
+    } }
+  ] };
+}
+
+// Airborne: arms thrown wide, front knee tucked, trailing leg extended, chest
+// lifted into the leap. Loops while the fighter is in the air.
+function makeFly(c) {
+  const arm = c.arm == null ? 1 : c.arm;
+  const tuck = c.tuck == null ? 1 : c.tuck;
+  const lift = c.lift == null ? 1 : c.lift;
+  const a = (t) => ({
+    armL: [-(1.5 + t * .15) * arm, 0, -(0.95 + t * .1) * arm],
+    armR: [-(1.5 + t * .15) * arm, 0, (0.95 + t * .1) * arm],
+    foreL: [-.25, 0, 0], foreR: [-.25, 0, 0],
+    legL: [-.5 * tuck + t * .18 * tuck, 0, 0], legR: [.3 * tuck + t * .16 * tuck, 0, 0],
+    shinL: [.85 * tuck - t * .25 * tuck, 0, 0], shinR: [.35 * tuck + t * .2 * tuck, 0, 0],
+    spineB: [-.18 * lift - t * .08], spineC: [-.12 * lift - t * .04],
+    head: [-.22 * lift - t * .08, 0, 0]
+  });
+  return { dur: .9, loop: true, keys: [
+    { t: 0, p: a(0) }, { t: .5, p: a(1) }, { t: 1, p: a(0) }
   ] };
 }
 
@@ -298,27 +359,112 @@ const MOVES = {
   }
 };
 
+// ---------------------------------------------------------------------------
+// SPIDER and KRATOS own every beat below: SPIDER fights like an acrobat (sink,
+// leap-punch, twist away, land on his hip, finish crouched on all fours) and
+// KRATOS swings a two-handed blade (coil behind, wide sweep, heavy stagger).
+// ---------------------------------------------------------------------------
+MOVES.captain = {
+  charge: { dur: 1.75, keys: [
+    { t: 0, p: {} },
+    { t: .5, p: { armL: [-.15, 0, -.95], armR: [-.55, .2, .55], foreL: [-.75, 0, 0], foreR: [-1.05, 0, 0], spineB: [.22, 0, 0], spineC: [.12, 0, 0], head: [-.12, 0, 0], legL: [-.32, 0, 0], legR: [.18, 0, 0], shinL: [.62, 0, 0], shinR: [.3, 0, 0] } },
+    { t: 1, p: { armL: [-.1, 0, -1.25], armR: [-1.05, .35, .35], foreL: [-.35, 0, 0], foreR: [-1.5, 0, 0], spineB: [.38, -.14, 0], spineC: [.2, 0, 0], head: [-.24, .16, 0], legL: [-.52, 0, 0], legR: [.26, 0, 0], shinL: [.95, 0, 0], shinR: [.45, 0, 0] } }
+  ] },
+  attack: { dur: .84, keys: [
+    { t: 0, p: { armL: [-.1, 0, -1.25], armR: [-1.05, .35, .35], foreL: [-.35, 0, 0], foreR: [-1.5, 0, 0], spineB: [.38, -.14, 0], legL: [-.52, 0, 0], shinL: [.95, 0, 0] } },
+    { t: .26, p: { armR: [-1.85, -.25, -.1], foreR: [-.15, 0, 0], armL: [.35, 0, -.85], spineB: [.1, .42, 0], spineC: [0, .3, 0], head: [0, .22, 0], legL: [-1.2, 0, 0], shinL: [1.35, 0, 0], legR: [.35, 0, 0], shinR: [.5, 0, 0] } },
+    { t: .55, p: { armR: [-1.35, -.1, -.55], foreR: [-.6, 0, 0], armL: [-.25, 0, -1.15], spineB: [.5, -.3, 0], spineC: [.24, -.2, 0], head: [.3, -.18, 0], legL: [-.75, 0, 0], shinL: [1.1, 0, 0], legR: [-.1, 0, 0], shinR: [.55, 0, 0] } },
+    { t: 1, p: { armL: [-.2, 0, -.7], armR: [-.45, 0, .5], foreL: [-.5, 0, 0], foreR: [-.6, 0, 0], spineB: [.2, 0, 0], head: [-.05, 0, 0], legL: [-.22, 0, 0], shinL: [.4, 0, 0] } }
+  ] },
+  hurt: { dur: .88, keys: [
+    { t: 0, p: { armL: [-2.1, 0, -.9], armR: [-2.1, 0, .9], foreL: [-.25, 0, 0], foreR: [-.25, 0, 0], spineB: [-.3, .2, 0], spineC: [-.16, .16, 0], head: [-.34, .2, 0], legL: [-.35, 0, 0], shinL: [.5, 0, 0] } },
+    { t: .3, p: { armL: [-1.6, 0, -1.25], armR: [-1.7, 0, 1.1], spineB: [-.05, -.1, .08], head: [-.1, -.1, .1], legR: [.2, 0, 0], shinR: [.45, 0, 0] } },
+    { t: .66, p: { armL: [-.7, 0, -.85], armR: [-.6, 0, .75], spineB: [.18, 0, 0], head: [.2, 0, 0] } },
+    { t: 1, p: { spineB: [.05, 0, 0], head: [.04, 0, 0] } }
+  ] },
+  fall: { dur: 1.25, keys: [
+    { t: 0, p: { spineB: [-.25, .12, 0], armL: [-1.7, 0, -.95], armR: [-1.5, 0, .8], head: [-.3, .1, 0] } },
+    { t: .45, p: { spineB: [.35, .2, .25], spineC: [.2, .1, .15], head: [.35, .1, .1], armL: [-2.3, 0, -.75], armR: [-1.1, 0, 1.2], legL: [-1.35, 0, 0], shinL: [1.5, 0, 0], legR: [-.55, 0, 0], shinR: [1.2, 0, 0] } },
+    { t: 1, p: { spineB: [.28, .22, .3], spineC: [.16, .1, .2], head: [.3, .12, .12], armL: [-2.45, 0, -.7], armR: [-.9, 0, 1.3], legL: [-1.4, 0, 0], shinL: [1.4, 0, 0], legR: [-.5, 0, 0], shinR: [1.1, 0, 0] } }
+  ] },
+  win: { dur: 2.2, keys: [
+    { t: 0, p: { spineB: [.55, 0, 0], spineC: [.28, 0, 0], head: [-.55, 0, 0], armL: [-.35, 0, -.55], armR: [-.35, 0, .55], foreL: [-.2, 0, 0], foreR: [-.2, 0, 0], legL: [-.95, 0, 0], legR: [-.85, 0, 0], shinL: [1.5, 0, 0], shinR: [1.45, 0, 0] } },
+    { t: .42, p: { spineB: [-.1, 0, 0], spineC: [-.06, 0, 0], head: [-.3, 0, 0], armR: [-2.6, .2, .35], foreR: [-.3, 0, 0], armL: [-.3, 0, -.9], legL: [-.5, 0, 0], shinL: [.8, 0, 0] } },
+    { t: .75, p: { armR: [-2.2, .2, .5], spineB: [.05, .12, 0], head: [-.15, .14, 0], legL: [-.2, 0, 0], shinL: [.3, 0, 0] } },
+    { t: 1, p: { spineB: [.55, 0, 0], spineC: [.28, 0, 0], head: [-.55, 0, 0], armL: [-.35, 0, -.55], armR: [-.35, 0, .55], foreL: [-.2, 0, 0], foreR: [-.2, 0, 0], legL: [-.95, 0, 0], legR: [-.85, 0, 0], shinL: [1.5, 0, 0], shinR: [1.45, 0, 0] } }
+  ] },
+  clash: { dur: 6, keys: [
+    { t: 0, p: { armL: [-1.5, 0, -.35], armR: [-1.55, 0, .3], foreL: [-.4, 0, 0], foreR: [-.4, 0, 0], spineB: [.34, 0, 0], spineC: [.16, 0, 0], head: [-.1, 0, 0], legL: [-.55, 0, 0], legR: [.35, 0, 0], shinL: [.75, 0, 0] } },
+    { t: .5, p: { armL: [-1.66, 0, -.28], armR: [-1.7, 0, .22], spineB: [.44, 0, 0], spineC: [.22, 0, 0], head: [-.02, 0, 0], legL: [-.65, 0, 0], legR: [.42, 0, 0], shinL: [.85, 0, 0] } },
+    { t: 1, p: { armL: [-1.5, 0, -.35], armR: [-1.55, 0, .3], foreL: [-.4, 0, 0], foreR: [-.4, 0, 0], spineB: [.34, 0, 0], spineC: [.16, 0, 0], head: [-.1, 0, 0], legL: [-.55, 0, 0], legR: [.35, 0, 0], shinL: [.75, 0, 0] } }
+  ] }
+};
+
+MOVES.reaper = {
+  charge: { dur: 1.8, keys: [
+    { t: 0, p: {} },
+    { t: 1, p: { armR: [.45, -.35, .55], foreR: [-1.55, 0, 0], armL: [-.35, .2, -.35], foreL: [-1.1, 0, 0], spineB: [-.05, .48, 0], spineC: [-.02, .34, 0], head: [.04, .3, 0], legL: [-.2, 0, 0], legR: [.14, 0, 0], shinL: [.3, 0, 0] } }
+  ] },
+  attack: { dur: .95, keys: [
+    { t: 0, p: { armR: [.45, -.35, .55], foreR: [-1.55, 0, 0], armL: [-.35, .2, -.35], spineB: [-.05, .48, 0], spineC: [-.02, .34, 0] } },
+    { t: .22, p: { armR: [.7, -.6, .7], foreR: [-1.7, 0, 0], spineB: [-.12, .66, 0], spineC: [-.08, .46, 0], head: [.06, .38, 0] } },
+    { t: .48, p: { armR: [-1.35, .55, -.35], foreR: [-.3, 0, 0], armL: [-.9, -.3, -.9], spineB: [.18, -.6, 0], spineC: [.1, -.44, 0], head: [.1, -.34, 0], legR: [-.3, 0, 0], legL: [.22, 0, 0], shinR: [.4, 0, 0] } },
+    { t: 1, p: { armR: [-.7, .1, .2], foreR: [-.8, 0, 0], armL: [-.3, 0, -.4], spineB: [.04, -.16, 0], head: [.02, -.1, 0] } }
+  ] },
+  hurt: { dur: 1.0, keys: [
+    { t: 0, p: { armR: [-1.2, .3, .8], foreR: [-1.5, 0, 0], armL: [-1.4, 0, -.5], foreL: [-.6, 0, 0], spineB: [-.34, .18, 0], spineC: [-.2, .12, 0], head: [-.34, .16, 0], legL: [-.28, 0, 0], shinL: [.42, 0, 0] } },
+    { t: .32, p: { armR: [-.7, .2, 1.2], armL: [-.9, 0, -.95], spineB: [.12, -.1, 0], head: [.16, -.08, 0], legL: [-.45, 0, 0], shinL: [.7, 0, 0], legR: [.3, 0, 0] } },
+    { t: .68, p: { armR: [-.55, .1, .5], spineB: [.06, 0, 0], head: [.08, 0, 0] } },
+    { t: 1, p: { spineB: [0, 0, 0], head: [0, 0, 0] } }
+  ] },
+  fall: { dur: 1.55, keys: [
+    { t: 0, p: { spineB: [-.3, .1, 0], armL: [-1.5, 0, -1.0], armR: [-1.3, 0, .9], head: [-.36, .1, 0] } },
+    { t: .4, p: { spineB: [.24, .2, .3], spineC: [.14, .1, .2], head: [.3, .16, .14], armL: [-2.1, 0, -1.3], armR: [-1.2, 0, 1.35], legL: [-1.0, 0, 0], shinL: [1.55, 0, 0], legR: [.3, 0, 0], shinR: [1.0, 0, 0] } },
+    { t: 1, p: { spineB: [.18, .26, .42], spineC: [.1, .12, .26], head: [.22, .18, .2], armL: [-1.7, 0, -1.45], armR: [-.9, 0, 1.5], legL: [-1.1, 0, 0], shinL: [1.6, 0, 0], legR: [.25, 0, 0], shinR: [.9, 0, 0] } }
+  ] },
+  win: { dur: 2.3, keys: [
+    { t: 0, p: { armR: [-.5, 0, .3], foreR: [-.9, 0, 0], armL: [-.3, 0, -.4] } },
+    { t: .28, p: { armR: [-2.9, .25, .2], armL: [-2.9, -.2, -.2], foreR: [-.15, 0, 0], foreL: [-.15, 0, 0], spineB: [-.28, 0, 0], spineC: [-.2, 0, 0], head: [-.5, 0, 0], legL: [-.14, 0, 0], legR: [.12, 0, 0] } },
+    { t: .6, p: { armR: [-2.6, .3, .45], armL: [-2.6, -.2, -.3], spineB: [-.12, .14, 0], spineC: [-.14, .1, 0], head: [-.34, .16, 0], legL: [-.1, 0, 0] } },
+    { t: 1, p: { armR: [-2.9, .25, .2], armL: [-2.9, -.2, -.2], foreR: [-.15, 0, 0], foreL: [-.15, 0, 0], spineB: [-.28, 0, 0], spineC: [-.2, 0, 0], head: [-.5, 0, 0], legL: [-.14, 0, 0], legR: [.12, 0, 0] } }
+  ] },
+  clash: { dur: 6, keys: [
+    { t: 0, p: { armR: [-1.9, .3, .6], foreR: [-.8, 0, 0], armL: [-1.1, -.2, -.5], foreL: [-.7, 0, 0], spineB: [.12, .24, 0], spineC: [.08, .18, 0], head: [.06, .16, 0], legL: [-.34, 0, 0], legR: [.24, 0, 0], shinL: [.44, 0, 0] } },
+    { t: .5, p: { armR: [-2.12, .34, .66], foreR: [-.62, 0, 0], armL: [-1.25, -.24, -.58], spineB: [.18, .3, 0], spineC: [.12, .22, 0], head: [.1, .2, 0], legL: [-.42, 0, 0], legR: [.3, 0, 0], shinL: [.54, 0, 0] } },
+    { t: 1, p: { armR: [-1.9, .3, .6], foreR: [-.8, 0, 0], armL: [-1.1, -.2, -.5], foreL: [-.7, 0, 0], spineB: [.12, .24, 0], spineC: [.08, .18, 0], head: [.06, .16, 0], legL: [-.34, 0, 0], legR: [.24, 0, 0], shinL: [.44, 0, 0] } }
+  ] }
+};
+
 // Every champion's leap, floor recovery and run get their own amplitudes too.
 const AUX = {
-  giant:     { jump: { arm: 1.05, stride: .46 }, getup: { brace: .45 }, run: { stride: .95, lean: .2 } },
-  warrior:   { jump: { arm: .95, stride: .55 }, getup: { brace: .7 }, run: { stride: .85, lean: .12 } },
-  zombie:    { jump: { arm: .68, stride: .3 }, getup: { brace: .5 }, run: { stride: .6, lean: .32 } },
-  wizard:    { jump: { arm: .85, stride: .44 }, getup: { brace: .75 }, run: { stride: .7, lean: .08 } },
-  soldier:   { jump: { arm: .9, stride: .6 }, getup: { brace: .65 }, run: { stride: .95, lean: .18 } },
-  superhero: { jump: { arm: 1.2, stride: .7 }, getup: { brace: .55 }, run: { stride: 1.05, lean: .1 } },
-  spartan:   { jump: { arm: 1.2, stride: .7 }, getup: { brace: .55 }, run: { stride: 1.05, lean: .1 } },
-  reaper:    { jump: { arm: 1.0, stride: .58 }, getup: { brace: .68 }, run: { stride: .92, lean: .14 } }
+  giant:     { jump: { arm: 1.05, stride: .46 }, getup: { brace: .45 }, run: { stride: .95, lean: .2 }, crouch: { deep: 1.15, back: 1.15 }, fly: { arm: 1.0, tuck: 1.0, lift: .9 } },
+  warrior:   { jump: { arm: .95, stride: .55 }, getup: { brace: .7 }, run: { stride: .85, lean: .12 }, crouch: { deep: .9, back: .85 }, fly: { arm: 1.0, tuck: .9, lift: 1.05 } },
+  zombie:    { jump: { arm: .68, stride: .3 }, getup: { brace: .5 }, run: { stride: .6, lean: .32 }, crouch: { deep: .55, back: .5 }, fly: { arm: .6, tuck: .55, lift: .7 } },
+  wizard:    { jump: { arm: .85, stride: .44 }, getup: { brace: .75 }, run: { stride: .7, lean: .08 }, crouch: { deep: .7, back: 1.3 }, fly: { arm: 1.15, tuck: .55, lift: 1.25 } },
+  soldier:   { jump: { arm: .9, stride: .6 }, getup: { brace: .65 }, run: { stride: .95, lean: .18 }, crouch: { deep: .95, back: .7 }, fly: { arm: .9, tuck: 1.1, lift: 1.0 } },
+  captain:   { jump: { arm: 1.1, stride: .62 }, getup: { brace: .6 }, run: { stride: 1.0, lean: .12 }, crouch: { deep: 1.15, back: 1.05 }, fly: { arm: 1.3, tuck: .75, lift: 1.35 } },
+  superhero: { jump: { arm: 1.2, stride: .7 }, getup: { brace: .55 }, run: { stride: 1.05, lean: .1 }, crouch: { deep: .85, back: 1.0 }, fly: { arm: 1.35, tuck: .5, lift: 1.4 } },
+  spartan:   { jump: { arm: 1.2, stride: .7 }, getup: { brace: .55 }, run: { stride: 1.05, lean: .1 }, crouch: { deep: 1.2, back: .9 }, fly: { arm: 1.1, tuck: 1.2, lift: 1.1 } },
+  reaper:    { jump: { arm: 1.0, stride: .58 }, getup: { brace: .68 }, run: { stride: .92, lean: .14 }, crouch: { deep: 1.0, back: 1.1 }, fly: { arm: 1.2, tuck: .8, lift: 1.15 } }
 };
-// KRATOS and SUPERHERO ship no move clips of their own (SUPERHERO has only
-// walk/run), so every beat of theirs is acted by the rig layer: they borrow the
-// knight's choreography and feed in their own amplitudes below.
-MOVES.reaper = { ...MOVES.warrior };
-MOVES.spartan = { ...MOVES.warrior };
+// SUPERHERO ships only walk/run clips, so every beat of his is acted by the rig
+// layer from the metahuman choreography written for him above -- and KRATOS and
+// SPIDER each got a set of their own, so no fighter borrows another's.
+MOVES.spartan = MOVES.superhero;
 Object.keys(MOVES).forEach((id) => {
   const aux = AUX[id] || AUX.giant;
   MOVES[id].jump = makeJump(aux.jump);
   MOVES[id].getup = makeGetup(aux.getup);
   MOVES[id].run = makeRun(aux.run);
+  // The crouch measured the shallowest beat on every champion, so the coil is
+  // deepened: the extra depth now comes from the waist hinge in makeCrouch, which
+  // keeps the soles on the floor.
+  MOVES[id].crouch = makeCrouch({
+    ...(aux.crouch || {}),
+    deep: ((aux.crouch && aux.crouch.deep) || .9) * 1.25,
+    back: ((aux.crouch && aux.crouch.back) || .9) * 1.3
+  });
+  MOVES[id].fly = makeFly(aux.fly || {});
 });
 
 // ---------------------------------------------------------------------------
@@ -452,25 +598,824 @@ Object.keys(REACTIONS).forEach((id) => {
   MOVES[id].hurt = REACTIONS[id].hurt;
   MOVES[id].fall = REACTIONS[id].fall;
 });
-if (MOVES.reaper) {
-  MOVES.reaper.clash = MOVES.warrior.clash;
-  MOVES.reaper.hurt = MOVES.warrior.hurt;
-  MOVES.reaper.fall = MOVES.warrior.fall;
+// The metahuman keeps his own power-struggle stance too.
+if (MOVES.spartan) MOVES.spartan.clash = CLASH.superhero;
+
+// ---------------------------------------------------------------------------
+// POWER ACTIONS — every power in every champion's arsenal owns a different
+// action. A power move is authored across the charge + travel window (3.15 s):
+// read → wind-up (held through the charge) → release → follow-through (held
+// through the clash). The shape vocabulary is shared, but no champion repeats a
+// shape inside its own five powers; the per-champion FLAVOR offsets below keep
+// even a shape two champions share from reading the same in two hands, so the
+// table below yields 30 distinct (champion, power) actions on top of each
+// champion's own crouch, leap, run, recovery, hit, knockdown and win.
+//   act = { lean, sink, yaw, roll }: the same beat ridden by a rig-less body.
+// ---------------------------------------------------------------------------
+const POWER_SPAN = 3.15;
+const pk = (t, p) => ({ t, p });
+const ps = (tell, coil, strike, settle, extra) => ({
+  dur: POWER_SPAN,
+  keys: [pk(0, {}), pk(.22, tell), pk(.46, coil), pk(.70, coil), pk(.88, strike), pk(1, settle)],
+  ...(extra || {})
+});
+const P = {
+  // Both fists overhead, then straight down into the floor.
+  slam: () => ps(
+    { armL: [-2.2, 0, -.34], armR: [-2.2, 0, .34], foreL: [-.42, 0, 0], foreR: [-.42, 0, 0], spineB: [-.22, 0, 0], spineC: [-.14, 0, 0], head: [-.34, 0, 0], legL: [-.18, 0, 0], shinL: [.22, 0, 0], legR: [.12, 0, 0], shinR: [.14, 0, 0] },
+    { armL: [-3.05, 0, -.22], armR: [-3.05, 0, .22], foreL: [-.16, 0, 0], foreR: [-.16, 0, 0], spineB: [-.52, 0, 0], spineC: [-.30, 0, 0], head: [-.60, 0, 0], legL: [-.36, 0, 0], shinL: [.52, 0, 0], legR: [.18, 0, 0], shinR: [.26, 0, 0] },
+    { armL: [.62, 0, -.16], armR: [.62, 0, .16], foreL: [-.08, 0, 0], foreR: [-.08, 0, 0], spineB: [.70, 0, 0], spineC: [.42, 0, 0], head: [.46, 0, 0], legL: [-.42, 0, 0], shinL: [.72, 0, 0], legR: [.26, 0, 0], shinR: [.40, 0, 0] },
+    { armL: [.48, 0, -.22], armR: [.48, 0, .22], foreL: [-.20, 0, 0], foreR: [-.20, 0, 0], spineB: [.56, 0, 0], spineC: [.34, 0, 0], head: [.36, 0, 0], legL: [-.30, 0, 0], shinL: [.56, 0, 0], legR: [.20, 0, 0], shinR: [.30, 0, 0] },
+    { act: { lean: .40, sink: -.05, yaw: 0, roll: 0 } }
+  ),
+  // One fist driven into the floor from a kneeling crouch.
+  pound: () => ps(
+    { armR: [-.55, 0, .45], foreR: [-1.50, 0, 0], armL: [-.45, 0, -.50], foreL: [-.70, 0, 0], spineB: [.16, 0, 0], spineC: [.08, 0, 0], head: [.14, 0, 0], legL: [-.30, 0, 0], shinL: [.85, 0, 0], legR: [-.40, 0, 0], shinR: [1.05, 0, 0] },
+    { armR: [-2.50, .20, .35], foreR: [-.55, 0, 0], armL: [-.50, 0, -.60], foreL: [-.80, 0, 0], spineB: [-.30, 0, 0], spineC: [-.18, 0, 0], head: [-.36, 0, 0], legL: [-.42, 0, 0], shinL: [1.00, 0, 0], legR: [-.52, 0, 0], shinR: [1.30, 0, 0] },
+    { armR: [.62, .15, -.05], foreR: [-.06, 0, 0], armL: [.35, 0, -.40], foreL: [-.30, 0, 0], spineB: [.74, 0, 0], spineC: [.44, 0, 0], head: [.52, 0, 0], legL: [-.50, 0, 0], shinL: [1.10, 0, 0], legR: [-.62, 0, 0], shinR: [1.45, 0, 0] },
+    { armR: [.50, .12, -.10], foreR: [-.18, 0, 0], armL: [.25, 0, -.45], foreL: [-.40, 0, 0], spineB: [.58, 0, 0], spineC: [.34, 0, 0], head: [.40, 0, 0], legL: [-.42, 0, 0], shinL: [.95, 0, 0], legR: [-.55, 0, 0], shinR: [1.30, 0, 0] },
+    { act: { lean: .50, sink: -.15, yaw: 0, roll: 0 } }
+  ),
+  // Arms wide open, then slammed together in front of the chest.
+  clap: () => ps(
+    { armL: [-.20, 0, -1.40], armR: [-.20, 0, 1.40], foreL: [-.45, 0, 0], foreR: [-.45, 0, 0], spineB: [-.14, 0, 0], spineC: [-.08, 0, 0], head: [-.22, 0, 0], legL: [-.18, 0, 0], shinL: [.22, 0, 0], legR: [.12, 0, 0], shinR: [.16, 0, 0] },
+    { armL: [-.05, 0, -1.90], armR: [-.05, 0, 1.90], foreL: [-.30, 0, 0], foreR: [-.30, 0, 0], spineB: [-.34, 0, 0], spineC: [-.20, 0, 0], head: [-.42, 0, 0], legL: [-.30, 0, 0], shinL: [.40, 0, 0], legR: [.20, 0, 0], shinR: [.30, 0, 0] },
+    { armL: [-1.30, .55, -.05], armR: [-1.30, -.55, .05], foreL: [-1.35, 0, 0], foreR: [-1.35, 0, 0], spineB: [.26, 0, 0], spineC: [.14, 0, 0], head: [.12, 0, 0], legL: [-.26, 0, 0], shinL: [.36, 0, 0], legR: [.18, 0, 0], shinR: [.24, 0, 0] },
+    { armL: [-1.15, .45, -.10], armR: [-1.15, -.45, .10], foreL: [-1.20, 0, 0], foreR: [-1.20, 0, 0], spineB: [.16, 0, 0], spineC: [.08, 0, 0], head: [.04, 0, 0], legL: [-.18, 0, 0], shinL: [.26, 0, 0], legR: [.12, 0, 0], shinR: [.18, 0, 0] },
+    { act: { lean: .20, sink: -.04, yaw: 0, roll: 0 } }
+  ),
+  // Shoulder charge: the whole torso turns and drives behind the lead pauldron.
+  charge: () => ps(
+    { spineB: [.12, .25, 0], spineC: [0, .45, 0], head: [.02, -.24, 0], armR: [-.50, .45, .20], foreR: [-1.55, 0, 0], armL: [-.30, 0, -.35], foreL: [-.70, 0, 0], legL: [-.20, 0, 0], shinL: [.35, 0, 0], legR: [.16, 0, 0], shinR: [.20, 0, 0] },
+    { spineB: [.30, .40, 0], spineC: [0, .85, 0], head: [.06, -.40, 0], armR: [-.25, .65, .15], foreR: [-1.95, 0, 0], armL: [-.25, 0, -.50], foreL: [-.85, 0, 0], legL: [-.45, 0, 0], shinL: [.70, 0, 0], legR: [.32, 0, 0], shinR: [.34, 0, 0] },
+    { spineB: [.50, .10, 0], spineC: [0, .15, 0], head: [.12, -.05, 0], armR: [.15, .30, -.10], foreR: [-.60, 0, 0], armL: [-.55, 0, -.50], foreL: [-.50, 0, 0], legL: [-.85, 0, 0], shinL: [.95, 0, 0], legR: [.50, 0, 0], shinR: [.40, 0, 0] },
+    { spineB: [.38, .12, 0], spineC: [0, .20, 0], head: [.08, -.08, 0], armR: [-.15, .20, -.05], foreR: [-.80, 0, 0], armL: [-.45, 0, -.40], foreL: [-.60, 0, 0], legL: [-.65, 0, 0], shinL: [.80, 0, 0], legR: [.38, 0, 0], shinR: [.34, 0, 0] },
+    { act: { lean: .45, sink: -.06, yaw: .35, roll: .05 } }
+  ),
+  // Head-first lunge, arms flung back out of the way.
+  headbutt: () => ps(
+    { spineB: [.20, 0, 0], spineC: [.12, 0, 0], head: [.30, 0, 0], armL: [.40, 0, -.35], armR: [.40, 0, .35], foreL: [-.40, 0, 0], foreR: [-.40, 0, 0], legL: [-.25, 0, 0], shinL: [.40, 0, 0], legR: [.20, 0, 0], shinR: [.26, 0, 0] },
+    { spineB: [-.20, 0, 0], spineC: [-.12, 0, 0], head: [-.18, 0, 0], armL: [.75, 0, -.45], armR: [.75, 0, .45], foreL: [-.30, 0, 0], foreR: [-.30, 0, 0], legL: [-.45, 0, 0], shinL: [.60, 0, 0], legR: [.35, 0, 0], shinR: [.35, 0, 0] },
+    { spineB: [.78, 0, 0], spineC: [.48, 0, 0], head: [.62, 0, 0], armL: [.90, 0, -.55], armR: [.90, 0, .55], foreL: [-.15, 0, 0], foreR: [-.15, 0, 0], legL: [-.75, 0, 0], shinL: [.85, 0, 0], legR: [.45, 0, 0], shinR: [.40, 0, 0] },
+    { spineB: [.60, 0, 0], spineC: [.36, 0, 0], head: [.46, 0, 0], armL: [.70, 0, -.45], armR: [.70, 0, .45], foreL: [-.30, 0, 0], foreR: [-.30, 0, 0], legL: [-.60, 0, 0], shinL: [.70, 0, 0], legR: [.36, 0, 0], shinR: [.35, 0, 0] },
+    { act: { lean: .52, sink: -.05, yaw: 0, roll: 0 } }
+  ),
+  // Knee up, then stamped into the terrace.
+  stomp: () => ps(
+    { legR: [-1.00, 0, 0], shinR: [1.50, 0, 0], legL: [-.05, 0, 0], shinL: [.10, 0, 0], spineB: [-.10, 0, 0], spineC: [-.06, 0, 0], head: [-.12, 0, 0], armL: [-.40, 0, -.80], armR: [-.40, 0, .80], foreL: [-.60, 0, 0], foreR: [-.60, 0, 0] },
+    { legR: [-1.45, 0, 0], shinR: [1.90, 0, 0], legL: [-.08, 0, 0], shinL: [.14, 0, 0], spineB: [-.22, 0, 0], spineC: [-.14, 0, 0], head: [-.26, 0, 0], armL: [-.15, 0, -1.15], armR: [-.15, 0, 1.15], foreL: [-.45, 0, 0], foreR: [-.45, 0, 0] },
+    { legR: [.12, 0, 0], shinR: [.18, 0, 0], legL: [-.40, 0, 0], shinL: [.70, 0, 0], spineB: [.42, 0, 0], spineC: [.24, 0, 0], head: [.30, 0, 0], armL: [-.60, 0, -.70], armR: [-.60, 0, .70], foreL: [-.70, 0, 0], foreR: [-.70, 0, 0] },
+    { legR: [-.05, 0, 0], shinR: [.24, 0, 0], legL: [-.30, 0, 0], shinL: [.55, 0, 0], spineB: [.30, 0, 0], spineC: [.18, 0, 0], head: [.20, 0, 0], armL: [-.45, 0, -.60], armR: [-.45, 0, .60], foreL: [-.60, 0, 0], foreR: [-.60, 0, 0] },
+    { act: { lean: .16, sink: -.12, yaw: 0, roll: 0 } }
+  ),
+  // A full turn with the arms out: the body spins, not just the shoulders.
+  storm: () => ps(
+    { armL: [-.30, 0, -1.35], armR: [-.30, 0, 1.35], foreL: [-.40, 0, 0], foreR: [-.40, 0, 0], spineB: [.05, .35, 0], spineC: [0, .50, 0], head: [0, .35, 0], legL: [-.20, 0, 0], shinL: [.25, 0, 0], legR: [.16, 0, 0], shinR: [.20, 0, 0] },
+    { armL: [-.10, 0, -1.70], armR: [-.10, 0, 1.70], foreL: [-.20, 0, 0], foreR: [-.20, 0, 0], spineB: [.05, .70, 0], spineC: [0, 1.10, 0], head: [0, .80, 0], legL: [-.30, 0, 0], shinL: [.40, 0, 0], legR: [.20, 0, 0], shinR: [.26, 0, 0] },
+    { armL: [-.15, 0, -1.80], armR: [-.15, 0, 1.80], foreL: [-.10, 0, 0], foreR: [-.10, 0, 0], spineB: [.05, 1.10, 0], spineC: [0, 2.00, 0], head: [0, 1.35, 0], legL: [-.40, 0, 0], shinL: [.45, 0, 0], legR: [.28, 0, 0], shinR: [.30, 0, 0] },
+    { armL: [-.25, 0, -1.60], armR: [-.25, 0, 1.60], foreL: [-.20, 0, 0], foreR: [-.20, 0, 0], spineB: [.05, .90, 0], spineC: [0, 2.60, 0], head: [0, 1.70, 0], legL: [-.32, 0, 0], shinL: [.40, 0, 0], legR: [.22, 0, 0], shinR: [.26, 0, 0] },
+    { act: { lean: .10, sink: -.05, yaw: 2.60, roll: .06 } }
+  ),
+  // Both arms locked together, driven straight forward with a deep lunge.
+  spear: () => ps(
+    { armL: [-.45, -.25, .20], armR: [-.45, .25, -.20], foreL: [-1.50, 0, 0], foreR: [-1.50, 0, 0], spineB: [-.08, 0, 0], spineC: [0, 0, 0], head: [-.06, 0, 0], legL: [-.25, 0, 0], shinL: [.40, 0, 0], legR: [.25, 0, 0], shinR: [.20, 0, 0] },
+    { armL: [-.25, -.35, .15], armR: [-.25, .35, -.15], foreL: [-1.95, 0, 0], foreR: [-1.95, 0, 0], spineB: [-.22, 0, 0], spineC: [0, 0, 0], head: [-.16, 0, 0], legL: [-.50, 0, 0], shinL: [.70, 0, 0], legR: [.40, 0, 0], shinR: [.30, 0, 0] },
+    { armL: [-1.62, -.18, .06], armR: [-1.62, .18, -.06], foreL: [-.06, 0, 0], foreR: [-.06, 0, 0], spineB: [.44, 0, 0], spineC: [.22, 0, 0], head: [.22, 0, 0], legL: [-.90, 0, 0], shinL: [.55, 0, 0], legR: [.60, 0, 0], shinR: [.30, 0, 0] },
+    { armL: [-1.35, -.15, .10], armR: [-1.35, .15, -.10], foreL: [-.25, 0, 0], foreR: [-.25, 0, 0], spineB: [.30, 0, 0], spineC: [.14, 0, 0], head: [.12, 0, 0], legL: [-.70, 0, 0], shinL: [.45, 0, 0], legR: [.45, 0, 0], shinR: [.28, 0, 0] },
+    { act: { lean: .50, sink: -.02, yaw: 0, roll: 0 } }
+  ),
+  // Crossed forearms, sunk behind them: a guard that takes the hit.
+  barrier: () => ps(
+    { armL: [-1.15, 0, -.30], armR: [-1.15, 0, .30], foreL: [-1.50, 0, 0], foreR: [-1.50, 0, 0], spineB: [.14, 0, 0], spineC: [.06, 0, 0], head: [-.02, 0, 0], legL: [-.22, 0, 0], shinL: [.42, 0, 0], legR: [.16, 0, 0], shinR: [.30, 0, 0] },
+    { armL: [-1.40, -.30, -.10], armR: [-1.40, .30, .10], foreL: [-1.80, 0, 0], foreR: [-1.80, 0, 0], spineB: [.28, 0, 0], spineC: [.14, 0, 0], head: [.14, 0, 0], legL: [-.38, 0, 0], shinL: [.66, 0, 0], legR: [.26, 0, 0], shinR: [.50, 0, 0] },
+    { armL: [-1.55, -.35, -.06], armR: [-1.55, .35, .06], foreL: [-1.95, 0, 0], foreR: [-1.95, 0, 0], spineB: [.36, 0, 0], spineC: [.20, 0, 0], head: [.20, 0, 0], legL: [-.46, 0, 0], shinL: [.80, 0, 0], legR: [.30, 0, 0], shinR: [.60, 0, 0] },
+    { armL: [-1.50, -.32, -.08], armR: [-1.50, .32, .08], foreL: [-1.90, 0, 0], foreR: [-1.90, 0, 0], spineB: [.34, 0, 0], spineC: [.18, 0, 0], head: [.18, 0, 0], legL: [-.44, 0, 0], shinL: [.76, 0, 0], legR: [.28, 0, 0], shinR: [.56, 0, 0] },
+    { act: { lean: .22, sink: -.10, yaw: 0, roll: 0 } }
+  ),
+  // Arms flung wide and up, chest open, head back: calling something down.
+  summon: () => ps(
+    { armL: [-1.10, 0, -1.00], armR: [-1.10, 0, 1.00], foreL: [-.60, 0, 0], foreR: [-.60, 0, 0], spineB: [-.12, 0, 0], spineC: [-.08, 0, 0], head: [-.20, 0, 0], legL: [-.16, 0, 0], shinL: [.20, 0, 0], legR: [.14, 0, 0], shinR: [.18, 0, 0] },
+    { armL: [-1.50, 0, -1.50], armR: [-1.50, 0, 1.50], foreL: [-.35, 0, 0], foreR: [-.35, 0, 0], spineB: [-.26, 0, 0], spineC: [-.16, 0, 0], head: [-.36, 0, 0], legL: [-.26, 0, 0], shinL: [.32, 0, 0], legR: [.20, 0, 0], shinR: [.26, 0, 0] },
+    { armL: [-2.30, 0, -1.15], armR: [-2.30, 0, 1.15], foreL: [-.12, 0, 0], foreR: [-.12, 0, 0], spineB: [-.38, 0, 0], spineC: [-.24, 0, 0], head: [-.50, 0, 0], legL: [-.34, 0, 0], shinL: [.40, 0, 0], legR: [.24, 0, 0], shinR: [.30, 0, 0] },
+    { armL: [-2.10, 0, -1.05], armR: [-2.10, 0, 1.05], foreL: [-.20, 0, 0], foreR: [-.20, 0, 0], spineB: [-.30, 0, 0], spineC: [-.18, 0, 0], head: [-.40, 0, 0], legL: [-.28, 0, 0], shinL: [.34, 0, 0], legR: [.20, 0, 0], shinR: [.26, 0, 0] },
+    { act: { lean: -.16, sink: 0, yaw: 0, roll: 0 } }
+  ),
+  // Both palms forward, torso braced back, then the recoil rolls through.
+  blast: () => ps(
+    { armL: [-1.20, .25, -.20], armR: [-1.20, -.25, .20], foreL: [-1.40, 0, 0], foreR: [-1.40, 0, 0], spineB: [-.14, 0, 0], spineC: [-.08, 0, 0], head: [-.10, 0, 0], legL: [-.28, 0, 0], shinL: [.40, 0, 0], legR: [.22, 0, 0], shinR: [.26, 0, 0] },
+    { armL: [-1.35, .40, -.12], armR: [-1.35, -.40, .12], foreL: [-1.75, 0, 0], foreR: [-1.75, 0, 0], spineB: [-.30, 0, 0], spineC: [-.18, 0, 0], head: [-.22, 0, 0], legL: [-.45, 0, 0], shinL: [.60, 0, 0], legR: [.34, 0, 0], shinR: [.40, 0, 0] },
+    { armL: [-1.60, .15, -.10], armR: [-1.60, -.15, .10], foreL: [-.05, 0, 0], foreR: [-.05, 0, 0], spineB: [.30, 0, 0], spineC: [.16, 0, 0], head: [.16, 0, 0], legL: [-.60, 0, 0], shinL: [.50, 0, 0], legR: [.45, 0, 0], shinR: [.30, 0, 0] },
+    { armL: [-1.45, .20, -.15], armR: [-1.45, -.20, .15], foreL: [-.25, 0, 0], foreR: [-.25, 0, 0], spineB: [.18, 0, 0], spineC: [.10, 0, 0], head: [.06, 0, 0], legL: [-.45, 0, 0], shinL: [.42, 0, 0], legR: [.32, 0, 0], shinR: [.26, 0, 0] },
+    { act: { lean: -.12, sink: -.03, yaw: 0, roll: 0 } }
+  ),
+  // One arm extended, the other bracing the wrist: a beam from the gauntlet.
+  point: () => ps(
+    { armR: [-1.00, .35, .30], foreR: [-1.60, 0, 0], armL: [-.50, 0, -.40], foreL: [-1.00, 0, 0], spineC: [0, .35, 0], spineB: [-.05, .10, 0], head: [0, .30, 0], legL: [-.20, 0, 0], shinL: [.30, 0, 0], legR: [.16, 0, 0], shinR: [.20, 0, 0] },
+    { armR: [-.85, .50, .42], foreR: [-1.90, 0, 0], armL: [-.45, 0, -.50], foreL: [-1.15, 0, 0], spineC: [0, .55, 0], spineB: [-.10, .16, 0], head: [0, .45, 0], legL: [-.34, 0, 0], shinL: [.45, 0, 0], legR: [.24, 0, 0], shinR: [.28, 0, 0] },
+    { armR: [-1.62, .12, .04], foreR: [-.02, 0, 0], armL: [-.55, -.10, -.55], foreL: [-1.20, 0, 0], spineC: [0, -.20, 0], spineB: [.18, -.06, 0], head: [0, -.15, 0], legL: [-.50, 0, 0], shinL: [.55, 0, 0], legR: [.30, 0, 0], shinR: [.30, 0, 0] },
+    { armR: [-1.40, .15, .10], foreR: [-.20, 0, 0], armL: [-.50, -.08, -.50], foreL: [-1.05, 0, 0], spineC: [0, -.10, 0], spineB: [.10, -.02, 0], head: [0, -.06, 0], legL: [-.40, 0, 0], shinL: [.45, 0, 0], legR: [.24, 0, 0], shinR: [.26, 0, 0] },
+    { act: { lean: .05, sink: -.02, yaw: .20, roll: 0 } }
+  ),
+  // Feet leave the floor: the body straightens and lifts.
+  rise: () => ps(
+    { armL: [-.90, 0, -.70], armR: [-.90, 0, .70], foreL: [-.50, 0, 0], foreR: [-.50, 0, 0], spineB: [-.08, 0, 0], spineC: [-.05, 0, 0], head: [-.12, 0, 0], legL: [-.10, 0, 0], shinL: [.25, 0, 0], legR: [.06, 0, 0], shinR: [.18, 0, 0] },
+    { armL: [-1.30, 0, -1.05], armR: [-1.30, 0, 1.05], foreL: [-.35, 0, 0], foreR: [-.35, 0, 0], spineB: [-.20, 0, 0], spineC: [-.12, 0, 0], head: [-.28, 0, 0], legL: [-.20, 0, 0], shinL: [.50, 0, 0], legR: [.10, 0, 0], shinR: [.35, 0, 0] },
+    { armL: [-1.75, 0, -1.35], armR: [-1.75, 0, 1.35], foreL: [-.20, 0, 0], foreR: [-.20, 0, 0], spineB: [-.30, 0, 0], spineC: [-.20, 0, 0], head: [-.40, 0, 0], legL: [-.30, 0, 0], shinL: [.75, 0, 0], legR: [.16, 0, 0], shinR: [.55, 0, 0] },
+    { armL: [-1.70, 0, -1.30], armR: [-1.70, 0, 1.30], foreL: [-.22, 0, 0], foreR: [-.22, 0, 0], spineB: [-.28, 0, 0], spineC: [-.18, 0, 0], head: [-.36, 0, 0], legL: [-.26, 0, 0], shinL: [.65, 0, 0], legR: [.14, 0, 0], shinR: [.48, 0, 0] },
+    { air: true, act: { lean: -.10, sink: 0, yaw: 0, roll: 0 } }
+  ),
+  // Weight back over the rear foot, guard up: slipping the blow.
+  evade: () => ps(
+    { spineB: [-.20, .15, 0], spineC: [-.12, .10, 0], head: [-.24, .12, 0], armL: [-1.30, 0, -.55], armR: [-1.30, 0, .55], foreL: [-1.20, 0, 0], foreR: [-1.20, 0, 0], legL: [-.20, 0, 0], shinL: [.35, 0, 0], legR: [.30, 0, 0], shinR: [.40, 0, 0] },
+    { spineB: [-.34, .22, 0], spineC: [-.20, .15, 0], head: [-.38, .18, 0], armL: [-1.50, 0, -.85], armR: [-1.50, 0, .85], foreL: [-1.40, 0, 0], foreR: [-1.40, 0, 0], legL: [-.28, 0, 0], shinL: [.50, 0, 0], legR: [.45, 0, 0], shinR: [.60, 0, 0] },
+    { spineB: [-.42, .30, 0], spineC: [-.24, .20, 0], head: [-.48, .26, 0], armL: [-1.60, 0, -1.10], armR: [-1.60, 0, 1.10], foreL: [-1.55, 0, 0], foreR: [-1.55, 0, 0], legL: [-.34, 0, 0], shinL: [.60, 0, 0], legR: [.55, 0, 0], shinR: [.75, 0, 0] },
+    { spineB: [-.24, .18, 0], spineC: [-.14, .12, 0], head: [-.28, .16, 0], armL: [-1.20, 0, -.70], armR: [-1.20, 0, .70], foreL: [-1.20, 0, 0], foreR: [-1.20, 0, 0], legL: [-.24, 0, 0], shinL: [.45, 0, 0], legR: [.40, 0, 0], shinR: [.55, 0, 0] },
+    { act: { lean: -.35, sink: -.02, yaw: -.12, roll: .05 } }
+  ),
+  // Sink, then drive the lead fist straight up through the guard.
+  uppercut: () => ps(
+    { armR: [-.40, .20, .50], foreR: [-1.70, 0, 0], armL: [-.45, 0, -.50], foreL: [-.90, 0, 0], spineB: [.22, -.08, 0], spineC: [.12, -.06, 0], head: [.16, -.05, 0], legL: [-.30, 0, 0], shinL: [.65, 0, 0], legR: [.22, 0, 0], shinR: [.35, 0, 0] },
+    { armR: [.35, .30, .40], foreR: [-2.00, 0, 0], armL: [-.40, 0, -.55], foreL: [-1.00, 0, 0], spineB: [.40, -.14, 0], spineC: [.22, -.10, 0], head: [.28, -.08, 0], legL: [-.50, 0, 0], shinL: [1.00, 0, 0], legR: [.30, 0, 0], shinR: [.50, 0, 0] },
+    { armR: [-2.55, .10, .18], foreR: [-.15, 0, 0], armL: [-.60, 0, -.55], foreL: [-.50, 0, 0], spineB: [-.38, .12, 0], spineC: [-.22, .10, 0], head: [-.46, .10, 0], legL: [-.25, 0, 0], shinL: [.35, 0, 0], legR: [.10, 0, 0], shinR: [.15, 0, 0] },
+    { armR: [-2.20, .10, .25], foreR: [-.30, 0, 0], armL: [-.50, 0, -.45], foreL: [-.60, 0, 0], spineB: [-.24, .08, 0], spineC: [-.14, .06, 0], head: [-.30, .06, 0], legL: [-.18, 0, 0], shinL: [.28, 0, 0], legR: [.08, 0, 0], shinR: [.14, 0, 0] },
+    { act: { lean: .10, sink: -.10, yaw: .15, roll: 0 } }
+  ),
+  // Both fists overhead on one side, then hammered down across the body.
+  hammer: () => ps(
+    { armL: [-2.40, 0, -.50], armR: [-2.40, 0, .50], foreL: [-.50, 0, 0], foreR: [-.50, 0, 0], spineB: [-.16, .25, 0], spineC: [-.10, .20, 0], head: [-.20, .20, 0], legL: [-.24, 0, 0], shinL: [.35, 0, 0], legR: [.18, 0, 0], shinR: [.24, 0, 0] },
+    { armL: [-2.95, .20, -.35], armR: [-2.95, -.20, .35], foreL: [-.30, 0, 0], foreR: [-.30, 0, 0], spineB: [-.30, .45, 0], spineC: [-.18, .35, 0], head: [-.34, .35, 0], legL: [-.40, 0, 0], shinL: [.55, 0, 0], legR: [.28, 0, 0], shinR: [.36, 0, 0] },
+    { armL: [-1.30, -.35, -.40], armR: [-1.30, .35, .40], foreL: [-.20, 0, 0], foreR: [-.20, 0, 0], spineB: [.42, -.30, 0], spineC: [.26, -.24, 0], head: [.34, -.20, 0], legL: [-.60, 0, 0], shinL: [.70, 0, 0], legR: [.40, 0, 0], shinR: [.40, 0, 0] },
+    { armL: [-1.10, -.20, -.35], armR: [-1.10, .20, .35], foreL: [-.40, 0, 0], foreR: [-.40, 0, 0], spineB: [.28, -.16, 0], spineC: [.16, -.12, 0], head: [.22, -.10, 0], legL: [-.45, 0, 0], shinL: [.55, 0, 0], legR: [.30, 0, 0], shinR: [.32, 0, 0] },
+    { act: { lean: .35, sink: -.05, yaw: .20, roll: .10 } }
+  ),
+  // Coil across the chest, then whip the back of the lead fist out.
+  backfist: () => ps(
+    { armR: [-1.10, -.50, .50], foreR: [-1.40, 0, 0], armL: [-.40, 0, -.40], foreL: [-1.00, 0, 0], spineC: [0, .45, 0], spineB: [.05, .20, 0], head: [0, .35, 0], legL: [-.24, 0, 0], shinL: [.35, 0, 0], legR: [.18, 0, 0], shinR: [.24, 0, 0] },
+    { armR: [-1.20, -.80, .60], foreR: [-1.70, 0, 0], armL: [-.60, 0, -.30], foreL: [-1.20, 0, 0], spineC: [0, .75, 0], spineB: [.05, .32, 0], head: [0, .55, 0], legL: [-.40, 0, 0], shinL: [.50, 0, 0], legR: [.28, 0, 0], shinR: [.30, 0, 0] },
+    { armR: [-1.45, .55, .05], foreR: [-.25, 0, 0], armL: [-.50, 0, -.50], foreL: [-.80, 0, 0], spineC: [0, -.55, 0], spineB: [.10, -.20, 0], head: [0, -.40, 0], legL: [-.55, 0, 0], shinL: [.60, 0, 0], legR: [.35, 0, 0], shinR: [.34, 0, 0] },
+    { armR: [-1.20, .30, .10], foreR: [-.50, 0, 0], armL: [-.40, 0, -.40], foreL: [-.70, 0, 0], spineC: [0, -.30, 0], spineB: [.05, -.10, 0], head: [0, -.20, 0], legL: [-.42, 0, 0], shinL: [.50, 0, 0], legR: [.28, 0, 0], shinR: [.28, 0, 0] },
+    { act: { lean: .10, sink: -.03, yaw: .55, roll: 0 } }
+  ),
+  // Pivot, then the lead leg swings through at head height.
+  roundhouse: () => ps(
+    { legR: [-.55, 0, .20], shinR: [.70, 0, 0], legL: [-.06, 0, 0], shinL: [.10, 0, 0], spineC: [0, .35, 0], spineB: [-.10, 0, 0], head: [0, .20, 0], armL: [-.40, 0, -.90], armR: [-.40, 0, .60], foreL: [-.50, 0, 0], foreR: [-.50, 0, 0] },
+    { legR: [-.95, 0, .45], shinR: [1.15, 0, 0], legL: [-.10, 0, 0], shinL: [.14, 0, 0], spineC: [0, .70, 0], spineB: [-.20, -.10, 0], head: [0, .40, 0], armL: [-.20, 0, -1.25], armR: [-.20, 0, .85], foreL: [-.35, 0, 0], foreR: [-.35, 0, 0] },
+    { legR: [-1.35, 0, -.35], shinR: [.25, 0, 0], legL: [-.14, 0, 0], shinL: [.20, 0, 0], spineC: [0, -.50, 0], spineB: [.10, -.25, 0], head: [0, -.30, 0], armL: [-.80, 0, -1.00], armR: [-.90, 0, 1.00], foreL: [-.50, 0, 0], foreR: [-.50, 0, 0] },
+    { legR: [-.70, 0, -.10], shinR: [.50, 0, 0], legL: [-.10, 0, 0], shinL: [.16, 0, 0], spineC: [0, -.20, 0], spineB: [.05, -.12, 0], head: [0, -.14, 0], armL: [-.50, 0, -.60], armR: [-.50, 0, .60], foreL: [-.50, 0, 0], foreR: [-.50, 0, 0] },
+    { act: { lean: .10, sink: -.04, yaw: .45, roll: .06 } }
+  ),
+  // The lead knee drives up while both arms pull down.
+  knee: () => ps(
+    { legR: [-.90, 0, 0], shinR: [1.35, 0, 0], legL: [-.08, 0, 0], shinL: [.12, 0, 0], spineB: [.12, 0, 0], spineC: [.06, 0, 0], head: [.10, 0, 0], armL: [-.80, 0, -.50], armR: [-.80, 0, .50], foreL: [-1.10, 0, 0], foreR: [-1.10, 0, 0] },
+    { legR: [-1.30, 0, 0], shinR: [1.70, 0, 0], legL: [-.12, 0, 0], shinL: [.16, 0, 0], spineB: [.26, 0, 0], spineC: [.16, 0, 0], head: [.20, 0, 0], armL: [-.60, 0, -.40], armR: [-.60, 0, .40], foreL: [-1.30, 0, 0], foreR: [-1.30, 0, 0] },
+    { legR: [-1.70, 0, 0], shinR: [1.90, 0, 0], legL: [-.16, 0, 0], shinL: [.20, 0, 0], spineB: [.46, 0, 0], spineC: [.30, 0, 0], head: [.34, 0, 0], armL: [.30, 0, -.35], armR: [.30, 0, .35], foreL: [-.80, 0, 0], foreR: [-.80, 0, 0] },
+    { legR: [-1.10, 0, 0], shinR: [1.50, 0, 0], legL: [-.12, 0, 0], shinL: [.16, 0, 0], spineB: [.30, 0, 0], spineC: [.20, 0, 0], head: [.22, 0, 0], armL: [.10, 0, -.40], armR: [.10, 0, .40], foreL: [-1.00, 0, 0], foreR: [-1.00, 0, 0] },
+    { act: { lean: .30, sink: -.06, yaw: 0, roll: 0 } }
+  ),
+  // A full backflip: the spine arches and both knees come over the head.
+  flip: () => ps(
+    { spineB: [-.30, 0, 0], spineC: [-.20, 0, 0], head: [-.35, 0, 0], legL: [-.90, 0, 0], shinL: [1.20, 0, 0], legR: [-.80, 0, 0], shinR: [1.10, 0, 0], armL: [.50, 0, -.50], armR: [.50, 0, .50], foreL: [-.60, 0, 0], foreR: [-.60, 0, 0] },
+    { spineB: [-.55, 0, 0], spineC: [-.35, 0, 0], head: [-.60, 0, 0], legL: [-1.50, 0, 0], shinL: [1.60, 0, 0], legR: [-1.40, 0, 0], shinR: [1.50, 0, 0], armL: [1.00, 0, -.45], armR: [1.00, 0, .45], foreL: [-.40, 0, 0], foreR: [-.40, 0, 0] },
+    { spineB: [-.90, 0, 0], spineC: [-.50, 0, 0], head: [-.90, 0, 0], legL: [-2.10, 0, 0], shinL: [1.90, 0, 0], legR: [-2.00, 0, 0], shinR: [1.80, 0, 0], armL: [1.60, 0, -.40], armR: [1.60, 0, .40], foreL: [-.20, 0, 0], foreR: [-.20, 0, 0] },
+    { spineB: [-.50, 0, 0], spineC: [-.30, 0, 0], head: [-.50, 0, 0], legL: [-1.20, 0, 0], shinL: [1.30, 0, 0], legR: [-1.10, 0, 0], shinR: [1.20, 0, 0], armL: [.80, 0, -.40], armR: [.80, 0, .40], foreL: [-.50, 0, 0], foreR: [-.50, 0, 0] },
+    { air: true, act: { lean: -.30, sink: 0, yaw: 0, roll: 0 } }
+  ),
+  // Airborne, fist first, straight down at the rival.
+  dive: () => ps(
+    { spineB: [.30, 0, 0], spineC: [.20, 0, 0], head: [.30, 0, 0], armR: [-2.30, .10, .20], foreR: [-.40, 0, 0], armL: [-.50, 0, -1.00], foreL: [-.60, 0, 0], legL: [.50, 0, 0], shinL: [1.20, 0, 0], legR: [.40, 0, 0], shinR: [1.00, 0, 0] },
+    { spineB: [.55, 0, 0], spineC: [.35, 0, 0], head: [.50, 0, 0], armR: [-2.90, .10, .12], foreR: [-.20, 0, 0], armL: [-.30, 0, -1.30], foreL: [-.40, 0, 0], legL: [.80, 0, 0], shinL: [1.60, 0, 0], legR: [.70, 0, 0], shinR: [1.40, 0, 0] },
+    { spineB: [.80, 0, 0], spineC: [.50, 0, 0], head: [.70, 0, 0], armR: [-3.00, .06, .08], foreR: [-.05, 0, 0], armL: [-.10, 0, -1.50], foreL: [-.20, 0, 0], legL: [1.00, 0, 0], shinL: [1.80, 0, 0], legR: [.90, 0, 0], shinR: [1.60, 0, 0] },
+    { spineB: [.55, 0, 0], spineC: [.35, 0, 0], head: [.50, 0, 0], armR: [-2.40, .10, .15], foreR: [-.25, 0, 0], armL: [-.30, 0, -1.20], foreL: [-.40, 0, 0], legL: [.70, 0, 0], shinL: [1.40, 0, 0], legR: [.60, 0, 0], shinR: [1.25, 0, 0] },
+    { air: true, act: { lean: .55, sink: -.04, yaw: 0, roll: 0 } }
+  ),
+  // Sink onto the back leg, then sweep the lead leg through the rival's ankles.
+  sweep: () => ps(
+    { legL: [-1.10, 0, 0], shinL: [.90, 0, 0], legR: [-.60, 0, 0], shinR: [1.10, 0, 0], spineB: [.35, 0, 0], spineC: [.20, 0, 0], head: [.10, 0, 0], armL: [-.90, 0, -.80], armR: [-.60, 0, .90], foreL: [-.50, 0, 0], foreR: [-.50, 0, 0] },
+    { legL: [-1.50, 0, 0], shinL: [.60, 0, 0], legR: [-.80, 0, 0], shinR: [1.40, 0, 0], spineB: [.50, 0, 0], spineC: [.30, 0, 0], head: [.20, 0, 0], armL: [-1.10, 0, -1.00], armR: [-.80, 0, 1.10], foreL: [-.30, 0, 0], foreR: [-.30, 0, 0] },
+    { legL: [-.90, 0, 0], shinL: [.12, 0, 0], legR: [-1.00, 0, 0], shinR: [1.50, 0, 0], spineB: [.60, .50, 0], spineC: [.36, .40, 0], head: [.24, .30, 0], armL: [-1.30, 0, -1.30], armR: [-1.00, 0, 1.35], foreL: [-.20, 0, 0], foreR: [-.20, 0, 0] },
+    { legL: [-.60, 0, 0], shinL: [.30, 0, 0], legR: [-.90, 0, 0], shinR: [1.30, 0, 0], spineB: [.48, .30, 0], spineC: [.30, .24, 0], head: [.18, .18, 0], armL: [-1.00, 0, -1.00], armR: [-.80, 0, 1.05], foreL: [-.35, 0, 0], foreR: [-.35, 0, 0] },
+    { act: { lean: .30, sink: -.14, yaw: .30, roll: 0 } }
+  ),
+  // One gauntlet raised, palm out — and the whole body goes still.
+  freeze: () => ps(
+    { armR: [-1.90, 0, .20], foreR: [-.25, 0, 0], armL: [-.90, -.50, -.10], foreL: [-1.60, 0, 0], spineB: [-.06, 0, 0], spineC: [-.04, 0, 0], head: [-.08, 0, 0], legL: [-.10, 0, 0], shinL: [.16, 0, 0], legR: [.08, 0, 0], shinR: [.12, 0, 0] },
+    { armR: [-2.55, 0, .12], foreR: [-.12, 0, 0], armL: [-1.00, -.60, -.10], foreL: [-1.75, 0, 0], spineB: [-.16, 0, 0], spineC: [-.10, 0, 0], head: [-.20, 0, 0], legL: [-.16, 0, 0], shinL: [.22, 0, 0], legR: [.12, 0, 0], shinR: [.16, 0, 0] },
+    { armR: [-2.35, .18, .35], foreR: [-.55, 0, 0], armL: [-1.05, -.65, -.08], foreL: [-1.85, 0, 0], spineB: [-.14, 0, 0], spineC: [-.09, 0, 0], head: [-.22, -.12, 0], legL: [-.20, 0, 0], shinL: [.26, 0, 0], legR: [.14, 0, 0], shinR: [.18, 0, 0] },
+    { armR: [-2.35, .18, .35], foreR: [-.55, 0, 0], armL: [-1.05, -.65, -.08], foreL: [-1.85, 0, 0], spineB: [-.14, 0, 0], spineC: [-.09, 0, 0], head: [-.22, -.12, 0], legL: [-.20, 0, 0], shinL: [.26, 0, 0], legR: [.14, 0, 0], shinR: [.18, 0, 0] },
+    { act: { lean: -.05, sink: 0, yaw: 0, roll: 0 } }
+  ),
+  // One gauntlet levelled, the other bracing it, and the beam runs through.
+  beam: () => ps(
+    { armR: [-1.15, .30, .35], foreR: [-1.50, 0, 0], armL: [-1.00, -.40, -.10], foreL: [-1.60, 0, 0], spineB: [-.14, -.20, 0], spineC: [-.08, -.14, 0], head: [0, -.12, 0], legL: [-.30, 0, 0], shinL: [.40, 0, 0], legR: [.24, 0, 0], shinR: [.30, 0, 0] },
+    { armR: [-1.00, .40, .45], foreR: [-1.90, 0, 0], armL: [-1.05, -.50, -.08], foreL: [-1.75, 0, 0], spineB: [-.26, -.30, 0], spineC: [-.16, -.20, 0], head: [0, -.20, 0], legL: [-.45, 0, 0], shinL: [.60, 0, 0], legR: [.34, 0, 0], shinR: [.40, 0, 0] },
+    { armR: [-1.60, .08, .05], foreR: [-.02, 0, 0], armL: [-1.15, -.55, -.05], foreL: [-1.65, 0, 0], spineB: [.14, .20, 0], spineC: [.08, .14, 0], head: [0, .10, 0], legL: [-.55, 0, 0], shinL: [.50, 0, 0], legR: [.40, 0, 0], shinR: [.30, 0, 0] },
+    { armR: [-1.50, .10, .12], foreR: [-.15, 0, 0], armL: [-1.10, -.50, -.08], foreL: [-1.60, 0, 0], spineB: [-.02, .12, 0], spineC: [0, .08, 0], head: [0, .06, 0], legL: [-.45, 0, 0], shinL: [.42, 0, 0], legR: [.32, 0, 0], shinR: [.26, 0, 0] },
+    { act: { lean: .10, sink: -.03, yaw: .20, roll: 0 } }
+  )
+};
+
+// Each champion's five powers -> five different shapes. Read the tables as the
+// champion's own style: the ogre works the floor, the wizard channels, the
+// knight fights with a line, the spider is airborne, the metahuman is athletic
+// and Kratos turns his whole body into the blow.
+const POWER_ACTS = {};
+// A champion stamps its own signature onto every power it throws, so the same
+// shape never looks like the same action in two hands: the ogre sinks into the
+// floor, the wizard floats up and wide, the knight blades his stance, the spider
+// loads his knees, the metahuman opens his chest, Kratos turns his whole torso.
+const FLAVOR = {
+  giant:   { spineB: .10, spineC: .05, head: .06, legR: -.07, shinR: .12 },
+  wizard:  { spineB: -.11, spineC: .04, armLZ: -.16, armRZ: .16, head: -.04 },
+  warrior: { spineC_Y: .10, legL: -.06, shinL: .09, headY: .05 },
+  captain: { spineB: .12, legL: -.10, shinL: .17, head: .05 },
+  spartan: { spineB: -.07, armLZ: -.10, armRZ: .10, head: -.05 },
+  reaper:  { spineC_Y: .15, headY: .09, legR: -.06, spineB: .05 }
+};
+function flavorMove(move, f) {
+  if (!f) return move;
+  const seen = new Set();
+  const add = (p, bone, axis, v) => {
+    const cur = p[bone] ? p[bone].slice() : [0, 0, 0];
+    cur[axis] += v;
+    p[bone] = cur;
+  };
+  for (const k of move.keys) {
+    if (seen.has(k)) continue;   // the coil key is reused for its hold
+    seen.add(k);
+    if (!k.p) continue;
+    const p = k.p;
+    if (f.spineB) add(p, 'spineB', 0, f.spineB);
+    if (f.spineC) add(p, 'spineC', 0, f.spineC);
+    if (f.spineC_Y) add(p, 'spineC', 1, f.spineC_Y);
+    if (f.head) add(p, 'head', 0, f.head);
+    if (f.headY) add(p, 'head', 1, f.headY);
+    if (f.legL) add(p, 'legL', 0, f.legL);
+    if (f.legR) add(p, 'legR', 0, f.legR);
+    if (f.shinL) add(p, 'shinL', 0, f.shinL);
+    if (f.shinR) add(p, 'shinR', 0, f.shinR);
+    if (f.armLZ) add(p, 'armL', 2, f.armLZ);
+    if (f.armRZ) add(p, 'armR', 2, f.armRZ);
+    if (f.armLY) add(p, 'armL', 1, f.armLY);
+  }
+  return move;
 }
+const bindPowers = (charId, list) => {
+  POWER_ACTS[charId] = {};
+  list.forEach(([power, fn, opts]) => {
+    const move = fn(opts);
+    move.power = power;
+    move.name = opts.name;
+    POWER_ACTS[charId][power] = flavorMove(move, FLAVOR[charId]);
+  });
+};
+
+bindPowers('giant', [
+  ['earth', P.slam, { name: 'TECTONIC SLAM' }],
+  ['fire', P.pound, { name: 'MAGMA POUND' }],
+  ['thunder', P.clap, { name: 'THUNDER CLAP' }],
+  ['megapower', P.charge, { name: 'TITAN CHARGE' }],
+  ['venom', P.headbutt, { name: 'PLAGUE HEADBUTT' }],
+]);
+
+bindPowers('wizard', [
+  ['plasma', P.blast, { name: 'ARCANE BEAM' }],
+  ['frost', P.summon, { name: 'FROST NOVA' }],
+  ['solar', P.point, { name: 'SUN LANCE' }],
+  ['megapower', P.rise, { name: 'ARCHMAGE LEVITATION' }],
+  ['venom', P.barrier, { name: 'HEX WARD' }],
+]);
+
+bindPowers('warrior', [
+  ['frost', P.hammer, { name: 'FROST HAMMER' }],
+  ['wind', P.backfist, { name: 'WIND CUT' }],
+  ['phoenix', P.uppercut, { name: 'RISING BLADE' }],
+  ['megapower', P.roundhouse, { name: 'KNIGHT ROUNDHOUSE' }],
+  ['venom', P.barrier, { name: 'SHIELD WALL' }],
+]);
+
+bindPowers('captain', [
+  ['thunder', P.flip, { name: 'WEB FLIP KICK' }],
+  ['shadow', P.dive, { name: 'SHADOW DIVE' }],
+  ['water', P.sweep, { name: 'SNAP SWEEP' }],
+  ['megapower', P.roundhouse, { name: 'SPIDER ROUNDHOUSE' }],
+  ['venom', P.point, { name: 'VENOM STING' }],
+]);
+
+bindPowers('spartan', [
+  ['wind', P.blast, { name: 'GALE BLAST' }],
+  ['earth', P.uppercut, { name: 'ATLAS UPPERCUT' }],
+  ['water', P.dive, { name: 'TIDE DIVE' }],
+  ['megapower', P.charge, { name: 'HERO CHARGE' }],
+  ['venom', P.barrier, { name: 'LAST STAND' }],
+]);
+
+bindPowers('reaper', [
+  ['shadow', P.slam, { name: 'BLADE OF CHAOS' }],
+  ['venom', P.headbutt, { name: 'SPARTAN RAGE' }],
+  ['fire', P.spear, { name: 'FLAME OF OLYMPUS' }],
+  ['megapower', P.sweep, { name: 'GOD OF WAR SWEEP' }],
+  ['phoenix', P.summon, { name: 'RAGE ROAR' }],
+]);
+
+// ---------------------------------------------------------------------------
+// SIGNATURE MOVES — the movelist engine.
+//
+// A special is compiled from three things instead of being hand-drawn once:
+//   * a gesture primitive — which limb travels, in which plane, and what the
+//     body does against it (a jab is not a hook; a knee is not a kick);
+//   * the champion's own amplitude, side and tempo;
+//   * the beat grid of the clash, so the release always lands on the same frame.
+// Twenty-eight primitives give six champions twelve specials each: no primitive
+// repeats inside a champion's own list except the wizard's two casts, and those
+// travel on different arm paths — one levelled at the chest, one raised overhead.
+// Three specials are bound to every power and
+// the round picks one, so a power is never the same animation twice in a row.
+// ---------------------------------------------------------------------------
+const RAD = Math.PI / 180;
+const mix = (...parts) => Object.assign({}, ...parts);
+// Side-aware limb helpers. side > 0 is the fighter's right limb; the left one is
+// the mirror, because a left arm and a left leg lift out on the opposite roll.
+const armOn = (side, x, y, z, elbow = 0) => side > 0
+  ? { armR: [x, y, z], foreR: [elbow, 0, 0] }
+  : { armL: [x, -y, -z], foreL: [elbow, 0, 0] };
+const legOn = (side, thigh, shin, z = 0) => side > 0
+  ? { legR: [thigh, 0, z], shinR: [shin, 0, 0] }
+  : { legL: [thigh, 0, -z], shinL: [shin, 0, 0] };
+// bend > 0 folds the chest forward, twist > 0 carries the trailing shoulder
+// through, roll > 0 drops one shoulder. The head counters part of the bend so a
+// champion never stares at his own chest mid-move.
+const torso = (bend = 0, twist = 0, roll = 0) => ({
+  spineB: [bend * .55, twist * .35, roll * .30],
+  spineC: [bend * .45, twist * .65, roll * .70],
+  head: [bend * .40, twist * .30, roll * .20]
+});
+
+// Each gesture returns the four acted beats of a power window plus the whole-body
+// drive a rig-less statue rides instead (act) and whether he is airborne.
+const G = {
+  // Lead straight punch: the fist leaves the guard on a straight line.
+  jab: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    const guard = armOn(-s, -.50 * a, .10, .50 * a, -1.35);
+    return {
+      tell: mix(armOn(s, -.30 * a, .15, .28 * a, -1.60), guard, torso(.08, .10 * s), legOn(s, -.06, .14), legOn(-s, .05, .10)),
+      coil: mix(armOn(s, -.12 * a, .30 * a, .22 * a, -1.90), guard, torso(.12 * a, .18 * s), legOn(s, -.10 * a, .20 * a), legOn(-s, .06, .12)),
+      strike: mix(armOn(s, -1.66 * a, .05, .02, -.04), armOn(-s, -.55 * a, .12, .55 * a, -1.50), torso(.26 * a, -.24 * s), legOn(s, -.32 * a, .34 * a), legOn(-s, .14 * a, .16)),
+      settle: mix(armOn(s, -.85 * a, .10, .22 * a, -.55), guard, torso(.12 * a, -.06 * s), legOn(s, -.15, .20)),
+      act: { lean: .22 * a, sink: -.03, yaw: -.14 * s, roll: 0 }
+    };
+  },
+  // Rear straight: the hip turns the whole torso behind the punch.
+  cross: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    const guard = armOn(-s, -.55 * a, .10, .45 * a, -1.40);
+    return {
+      tell: mix(armOn(s, .10, .35 * a, .35 * a, -1.70), guard, torso(.10, .26 * s), legOn(s, -.10, .18), legOn(-s, .08, .12)),
+      coil: mix(armOn(s, .30, .50 * a, .45 * a, -1.95), guard, torso(.16 * a, .42 * s), legOn(s, -.16, .26), legOn(-s, .10, .14)),
+      strike: mix(armOn(s, -1.72 * a, -.10, -.10, -.02), armOn(-s, -.45, .10, .50, -1.55), torso(.30 * a, -.48 * s), legOn(s, -.42 * a, .40), legOn(-s, .20, .18)),
+      settle: mix(armOn(s, -.90, .05, .20, -.50), guard, torso(.14, -.15 * s), legOn(s, -.20, .26), legOn(-s, .10, .12)),
+      act: { lean: .28 * a, sink: -.04, yaw: -.45 * s, roll: .04 }
+    };
+  },
+  // Hook: the elbow stays bent and the fist travels on a horizontal arc.
+  hook: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    const guard = armOn(-s, -.50, .10, .50, -1.30);
+    return {
+      tell: mix(armOn(s, -.55 * a, 0, .55 * a, -1.20), guard, torso(.05, .18 * s), legOn(s, -.08, .14)),
+      coil: mix(armOn(s, -.70 * a, -.35 * a, .85 * a, -1.50), guard, torso(.06, .38 * s), legOn(s, -.14, .20)),
+      strike: mix(armOn(s, -1.25 * a, .55 * a, -.15, -1.15 * a), armOn(-s, -.45, .10, .45, -1.20), torso(.14, -.55 * s), legOn(s, -.34, .30), legOn(-s, .12, .10)),
+      settle: mix(armOn(s, -.95 * a, .30 * a, .20, -.70), guard, torso(.08, -.20 * s), legOn(s, -.18, .24)),
+      act: { lean: .12, sink: -.04, yaw: -.50 * s, roll: .05 }
+    };
+  },
+  // Elbow: the fist comes back to the shoulder and the point of the elbow drives.
+  elbow: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    const guard = armOn(-s, -.50, .10, .45, -1.30);
+    return {
+      tell: mix(armOn(s, -.80 * a, -.40 * a, .70 * a, -2.00), guard, torso(.06, .40 * s), legOn(s, -.12, .20)),
+      coil: mix(armOn(s, -.95 * a, -.55 * a, .95 * a, -2.30), guard, torso(.08, .62 * s), legOn(s, -.20, .28), legOn(-s, .10, .12)),
+      strike: mix(armOn(s, -1.15 * a, .80 * a, .15, -2.45), armOn(-s, -.40, .10, .40, -1.20), torso(.22 * a, -.70 * s), legOn(s, -.38, .34), legOn(-s, .16, .14)),
+      settle: mix(armOn(s, -.90 * a, .30 * a, .30 * a, -1.60), armOn(-s, -.50, .10, .50, -1.30), torso(.10, -.25 * s), legOn(s, -.20, .24)),
+      act: { lean: .24, sink: -.05, yaw: -.60 * s, roll: .08 }
+    };
+  },
+  // Rising fist: sink, then drive up through the guard with the whole back.
+  uppercut: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(armOn(s, -.45, .30 * a, .45 * a, -1.75), armOn(-s, -.50, .10, .45, -1.20), torso(.24, -.18 * s), legOn(s, -.30, .60), legOn(-s, .20, .30)),
+      coil: mix(armOn(s, .30, .45 * a, .38 * a, -2.05), armOn(-s, -.45, .10, .45, -1.25), torso(.44, -.30 * s), legOn(s, -.50, .95), legOn(-s, .30, .45)),
+      strike: mix(armOn(s, -2.60 * a, .10, .18, -.12), armOn(-s, -.60, .10, .55, -.50), torso(-.40 * a, .18 * s), legOn(s, -.20, .30), legOn(-s, .10, .12)),
+      settle: mix(armOn(s, -2.20 * a, .10, .26, -.30), armOn(-s, -.50, .10, .45, -.60), torso(-.24 * a, .08 * s), legOn(s, -.14, .24)),
+      act: { lean: -.22 * a, sink: -.12, yaw: .14 * s, roll: 0 }
+    };
+  },
+  // Both fists overhead, hammered down across the body.
+  hammer: (p = {}) => {
+    const a = p.amp == null ? 1 : p.amp, tw = p.twist == null ? 1 : p.twist;
+    return {
+      tell: mix({ armL: [-2.30 * a, 0, -.50], armR: [-2.30 * a, 0, .50], foreL: [-.50, 0, 0], foreR: [-.50, 0, 0] }, torso(-.16, .22 * tw), legOn(1, -.24, .35), legOn(-1, .18, .24)),
+      coil: mix({ armL: [-2.95 * a, .20, -.35], armR: [-2.95 * a, -.20, .35], foreL: [-.30, 0, 0], foreR: [-.30, 0, 0] }, torso(-.30, .45 * tw), legOn(1, -.40, .55), legOn(-1, .28, .36)),
+      strike: mix({ armL: [-1.15 * a, -.30, -.30], armR: [-1.15 * a, .30, .30], foreL: [-.20, 0, 0], foreR: [-.20, 0, 0] }, torso(.50 * a, -.35 * tw), legOn(1, -.60, .70), legOn(-1, .40, .40)),
+      settle: mix({ armL: [-.95 * a, -.15, -.30], armR: [-.95 * a, .15, .30], foreL: [-.45, 0, 0], foreR: [-.45, 0, 0] }, torso(.32 * a, -.16 * tw), legOn(1, -.42, .52), legOn(-1, .28, .30)),
+      act: { lean: .38 * a, sink: -.06, yaw: .20 * tw, roll: .08 }
+    };
+  },
+  // Both palms thrust out, the recoil rolling back through the chest.
+  doublePalm: (p = {}) => {
+    const a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix({ armL: [-1.15, .25 * a, -.25], armR: [-1.15, -.25 * a, .25], foreL: [-1.45, 0, 0], foreR: [-1.45, 0, 0] }, torso(-.12, 0), legOn(1, -.26, .38), legOn(-1, .20, .26)),
+      coil: mix({ armL: [-1.35, .42 * a, -.12], armR: [-1.35, -.42 * a, .12], foreL: [-1.80, 0, 0], foreR: [-1.80, 0, 0] }, torso(-.30, 0), legOn(1, -.44, .60), legOn(-1, .32, .40)),
+      strike: mix({ armL: [-1.62, .12, -.08], armR: [-1.62, -.12, .08], foreL: [-.04, 0, 0], foreR: [-.04, 0, 0] }, torso(.30 * a, 0), legOn(1, -.58, .50), legOn(-1, .42, .32)),
+      settle: mix({ armL: [-1.42, .18, -.14], armR: [-1.42, -.18, .14], foreL: [-.24, 0, 0], foreR: [-.24, 0, 0] }, torso(.16, 0), legOn(1, -.40, .40), legOn(-1, .28, .26)),
+      act: { lean: -.14 * a, sink: -.04, yaw: 0, roll: 0 }
+    };
+  },
+  // Clothesline: the lead arm swings across at shoulder height on a body turn.
+  lariat: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(armOn(s, -.40, -.30 * s, 1.10 * a, -.90), armOn(-s, -.55, .10, .45, -1.30), torso(.06, .50 * s), legOn(s, -.14, .22)),
+      coil: mix(armOn(s, -.30, -.50 * s, 1.45 * a, -.70), armOn(-s, -.55, .10, .45, -1.30), torso(.08, .80 * s), legOn(s, -.24, .32), legOn(-s, .14, .16)),
+      strike: mix(armOn(s, -.95, .60 * s, -.35, -.35), armOn(-s, -.35, .10, .30, -1.10), torso(.18, -.85 * s), legOn(s, -.42, .36), legOn(-s, .22, .20)),
+      settle: mix(armOn(s, -.75, .35 * s, .10, -.60), armOn(-s, -.45, .10, .40, -1.20), torso(.10, -.40 * s), legOn(s, -.24, .26)),
+      act: { lean: .14, sink: -.05, yaw: -.80 * s, roll: .10 }
+    };
+  },
+  // Coil across the chest, then whip the back of the fist out.
+  backfist: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(armOn(s, -1.05, -.55 * a, .50 * a, -1.45), armOn(-s, -.50, .10, .45, -1.30), torso(.05, .45 * s), legOn(s, -.14, .20)),
+      coil: mix(armOn(s, -1.15, -.85 * a, .60 * a, -1.75), armOn(-s, -.55, .10, .45, -1.30), torso(.06, .75 * s), legOn(s, -.24, .30)),
+      strike: mix(armOn(s, -1.45, .55 * a, .02, -.20), armOn(-s, -.45, .10, .45, -1.20), torso(.14, -.60 * s), legOn(s, -.38, .34), legOn(-s, .20, .18)),
+      settle: mix(armOn(s, -1.15, .25 * a, .10, -.50), armOn(-s, -.50, .10, .45, -1.25), torso(.08, -.25 * s), legOn(s, -.20, .26)),
+      act: { lean: .10, sink: -.03, yaw: -.60 * s, roll: 0 }
+    };
+  },
+  // Shoulder charge: the torso turns and the lead pauldron goes first.
+  shoulderBash: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(torso(.10, .28 * s), armOn(s, -.50, .45 * a, .22, -1.55), armOn(-s, -.40, 0, .50, -.80), legOn(s, -.20, .32), legOn(-s, .16, .20)),
+      coil: mix(torso(.30, .46 * s), armOn(s, -.30, .68 * a, .15, -1.95), armOn(-s, -.32, 0, .55, -.90), legOn(s, -.46, .70), legOn(-s, .34, .34)),
+      strike: mix(torso(.50 * a, .10 * s), armOn(s, .20, .30 * a, -.10, -.60), armOn(-s, -.55, 0, .50, -.55), legOn(s, -.85, .95), legOn(-s, .52, .40)),
+      settle: mix(torso(.38 * a, .14 * s), armOn(s, -.10, .20, -.05, -.80), armOn(-s, -.45, 0, .40, -.60), legOn(s, -.62, .80), legOn(-s, .38, .34)),
+      act: { lean: .45 * a, sink: -.06, yaw: .35 * s, roll: .06 }
+    };
+  },
+  // Head-first lunge with the arms flung back out of the way.
+  headbutt: (p = {}) => {
+    const a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(torso(.30, 0), { head: [.30 * a, 0, 0], armL: [.40, 0, -.35], armR: [.40, 0, .35], foreL: [-.40, 0, 0], foreR: [-.40, 0, 0] }, legOn(1, -.25, .40), legOn(-1, .20, .26)),
+      coil: mix(torso(-.20, 0), { head: [-.20, 0, 0], armL: [.80, 0, -.50], armR: [.80, 0, .50], foreL: [-.30, 0, 0], foreR: [-.30, 0, 0] }, legOn(1, -.45, .60), legOn(-1, .34, .35)),
+      strike: mix(torso(.85 * a, 0), { head: [.65 * a, 0, 0], armL: [.95, 0, -.55], armR: [.95, 0, .55], foreL: [-.12, 0, 0], foreR: [-.12, 0, 0] }, legOn(1, -.75, .85), legOn(-1, .46, .40)),
+      settle: mix(torso(.62 * a, 0), { head: [.50 * a, 0, 0], armL: [.70, 0, -.45], armR: [.70, 0, .45], foreL: [-.30, 0, 0], foreR: [-.30, 0, 0] }, legOn(1, -.58, .70), legOn(-1, .36, .35)),
+      act: { lean: .52 * a, sink: -.05, yaw: 0, roll: 0 }
+    };
+  },
+  // Knee drive while both hands pull the rival's guard down.
+  knee: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(legOn(s, -.85 * a, 1.30 * a), legOn(-s, -.06, .12), torso(.14, 0), armOn(s, -.75, 0, .50, -1.20), armOn(-s, -.75, 0, .50, -1.20)),
+      coil: mix(legOn(s, -1.25 * a, 1.70 * a), legOn(-s, -.10, .15), torso(.30 * a, 0), armOn(s, -.55, 0, .40, -1.40), armOn(-s, -.55, 0, .40, -1.40)),
+      strike: mix(legOn(s, -1.70 * a, 1.95 * a), legOn(-s, -.14, .18), torso(.48 * a, 0), armOn(s, .35, 0, .30, -.90), armOn(-s, .35, 0, .30, -.90)),
+      settle: mix(legOn(s, -1.05 * a, 1.50 * a), legOn(-s, -.10, .14), torso(.30 * a, 0), armOn(s, .10, 0, .40, -1.00), armOn(-s, .10, 0, .40, -1.00)),
+      act: { lean: .32 * a, sink: -.08, yaw: 0, roll: 0 }
+    };
+  },
+  // Front kick: chamber the knee, then snap the heel through.
+  frontKick: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(legOn(s, -.45 * a, .95 * a), legOn(-s, -.08, .16), torso(-.06, 0), armOn(s, -.35, 0, .55, -1.30), armOn(-s, -.35, 0, .55, -1.30)),
+      coil: mix(legOn(s, -1.10 * a, 1.75 * a), legOn(-s, -.12, .20), torso(-.14, 0), armOn(s, -.20, 0, .75, -1.10), armOn(-s, -.30, 0, .60, -1.15)),
+      strike: mix(legOn(s, -1.50 * a, .12), legOn(-s, -.16, .24), torso(-.32 * a, 0), armOn(s, -.25, 0, .95, -.70), armOn(-s, -.35, 0, .70, -.90)),
+      settle: mix(legOn(s, -.50 * a, .50 * a), legOn(-s, -.10, .16), torso(-.10, 0), armOn(s, -.30, 0, .60, -1.10), armOn(-s, -.30, 0, .55, -1.20)),
+      act: { lean: -.30 * a, sink: -.03, yaw: 0, roll: .05 }
+    };
+  },
+  // Side kick: the body leans away and the leg travels out on the flat.
+  sideKick: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(legOn(s, -.50 * a, .80 * a, .35 * a), legOn(-s, -.10, .20), torso(.08, -.20 * s), armOn(s, -.20, 0, .80, -1.20), armOn(-s, -.40, 0, .50, -1.20)),
+      coil: mix(legOn(s, -1.00 * a, 1.60 * a, .60 * a), legOn(-s, -.16, .26), torso(.14, -.35 * s), armOn(s, -.10, 0, 1.00, -1.00), armOn(-s, -.45, 0, .45, -1.20)),
+      strike: mix(legOn(s, -1.25 * a, .10, 1.15 * a), legOn(-s, -.20, .30), torso(.10, -.60 * s), armOn(s, -.10, 0, 1.35 * a, -.80), armOn(-s, -.50, 0, .40, -1.10)),
+      settle: mix(legOn(s, -.60 * a, .55 * a, .35), legOn(-s, -.14, .22), torso(.06, -.25 * s), armOn(s, -.20, 0, .70, -1.00), armOn(-s, -.40, 0, .45, -1.15)),
+      act: { lean: .10, sink: -.06, yaw: .50 * s, roll: .20 * s }
+    };
+  },
+  // Roundhouse: pivot on the standing foot, the lead leg swings through.
+  roundhouse: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(legOn(s, -.50 * a, .70 * a, .20 * a), legOn(-s, -.06, .10), torso(-.10, .35 * s), armOn(s, -.40, 0, .70, -.60), armOn(-s, -.35, 0, .55, -1.00)),
+      coil: mix(legOn(s, -.95 * a, 1.15 * a, .45 * a), legOn(-s, -.10, .14), torso(-.20, .70 * s), armOn(s, -.20, 0, .90, -.45), armOn(-s, -.20, 0, .75, -.80)),
+      strike: mix(legOn(s, -1.35 * a, .25, -1.00 * a), legOn(-s, -.14, .20), torso(.10, -.55 * s), armOn(s, -.80, 0, .75, -.50), armOn(-s, -.90, 0, .85, -.50)),
+      settle: mix(legOn(s, -.70 * a, .50 * a, -.25), legOn(-s, -.10, .16), torso(.05, -.20 * s), armOn(s, -.50, 0, .60, -.60), armOn(-s, -.50, 0, .60, -.60)),
+      act: { lean: .10, sink: -.04, yaw: -.50 * s, roll: .08 }
+    };
+  },
+  // Axe kick: the leg goes straight up over the head, then chops down.
+  axeKick: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(legOn(s, -.70 * a, 1.00 * a), legOn(-s, -.06, .12), torso(.10, .10 * s), armOn(s, -.90, 0, .60, -.80), armOn(-s, -.80, 0, .60, -.90)),
+      coil: mix(legOn(s, -2.25 * a, .35), legOn(-s, -.10, .16), torso(-.20, .18 * s), armOn(s, -1.50, 0, .70, -.50), armOn(-s, -1.30, 0, .70, -.60)),
+      strike: mix(legOn(s, -.20, .10), legOn(-s, -.24, .34), torso(.55 * a, -.10 * s), armOn(s, -.60, 0, .50, -.90), armOn(-s, -.50, 0, .50, -1.00)),
+      settle: mix(legOn(s, -.35, .45), legOn(-s, -.16, .24), torso(.30 * a, 0), armOn(s, -.50, 0, .50, -1.00), armOn(-s, -.45, 0, .50, -1.05)),
+      act: { lean: .40 * a, sink: -.10, yaw: 0, roll: 0 }
+    };
+  },
+  // Low sweep: sink onto the back leg, then whip the lead leg through the floor.
+  sweep: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(legOn(s, -1.10 * a, .90 * a), legOn(-s, -.60, 1.10), torso(.35, 0), armOn(s, -.90, 0, .80, -.50), armOn(-s, -.60, 0, .90, -.50)),
+      coil: mix(legOn(s, -1.50 * a, .60 * a), legOn(-s, -.80, 1.40), torso(.50, .20 * s), armOn(s, -1.10, 0, 1.00, -.30), armOn(-s, -.80, 0, 1.10, -.30)),
+      // The sweep leg rolls out on the hip instead of twisting through it: a
+      // roll past ~.6 rad tears the hip skin away from the sash on the heavy
+      // champions, so the reach comes from the thigh and the torso turn.
+      strike: mix(legOn(s, -.78 * a, .16, -.58 * a), legOn(-s, -1.00, 1.50), torso(.60, -.70 * s), armOn(s, -1.30, 0, 1.30, -.20), armOn(-s, -1.00, 0, 1.35, -.20)),
+      settle: mix(legOn(s, -.60, .30, -.30), legOn(-s, -.90, 1.30), torso(.48, -.30 * s), armOn(s, -1.00, 0, 1.00, -.35), armOn(-s, -.80, 0, 1.05, -.35)),
+      act: { lean: .30 * a, sink: -.14, yaw: -.35 * s, roll: 0 }
+    };
+  },
+  // Spinning kick: a full turn with the leg out, arms trailing the rotation.
+  spinKick: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(legOn(s, -.40, .60), legOn(-s, -.10, .16), torso(0, .50 * s), armOn(s, -.30, 0, 1.20, -.40), armOn(-s, -.30, 0, 1.20, -.40)),
+      coil: mix(legOn(s, -.70 * a, 1.20 * a, .30), legOn(-s, -.14, .20), torso(-.10, 1.50 * s), armOn(s, -.20, 0, 1.50, -.30), armOn(-s, -.20, 0, 1.50, -.30)),
+      strike: mix(legOn(s, -1.45 * a, .20, -.60 * a), legOn(-s, -.16, .22), torso(.10, -.90 * s), armOn(s, -.40, 0, 1.40, -.40), armOn(-s, -.40, 0, 1.40, -.40)),
+      settle: mix(legOn(s, -.60 * a, .50 * a), legOn(-s, -.12, .18), torso(.05, -.30 * s), armOn(s, -.30, 0, 1.00, -.50), armOn(-s, -.30, 0, 1.00, -.50)),
+      act: { lean: .08, sink: -.05, yaw: -1.10 * s, roll: .12 }
+    };
+  },
+  // Ground pound: drop to a knee and drive one fist into the terrace.
+  groundPound: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(armOn(s, -.50, 0, .45, -1.50), armOn(-s, -.45, 0, .50, -.70), torso(.16, 0), legOn(s, -.30 * a, .85 * a), legOn(-s, -.40 * a, 1.05 * a)),
+      coil: mix(armOn(s, -2.40 * a, .20, .30, -.60), armOn(-s, -.50, 0, .60, -.80), torso(-.30, 0), legOn(s, -.42, 1.00), legOn(-s, -.52, 1.30)),
+      strike: mix(armOn(s, -.34 * a, .12, -.02, -.10), armOn(-s, -.16, 0, -.30, -.30), torso(.75 * a, 0), legOn(s, -.50, 1.10), legOn(-s, -.62, 1.45)),
+      settle: mix(armOn(s, -.18 * a, .10, .02, -.28), armOn(-s, -.10, 0, -.32, -.42), torso(.58 * a, 0), legOn(s, -.42, .95), legOn(-s, -.55, 1.30)),
+      act: { lean: .50 * a, sink: -.15, yaw: 0, roll: 0 }
+    };
+  },
+  // Grapple: reach, clamp both hands on the rival and throw him over the hip.
+  grabThrow: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(armOn(s, -1.30, -.15, .10, -.40), armOn(-s, -1.25, .15, -.10, -.40), torso(.18, 0), legOn(s, -.30, .45), legOn(-s, .22, .30)),
+      coil: mix(armOn(s, -1.55, -.35, .15, -.25), armOn(-s, -1.50, .35, -.15, -.25), torso(.40 * a, .25 * s), legOn(s, -.55, .70), legOn(-s, .36, .45)),
+      strike: mix(armOn(s, -2.50 * a, .45, .50, -.35), armOn(-s, -2.40 * a, -.45, -.50, -.35), torso(-.35 * a, -.50 * s), legOn(s, -.35, .50), legOn(-s, .24, .30)),
+      settle: mix(armOn(s, -1.80 * a, .30, .30, -.50), armOn(-s, -1.70 * a, -.30, -.30, -.50), torso(-.15, -.25 * s), legOn(s, -.24, .35)),
+      act: { lean: -.30 * a, sink: -.03, yaw: .45 * s, roll: 0 }
+    };
+  },
+  // Cast: one arm braces, the other levels a gauntlet and fires.
+  castBeam: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp, hi = p.high || 0;
+    return {
+      tell: mix(armOn(s, -.85 - hi * .50, .30, .30, -1.50), armOn(-s, -.60, -.30, -.10, -1.40), torso(-.08, .35 * s), legOn(s, -.26, .36), legOn(-s, .20, .24)),
+      coil: mix(armOn(s, -.65 - hi * .60, .50, .42, -1.90), armOn(-s, -.50, -.40, -.08, -1.60), torso(-.20, .55 * s), legOn(s, -.42, .58), legOn(-s, .30, .36)),
+      strike: mix(armOn(s, -1.65 - hi * .35, .10, .02, -.02), armOn(-s, -.55, -.30, -.06, -1.50), torso(.16 * a, -.25 * s), legOn(s, -.55, .50), legOn(-s, .36, .30)),
+      settle: mix(armOn(s, -1.42 - hi * .20, .12, .10, -.20), armOn(-s, -.50, -.25, -.08, -1.45), torso(.06, -.10 * s), legOn(s, -.38, .40), legOn(-s, .24, .24)),
+      act: { lean: .10 * a, sink: -.03, yaw: .20 * s, roll: 0 }
+    };
+  },
+  // Summon: arms thrown wide and up, chest open, head back, something called down.
+  summon: (p = {}) => {
+    const a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix({ armL: [-1.10 * a, 0, -1.00 * a], armR: [-1.10 * a, 0, 1.00 * a], foreL: [-.60, 0, 0], foreR: [-.60, 0, 0] }, torso(-.12, 0), legOn(1, -.16, .20), legOn(-1, .14, .18)),
+      coil: mix({ armL: [-1.50 * a, 0, -1.55 * a], armR: [-1.50 * a, 0, 1.55 * a], foreL: [-.35, 0, 0], foreR: [-.35, 0, 0] }, torso(-.28 * a, 0), legOn(1, -.26, .32), legOn(-1, .20, .26)),
+      strike: mix({ armL: [-2.35 * a, 0, -1.20 * a], armR: [-2.35 * a, 0, 1.20 * a], foreL: [-.10, 0, 0], foreR: [-.10, 0, 0] }, torso(-.40 * a, 0), legOn(1, -.34, .40), legOn(-1, .24, .30)),
+      settle: mix({ armL: [-2.10 * a, 0, -1.05 * a], armR: [-2.10 * a, 0, 1.05 * a], foreL: [-.20, 0, 0], foreR: [-.20, 0, 0] }, torso(-.30 * a, 0), legOn(1, -.28, .34), legOn(-1, .20, .26)),
+      act: { lean: -.16 * a, sink: 0, yaw: 0, roll: 0 }
+    };
+  },
+  // Guard: crossed forearms, sunk behind them, taking the hit on the vambraces.
+  guardBrace: (p = {}) => {
+    const a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix({ armL: [-1.15, 0, -.30], armR: [-1.15, 0, .30], foreL: [-1.50, 0, 0], foreR: [-1.50, 0, 0] }, torso(.14, 0), legOn(1, -.22, .42), legOn(-1, .16, .30)),
+      coil: mix({ armL: [-1.40, -.30, -.10], armR: [-1.40, .30, .10], foreL: [-1.80, 0, 0], foreR: [-1.80, 0, 0] }, torso(.30 * a, 0), legOn(1, -.42, .72), legOn(-1, .30, .50)),
+      strike: mix({ armL: [-1.58, -.36, -.06], armR: [-1.58, .36, .06], foreL: [-1.95, 0, 0], foreR: [-1.95, 0, 0] }, torso(.40 * a, 0), legOn(1, -.52, .86), legOn(-1, .34, .62)),
+      settle: mix({ armL: [-1.50, -.30, -.08], armR: [-1.50, .30, .08], foreL: [-1.90, 0, 0], foreR: [-1.90, 0, 0] }, torso(.34 * a, 0), legOn(1, -.46, .78), legOn(-1, .30, .56)),
+      act: { lean: .22 * a, sink: -.12, yaw: 0, roll: 0 }
+    };
+  },
+  // Roar: sink, then throw the chest open and the arms wide, head back.
+  roar: (p = {}) => {
+    const a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix({ armL: [-.60, 0, -.70], armR: [-.60, 0, .70], foreL: [-.90, 0, 0], foreR: [-.90, 0, 0] }, torso(.20, 0), legOn(1, -.20, .30), legOn(-1, .16, .24)),
+      coil: mix({ armL: [-.20, 0, -1.35 * a], armR: [-.20, 0, 1.35 * a], foreL: [-1.20, 0, 0], foreR: [-1.20, 0, 0] }, torso(.40 * a, 0), legOn(1, -.34, .50), legOn(-1, .26, .40)),
+      strike: mix({ armL: [-1.90 * a, 0, -1.50 * a], armR: [-1.90 * a, 0, 1.50 * a], foreL: [-.25, 0, 0], foreR: [-.25, 0, 0] }, torso(-.42 * a, 0), legOn(1, -.28, .40), legOn(-1, .20, .30)),
+      settle: mix({ armL: [-1.65 * a, 0, -1.25 * a], armR: [-1.65 * a, 0, 1.25 * a], foreL: [-.40, 0, 0], foreR: [-.40, 0, 0] }, torso(-.30 * a, 0), legOn(1, -.24, .34), legOn(-1, .18, .26)),
+      act: { lean: -.34 * a, sink: 0, yaw: 0, roll: 0 }
+    };
+  },
+  // Stomp: knee up, then stamped into the terrace with both arms dropped.
+  stompShock: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(legOn(s, -.95 * a, 1.45 * a), legOn(-s, -.05, .10), torso(-.10, 0), armOn(s, -.40, 0, .80, -.60), armOn(-s, -.40, 0, .80, -.60)),
+      coil: mix(legOn(s, -1.45 * a, 1.90 * a), legOn(-s, -.08, .14), torso(-.24, 0), armOn(s, -.15, 0, 1.15, -.45), armOn(-s, -.15, 0, 1.15, -.45)),
+      strike: mix(legOn(s, .10, .18), legOn(-s, -.40, .70), torso(.42 * a, 0), armOn(s, -.60, 0, .70, -.70), armOn(-s, -.60, 0, .70, -.70)),
+      settle: mix(legOn(s, -.05, .24), legOn(-s, -.30, .55), torso(.30 * a, 0), armOn(s, -.45, 0, .60, -.60), armOn(-s, -.45, 0, .60, -.60)),
+      act: { lean: .16, sink: -.12, yaw: 0, roll: 0 }
+    };
+  },
+  // Backflip kick: the spine arches and both knees come over the head.
+  flipKick: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(torso(-.30, 0), legOn(s, -.90 * a, 1.20), legOn(-s, -.80, 1.10), armOn(s, .50, 0, .50, -.60), armOn(-s, .50, 0, .50, -.60)),
+      coil: mix(torso(-.90 * a, 0), legOn(s, -2.10 * a, 1.90), legOn(-s, -2.00, 1.80), armOn(s, 1.60, 0, .40, -.20), armOn(-s, 1.60, 0, .40, -.20)),
+      strike: mix(torso(-1.40 * a, 0), legOn(s, -2.40 * a, .30), legOn(-s, -1.60, 1.60), armOn(s, 1.90, 0, .40, -.15), armOn(-s, 1.90, 0, .40, -.15)),
+      settle: mix(torso(-.60, 0), legOn(s, -1.00, .80), legOn(-s, -.90, 1.00), armOn(s, .80, 0, .50, -.40), armOn(-s, .80, 0, .50, -.40)),
+      air: { lift: .92, pitch: -.62 },
+      act: { lean: -.30 * a, sink: 0, yaw: 0, roll: 0 }
+    };
+  },
+  // Airborne dive: fist first, knees tucked, straight down at the rival.
+  divePunch: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(torso(.30, 0), armOn(s, -1.85 * a, .10, .20, -.60), armOn(-s, -.50, 0, 1.00, -.60), legOn(s, .50, 1.20), legOn(-s, .40, 1.00)),
+      coil: mix(torso(.55, 0), armOn(s, -2.05 * a, .10, .12, -.50), armOn(-s, -.30, 0, 1.30, -.40), legOn(s, .80, 1.60), legOn(-s, .70, 1.40)),
+      strike: mix(torso(.80 * a, 0), armOn(s, -1.62 * a, .06, .08, -.18), armOn(-s, -.10, 0, 1.50, -.20), legOn(s, 1.00, 1.80), legOn(-s, .90, 1.60)),
+      settle: mix(torso(.55, 0), armOn(s, -1.50 * a, .10, .15, -.30), armOn(-s, -.30, 0, 1.20, -.40), legOn(s, .70, 1.40), legOn(-s, .60, 1.25)),
+      air: { lift: .85, pitch: .78 },
+      act: { lean: .55 * a, sink: -.04, yaw: 0, roll: 0 }
+    };
+  },
+  // Dash cut: coil behind the shoulder, then drive through with the blade arm.
+  dashSlash: (p = {}) => {
+    const s = p.side || 1, a = p.amp == null ? 1 : p.amp;
+    return {
+      tell: mix(armOn(s, .45, -.35, .55, -1.55), armOn(-s, -.35, .20, -.35, -1.10), torso(-.05, .48 * s), legOn(s, -.20, .30), legOn(-s, .14, .20)),
+      coil: mix(armOn(s, .70, -.60, .70, -1.70), armOn(-s, -.35, .20, -.35, -1.10), torso(-.12, .70 * s), legOn(s, -.42, .60), legOn(-s, .28, .35)),
+      strike: mix(armOn(s, -1.45 * a, .55, -.35, -.30), armOn(-s, -.90, -.30, -.90, -.40), torso(.18, -.65 * s), legOn(s, -.85 * a, .90), legOn(-s, .55, .40)),
+      settle: mix(armOn(s, -1.10 * a, .30, -.10, -.60), armOn(-s, -.60, -.15, -.50, -.70), torso(.08, -.30 * s), legOn(s, -.55, .70), legOn(-s, .35, .35)),
+      act: { lean: .38 * a, sink: -.05, yaw: -.55 * s, roll: .08 }
+    };
+  }
+};
+
+// The beat grid is the clash's own: tell, hold, release on the same frame the
+// powers meet, then the follow-through held through the struggle.
+const SIG_KEYS = (b) => [pk(0, {}), pk(.22, b.tell), pk(.46, b.coil), pk(.70, b.coil), pk(.88, b.strike), pk(1, b.settle)];
+const SIGNATURES = {};
+const SIG_FOR_POWER = {};
+function bindSignatures(charId, list) {
+  SIGNATURES[charId] = {};
+  SIG_FOR_POWER[charId] = {};
+  list.forEach(([key, gesture, opts]) => {
+    const beat = G[gesture](opts);
+    SIGNATURES[charId][key] = {
+      dur: POWER_SPAN, keys: SIG_KEYS(beat), act: beat.act, air: beat.air || false,
+      name: opts.name, gesture, power: opts.power
+    };
+    const bucket = SIG_FOR_POWER[charId][opts.power] || (SIG_FOR_POWER[charId][opts.power] = []);
+    bucket.push(key);
+  });
+}
+// Three specials per power, picked by the round, so firing the same power twice
+// never plays the same technique twice.
+function pickSignature(charId, powerId, round) {
+  const bucket = SIG_FOR_POWER[charId] && SIG_FOR_POWER[charId][powerId];
+  if (!bucket || !bucket.length) return null;
+  const i = Math.abs((Number(round) || 1) - 1) % bucket.length;
+  return bucket[i];
+}
+function signatureInfo(charId, powerId, round) {
+  const id = pickSignature(charId, powerId, round);
+  const move = id && SIGNATURES[charId] && SIGNATURES[charId][id];
+  return move ? { id, name: move.name, gesture: move.gesture } : null;
+}
+
+// GIANT — the ogre works the ground: hammers, pounds, stomps, lariats, grips.
+bindSignatures('giant', [
+  ['quake-hammer', 'hammer',     { power: 'earth',   name: 'QUAKE HAMMER', side: 1, amp: 1.25, twist: 1.1 }],
+  ['seismic-palm', 'groundPound', { power: 'earth',   name: 'SEISMIC PALM', side: 1, amp: 1.20 }],
+  ['titan-stomp',  'stompShock',  { power: 'earth',   name: 'TITAN STOMP', side: 1, amp: 1.25 }],
+  ['magma-lariat', 'lariat',      { power: 'fire',    name: 'MAGMA LARIAT', side: 1, amp: 1.20 }],
+  ['cinder-grip',  'grabThrow',   { power: 'fire',    name: 'CINDER GRIP', side: -1, amp: 1.15 }],
+  ['pyre-knee',    'knee',        { power: 'fire',    name: 'PYRE KNEE', side: 1, amp: 1.20 }],
+  ['thunder-clap', 'doublePalm',  { power: 'thunder', name: 'THUNDER CLAP', side: 1, amp: 1.20 }],
+  ['storm-breaker', 'shoulderBash', { power: 'thunder', name: 'STORM BREAKER', side: 1, amp: 1.25 }],
+  ['skull-quake',  'headbutt',    { power: 'thunder', name: 'SKULL QUAKE', side: 1, amp: 1.20 }],
+  ['plague-elbow', 'elbow',       { power: 'venom',   name: 'PLAGUE ELBOW', side: 1, amp: 1.20 }],
+  ['brute-sweep',  'sweep',       { power: 'venom',   name: 'BRUTE SWEEP', side: 1, amp: 1.20 }],
+  ['heel-quake',   'axeKick',     { power: 'venom',   name: 'HEEL QUAKE', side: 1, amp: 1.20 }]
+]);
+
+// WIZARD — a channeler: lances, novas, wards, spirals; no champion shares his
+// cast or his levelled palm.
+bindSignatures('wizard', [
+  ['arc-lance',     'castBeam',   { power: 'plasma', name: 'ARC LANCE', side: 1, amp: .95 }],
+  ['plasma-spiral', 'spinKick',   { power: 'plasma', name: 'PLASMA SPIRAL', side: -1, amp: .85 }],
+  ['channel-surge', 'summon',     { power: 'plasma', name: 'CHANNEL SURGE', amp: .90 }],
+  ['frost-nova',    'doublePalm', { power: 'frost',  name: 'FROST NOVA', amp: .90 }],
+  ['rime-wall',     'guardBrace', { power: 'frost',  name: 'RIME WALL', amp: .95 }],
+  ['glacier-spike', 'uppercut',   { power: 'frost',  name: 'GLACIER SPIKE', side: 1, amp: .85 }],
+  ['sun-lance',     'castBeam',   { power: 'solar',  name: 'SUN LANCE', side: 1, amp: .90, high: 1 }],
+  ['solar-flare',   'divePunch',  { power: 'solar',  name: 'SOLAR FLARE', side: 1, amp: .80 }],
+  ['daybreak-cut',  'dashSlash',  { power: 'solar',  name: 'DAYBREAK CUT', side: -1, amp: .85 }],
+  ['hex-bind',      'cross',      { power: 'venom',  name: 'HEX BIND', side: 1, amp: .80 }],
+  ['curse-sweep',   'sweep',      { power: 'venom',  name: 'CURSE SWEEP', side: -1, amp: .85 }],
+  ['venom-dart',    'jab',        { power: 'venom',  name: 'VENOM DART', side: 1, amp: .80 }]
+]);
+
+// WARRIOR — a blade line: everything is an edge travelling through the guard.
+bindSignatures('warrior', [
+  ['frost-edge',    'hammer',      { power: 'frost',   name: 'FROST EDGE', side: 1, amp: 1.0, twist: .9 }],
+  ['rime-guard',    'guardBrace',  { power: 'frost',   name: 'RIME GUARD', amp: 1.0 }],
+  ['ice-pick',      'axeKick',     { power: 'frost',   name: 'ICE PICK', side: 1, amp: 1.0 }],
+  ['wind-cut',      'backfist',    { power: 'wind',    name: 'WIND CUT', side: 1, amp: 1.0 }],
+  ['gale-ripper',   'lariat',      { power: 'wind',    name: 'GALE RIPPER', side: -1, amp: 1.0 }],
+  ['cyclone-round', 'roundhouse',  { power: 'wind',    name: 'CYCLONE ROUND', side: 1, amp: 1.05 }],
+  ['rising-blade',  'uppercut',    { power: 'phoenix', name: 'RISING BLADE', side: 1, amp: 1.0 }],
+  ['ash-drive',     'knee',        { power: 'phoenix', name: 'ASH DRIVE', side: 1, amp: 1.0 }],
+  ['ember-stamp',   'stompShock',  { power: 'phoenix', name: 'EMBER STAMP', side: 1, amp: 1.05 }],
+  ['viper-thrust',  'jab',         { power: 'venom',   name: 'VIPER THRUST', side: 1, amp: .95 }],
+  ['serpent-bite',  'cross',       { power: 'venom',   name: 'SERPENT BITE', side: 1, amp: .95 }],
+  ['plague-pauldron', 'shoulderBash', { power: 'venom', name: 'PLAGUE PAULDRON', side: 1, amp: 1.0 }]
+]);
+
+// SPIDER — an acrobat: everything leaves the floor or arrives from above it.
+bindSignatures('captain', [
+  ['static-jab',   'jab',        { power: 'thunder', name: 'STATIC JAB', side: 1, amp: 1.0 }],
+  ['arc-flip',     'flipKick',   { power: 'thunder', name: 'ARC FLIP', side: 1, amp: 1.1 }],
+  ['volt-upper',   'uppercut',   { power: 'thunder', name: 'VOLT UPPER', side: -1, amp: 1.0 }],
+  ['shadow-dive',  'divePunch',  { power: 'shadow',  name: 'SHADOW DIVE', side: 1, amp: 1.05 }],
+  ['night-zip',    'dashSlash',  { power: 'shadow',  name: 'NIGHT ZIP', side: 1, amp: 1.05 }],
+  ['umbra-spin',   'spinKick',   { power: 'shadow',  name: 'UMBRA SPIN', side: 1, amp: 1.1 }],
+  ['snap-sweep',   'sweep',      { power: 'water',   name: 'SNAP SWEEP', side: 1, amp: 1.05 }],
+  ['tide-hook',    'hook',       { power: 'water',   name: 'TIDE HOOK', side: -1, amp: 1.0 }],
+  ['riptide-kick', 'frontKick',  { power: 'water',   name: 'RIPTIDE KICK', side: 1, amp: 1.05 }],
+  ['venom-knee',   'knee',       { power: 'venom',   name: 'VENOM KNEE', side: -1, amp: 1.0 }],
+  ['sting-kick',   'sideKick',   { power: 'venom',   name: 'STING KICK', side: 1, amp: 1.0 }],
+  ['web-reel',     'grabThrow',  { power: 'venom',   name: 'WEB REEL', side: 1, amp: 1.0 }]
+]);
+
+// SUPERHERO — an athlete: chest open, both feet off the floor, everything driven
+// from the hips.
+bindSignatures('spartan', [
+  ['gale-blast',     'doublePalm',    { power: 'wind',  name: 'GALE BLAST', amp: 1.1 }],
+  ['cyclone-kick',   'spinKick',      { power: 'wind',  name: 'CYCLONE KICK', side: 1, amp: 1.15 }],
+  ['sky-flip',       'flipKick',      { power: 'wind',  name: 'SKY FLIP', side: -1, amp: 1.15 }],
+  ['atlas-hammer',   'hammer',        { power: 'earth', name: 'ATLAS HAMMER', side: 1, amp: 1.15, twist: 1.0 }],
+  ['bedrock-upper',  'uppercut',      { power: 'earth', name: 'BEDROCK UPPER', side: 1, amp: 1.15 }],
+  ['mountain-charge', 'shoulderBash', { power: 'earth', name: 'MOUNTAIN CHARGE', side: 1, amp: 1.2 }],
+  ['tide-dive',      'divePunch',     { power: 'water', name: 'TIDE DIVE', side: 1, amp: 1.1 }],
+  ['surge-kick',     'frontKick',     { power: 'water', name: 'SURGE KICK', side: 1, amp: 1.1 }],
+  ['wave-breaker',   'lariat',        { power: 'water', name: 'WAVE BREAKER', side: 1, amp: 1.1 }],
+  ['hero-knee',      'knee',          { power: 'venom', name: 'HERO KNEE', side: 1, amp: 1.1 }],
+  ['last-stand',     'guardBrace',    { power: 'venom', name: 'LAST STAND', amp: 1.1 }],
+  ['hero-roundhouse', 'roundhouse',   { power: 'venom', name: 'HERO ROUNDHOUSE', side: -1, amp: 1.15 }]
+]);
+
+// KRATOS — the whole body is the weapon: blade arcs, rage grips, roars.
+bindSignatures('reaper', [
+  ['chaos-arc',      'lariat',      { power: 'shadow',  name: 'BLADE OF CHAOS', side: -1, amp: 1.1 }],
+  ['void-sever',     'dashSlash',   { power: 'shadow',  name: 'VOID SEVER', side: 1, amp: 1.1 }],
+  ['night-reap',     'sweep',       { power: 'shadow',  name: 'NIGHT REAP', side: -1, amp: 1.1 }],
+  ['spartan-fury',   'elbow',       { power: 'venom',   name: 'SPARTAN FURY', side: 1, amp: 1.05 }],
+  ['rage-grip',      'grabThrow',   { power: 'venom',   name: 'RAGE GRIP', side: 1, amp: 1.05 }],
+  ['wrath-knee',     'knee',        { power: 'venom',   name: 'WRATH KNEE', side: -1, amp: 1.05 }],
+  ['olympus-upper',  'uppercut',    { power: 'fire',    name: 'OLYMPUS UPPER', side: 1, amp: 1.05 }],
+  ['flame-backfist', 'backfist',    { power: 'fire',    name: 'FLAME BACKFIST', side: 1, amp: 1.05 }],
+  ['pyre-hammer',    'hammer',      { power: 'fire',    name: 'PYRE HAMMER', side: 1, amp: 1.05, twist: 1.2 }],
+  ['ash-roar',       'roar',        { power: 'phoenix', name: 'ASH ROAR', amp: 1.05 }],
+  ['phoenix-axe',    'axeKick',     { power: 'phoenix', name: 'PHOENIX AXE', side: 1, amp: 1.05 }],
+  ['god-charge',     'shoulderBash', { power: 'phoenix', name: 'GOD CHARGE', side: 1, amp: 1.05 }]
+]);
 
 // Which bone choreography an animation pose maps to.
 const POSE_MOVE = {
   charge: 'charge', thrust: 'attack', strike: 'attack', clash: 'clash',
   hurt: 'hurt', recoil: 'hurt', fall: 'fall', down: 'fall',
-  getup: 'getup', jump: 'jump', run: 'run', celebrate: 'win'
+  getup: 'getup', jump: 'jump', run: 'run', celebrate: 'win',
+  crouch: 'crouch', fly: 'fly'
 };
 
 // Poses where a real baked clip is already working the torso and legs: the rig
 // only adds flavour there, otherwise the two combine into a folded-over crouch.
-const CLIP_BLEND_POSES = new Set(['thrust', 'strike', 'clash', 'hurt', 'recoil', 'fall', 'jump', 'down']);
+const CLIP_BLEND_POSES = new Set(['thrust', 'strike', 'clash', 'hurt', 'recoil', 'fall', 'jump', 'fly', 'down']);
 
 const AXIS_VECTORS = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
-const RIG_GAIN = { spineA: .45, spineB: .45, spineC: .5, head: .8, foreL: .6, foreR: .6, neck: .6, pelvis: .35 };
+const RIG_GAIN = { spineA: .62, spineB: .62, spineC: .66, head: .92, foreL: .82, foreR: .82, neck: .78, pelvis: .5 };
 
 // ---------------------------------------------------------------------------
 // REAPER — authored here, not downloaded.
@@ -762,21 +1707,36 @@ function buildBrute() {
   if (!host) return;
 
   let renderer;
-  // MSAA on a full-screen transparent overlay is expensive and, at the pixel ratios
-  // used here, invisible: the adaptive scaler below already supersamples the models
-  // on hi-dpi panels. Turning it off is the cheapest steady-frame win available.
+  // MSAA on a full-screen transparent overlay costs real bandwidth, and at 4K it
+  // buys nothing: the pixels are already smaller than the eye resolves from a
+  // sofa. It stays on for smaller panels, where it is the cheapest edge quality
+  // there is, and is skipped on the 4K layer.
+  const PANEL_DPR = window.devicePixelRatio || 1;
+  const UHD_PIXELS = 3840 * 2160;
+  // ---- Panel resolution: true 4K first, pixel-budgeted ---------------------
+  // The layer is full-screen, so its cost is shaded pixels and nothing else. A
+  // 75" 4K panel is 3840x2160 CSS px; supersampling that backing store would be
+  // 5760x3240 (18.7M pixels) and halve the frame rate for sharpness nobody can
+  // resolve from across a room. So the store is budgeted in pixels: it starts at
+  // native 4K, supersamples only when the panel is smaller than the budget, and
+  // steps down if the GPU genuinely drops frames.
+  const HD_SUPER = PANEL_DPR < 1.5 ? 1.5 : 1;
+  const MAX_PR = Math.min(PANEL_DPR * HD_SUPER, 3);
+  const ANTI_ALIAS = PANEL_DPR * (window.innerWidth || 1920) < 3200;
   try {
-    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance', stencil: false, depth: true });
+    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: ANTI_ALIAS, powerPreference: 'high-performance', stencil: false, depth: true });
   } catch (e) {
     console.error('3D renderer unavailable', e);
     return;
   }
-  // Cap the backing store: full DPR on a big panel is the main reason the arena
-  // crawls. The adaptive scaler in the render loop lowers it further at runtime.
-  // Full panel resolution: the champions are HD scans now, so they render at the
-  // device pixel ratio (up to 2x) and the adaptive scaler below only steps down
-  // if the GPU genuinely cannot hold the frame.
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // Steps are fractions of the tier budget, not raw ratios, so the same step
+  // means the same pixel cost on a laptop and on the 75" panel.
+  const SCALE_STEPS = [0.32, 0.42, 0.55, 0.70, 0.85, 1.0];
+  const TIER_FRACTION = [1, .62, .40];       // 4K, ~1440p, ~1080p worth of pixels
+  let qualityTier = 0;
+  let scaleStep = SCALE_STEPS.length - 1;
+  const budgetPixels = () => UHD_PIXELS * Math.min(TIER_FRACTION[qualityTier], SCALE_STEPS[scaleStep]);
+  renderer.setPixelRatio(MAX_PR);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.16;
@@ -948,7 +1908,7 @@ function buildBrute() {
     controllers.set(id, ctrl);
     const job = fetchGlb(spec.url, ctrl.signal)
       .then((buffer) => loader.parseAsync(buffer, ''))
-      .then((gltf) => {
+      .then(async (gltf) => {
         const model = gltf.scene;
         const maxAniso = renderer.capabilities.getMaxAnisotropy();
         model.traverse((o) => {
@@ -959,9 +1919,9 @@ function buildBrute() {
           o.frustumCulled = !o.isSkinnedMesh;
           if (o.material) {
             o.material.side = THREE.FrontSide;
-            // 4x anisotropy is indistinguishable from 16x at this size but much
-            // cheaper to sample on integrated graphics.
-            const aniso = Math.min(8, maxAniso);
+            // Super HD: full anisotropic filtering where the driver offers it, so
+            // detail on the armour and faces survives when the model is turned.
+            const aniso = maxAniso;
             ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach((k) => {
               const t = o.material[k];
               if (t && t.isTexture) { t.anisotropy = aniso; t.needsUpdate = true; }
@@ -1039,10 +1999,30 @@ function buildBrute() {
     // champion to stand on the mark.
     model.position.set(-m.cx, -m.minY, -m.cz);
     model.updateMatrixWorld(true);
+    // Anisotropic filtering: on a 75" panel armour is seen at grazing angles,
+    // and 8x anisotropy is what keeps those plates readable instead of smeared,
+    // for almost no per-frame cost.
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    model.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((mat) => {
+        ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'].forEach((slot) => {
+          if (mat[slot] && mat[slot].anisotropy !== maxAniso) {
+            mat[slot].anisotropy = maxAniso;
+            mat[slot].needsUpdate = true;
+          }
+        });
+      });
+    });
     return model;
   }
 
   // ---- Animation helpers -------------------------------------------------
+  // Every clip change is a crossfade of this length. A cut between two poses is
+  // the single biggest source of "snappy" motion: the mixer is always blending
+  // from something, it just needs to be told to.
+  const FADE_CLIP = .26;
   function chooseClip(clips, patterns) {
     return clips.find((c) => patterns.some((p) => p.test(c.name))) || null;
   }
@@ -1060,7 +2040,7 @@ function buildBrute() {
     const key = `${clip.name}|${freeze == null ? 'live' : freeze}`;
     if (f.poseKey === key) return;
     const next = f.mixer.clipAction(clip);
-    next.stop(); next.reset(); next.enabled = true; next.setEffectiveWeight(1);
+    next.reset(); next.enabled = true;
     next.setLoop(THREE.LoopRepeat, Infinity);
     if (freeze == null) {
       next.paused = false; next.setEffectiveTimeScale(1);
@@ -1069,21 +2049,32 @@ function buildBrute() {
       next.paused = true; next.setEffectiveTimeScale(0); next.time = clip.duration * freeze;
     }
     next.play();
-    if (f.action && f.action !== next) f.action.stop();
+    // Blend, never cut: the outgoing stance keeps its weight and bleeds out
+    // while the new one comes up.
+    next.setEffectiveWeight(1);
+    if (f.action && f.action !== next) { next.fadeIn(FADE_CLIP); f.action.fadeOut(FADE_CLIP); }
     f.action = next;
     f.currentClip = clip;
     f.poseKey = key;
+  }
+  // No clip at all: the skeleton is left to the rig layer, which restores the
+  // bind rotation every frame and layers the authored acting on top. Used by the
+  // knockdown, where a baked clip would fight the hand-authored fall.
+  function setStill(f) {
+    if (f.action) { f.action.stop(); f.action = null; }
+    f.currentClip = null; f.poseKey = 'still';
   }
   function setAction(f, clip, freezeFallback) {
     if (clip) {
       const key = `${clip.name}|once`;
       if (f.poseKey === key) return;
       const next = f.mixer.clipAction(clip);
-      next.stop(); next.reset(); next.enabled = true; next.setEffectiveWeight(1);
+      next.reset(); next.enabled = true;
       next.setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = true;
       next.paused = false; next.setEffectiveTimeScale(1);
       next.play();
-      if (f.action && f.action !== next) f.action.stop();
+      next.setEffectiveWeight(1);
+      if (f.action && f.action !== next) { next.fadeIn(FADE_CLIP); f.action.fadeOut(FADE_CLIP); }
       f.action = next; f.currentClip = clip; f.poseKey = key;
     } else {
       setPose(f, f.walk || f.run, freezeFallback);
@@ -1098,11 +2089,12 @@ function buildBrute() {
       const key = `${clip.name}|loop`;
       if (f.poseKey === key) return;
       const next = f.mixer.clipAction(clip);
-      next.stop(); next.reset(); next.enabled = true; next.setEffectiveWeight(1);
+      next.reset(); next.enabled = true;
       next.setLoop(THREE.LoopRepeat, Infinity); next.clampWhenFinished = false;
       next.paused = false; next.setEffectiveTimeScale(1);
       next.play();
-      if (f.action && f.action !== next) f.action.stop();
+      next.setEffectiveWeight(1);
+      if (f.action && f.action !== next) { next.fadeIn(FADE_CLIP); f.action.fadeOut(FADE_CLIP); }
       f.action = next; f.currentClip = clip; f.poseKey = key;
     } else {
       setPose(f, f.idle || f.walk, freezeFallback);
@@ -1139,6 +2131,45 @@ function buildBrute() {
     STANCE_BUF[id] = buf;
   });
 
+  // Limbs are authored as "swing forward" (X), "twist" (Y) and "swing out"
+  // (Z), but a bone only obeys that reading if the axis is derived from the way
+  // the limb actually hangs. The giant stands with his arms down, where world X
+  // really is the forward swing; the wizard stands in a T-pose, where world X is
+  // a twist along his own sleeve and the arm never leaves the side. So the swing
+  // axes are computed from each limb's bind direction: cross(forward, limb) is
+  // always the axis that carries the limb forward, and cross(limb, that) always
+  // carries it out to the side. Down, A-pose and T-pose all read the same then.
+  const FWD_V = new THREE.Vector3(0, 0, 1);
+  // The limb direction is taken from the joint the rig already knows, never from
+  // "first child": armour plates are parented to the same bone and would report
+  // a shoulder offset as if it were an arm pointing sideways.
+  const LIMB_CHILD = {
+    armL: 'foreL', armR: 'foreR', legL: 'shinL', legR: 'shinR',
+    foreL: 'handL', foreR: 'handR', shinL: 'footL', shinR: 'footR'
+  };
+  const LIMB_SLOTS = new Set(Object.keys(LIMB_CHILD));
+  function buildLimbAxes(f) {
+    f.limbAxes = new Array(SLOT_COUNT).fill(null);
+    RIG_SLOT_NAMES.forEach((name, i) => {
+      if (!LIMB_SLOTS.has(name)) return;
+      const bone = f.rigBones[i];
+      if (!bone) return;
+      const child = f.rigBones[SLOT_INDEX[LIMB_CHILD[name]]];
+      const a = new THREE.Vector3(), b = new THREE.Vector3();
+      bone.getWorldPosition(a);
+      if (child) child.getWorldPosition(b);
+      else b.set(0, 1, 0).applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion())).add(a);
+      const limb = b.sub(a);
+      if (limb.lengthSq() < 1e-8) return;
+      limb.normalize();
+      const swing = new THREE.Vector3().crossVectors(FWD_V, limb);
+      if (swing.lengthSq() < 1e-4) swing.copy(AXIS_VECTORS[0]);
+      swing.normalize();
+      const out = new THREE.Vector3().crossVectors(limb, swing).normalize();
+      f.limbAxes[i] = [swing, limb.clone(), out];
+    });
+  }
+
   function buildRig(f) {
     f.model.updateMatrixWorld(true);
     f.rigBones = new Array(SLOT_COUNT).fill(null);
@@ -1157,6 +2188,7 @@ function buildBrute() {
       f.rigInvQ[i] = bone.getWorldQuaternion(new THREE.Quaternion()).invert();
     });
     f.hasRig = !!(f.rigBones[SLOT_INDEX.armR] || f.rigBones[SLOT_INDEX.armL]);
+    buildLimbAxes(f);
   }
 
   // Samples the keyframe track straight into a reusable buffer.
@@ -1201,15 +2233,24 @@ function buildBrute() {
     t[I_ARM_R * 3] -= breath * .012; t[I_ARM_R * 3 + 2] += Math.abs(breath) * .012;
 
     const kind = POSE_MOVE[pose];
+    // A released power plays the special this champion has bound to it. The
+    // signature table is the movelist layer; the power table is the finisher
+    // fallback (MEGAPOWER), and the base moves cover everything else.
+    const powerId = pose.startsWith('pw:') ? pose.slice(3) : null;
+    const sigId = pose.startsWith('mv:') ? pose.slice(3) : null;
+    const powerMove = powerId ? ((POWER_ACTS[f.modelId] || {})[powerId] || null) : null;
+    const sigMove = sigId ? ((SIGNATURES[f.modelId] || {})[sigId] || null) : null;
+    f.powerMove = sigMove || powerMove;
     // The baked locomotion already carries the four new champions' baked Run;
     // the ogre and knight have a real Run clip too, so the stride layer is only
     // used by the posed champions.
-    if (kind && lib[kind] && !(kind === 'run' && !f.restOnly)) {
-      const move = lib[kind];
+    const move = sigMove || powerMove || (kind && lib[kind] && !(kind === 'run' && !f.restOnly) ? lib[kind] : null);
+    if (move) {
       const raw = f.moveT / move.dur;
       const u = (kind === 'win' || kind === 'run') ? raw % 1 : clamp(raw, 0, 1);
-      // Half-strength on the champions whose clip is already acting the pose.
-      const blend = !f.restOnly && CLIP_BLEND_POSES.has(pose) ? .55 : 1;
+      // Half-strength on the champions whose clip is already acting the pose;
+      // all of a power action is the rig's, so it plays at full weight.
+      const blend = (sigMove || powerMove) ? 1 : (!f.restOnly && f.action && CLIP_BLEND_POSES.has(pose) ? .78 : 1);
       sampleMoveInto(move, u, f.sampleBuf);
       const s = f.sampleBuf;
       for (let i = 0, n = s.length; i < n; i++) t[i] += s[i] * blend;
@@ -1223,7 +2264,9 @@ function buildBrute() {
       t[i * 3] *= g; t[i * 3 + 1] *= g; t[i * 3 + 2] *= g;
     }
 
-    const rate = kind ? 19 : 6;
+    // Slower than a cut but still decisive: at 13 the acting limbs arrive in
+    // ~75 ms, which reads as muscle rather than a snap; idle settles at 4.
+    const rate = (kind || sigMove || powerMove) ? 13 : 4.2;
     const k = 1 - Math.exp(-dt * rate);
     const cur = f.curBuf;
     for (let i = 0; i < SLOT_COUNT; i++) {
@@ -1231,7 +2274,7 @@ function buildBrute() {
       if (!bone) continue;
       // Without an active clip nothing resets the skeleton, so restore the bind
       // rotation before layering the acting offsets on top of it.
-      if (f.restOnly && !f.action) bone.quaternion.copy(f.restQ[i]);
+      if (!f.action) bone.quaternion.copy(f.restQ[i]);
       const o = i * 3;
       cur[o] += (t[o] - cur[o]) * k;
       cur[o + 1] += (t[o + 1] - cur[o + 1]) * k;
@@ -1239,16 +2282,57 @@ function buildBrute() {
       const cx = cur[o], cy = cur[o + 1], cz = cur[o + 2];
       if (Math.abs(cx) + Math.abs(cy) + Math.abs(cz) < 1e-5) continue;
       const inv = f.rigInvQ[i];
+      const axes = f.limbAxes && f.limbAxes[i];
       tmpQ.set(0, 0, 0, 1);
       for (let axis = 0; axis < 3; axis++) {
         const angle = axis === 0 ? cx : axis === 1 ? cy : cz;
         if (!angle) continue;
-        tmpAxis.copy(AXIS_VECTORS[axis]).applyQuaternion(inv).normalize();
+        tmpAxis.copy(axes ? axes[axis] : AXIS_VECTORS[axis]).applyQuaternion(inv).normalize();
         tmpQ2.setFromAxisAngle(tmpAxis, angle);
         tmpQ.multiply(tmpQ2);
       }
       bone.quaternion.multiply(tmpQ);
     }
+    footPlant(f, pose, dt);
+  }
+
+  // No IK means a bent knee swings the soles off the floor instead of dropping the
+  // hips. The clamp reads the soles by name (slot order differs per export), finds
+  // how far the lower one has floated above the idle stance, and sinks the body by
+  // that much so a deep squat still plants both feet. Poses that leave the ground
+  // keep their root arc untouched.
+  const PLANTED = new Set(['idle', 'charge', 'thrust', 'strike', 'clash', 'hurt', 'recoil', 'crouch', 'run', 'celebrate', 'win']);
+  const footV = new THREE.Vector3();
+  function footPlant(f, pose, dt) {
+    if (!f.modelBase || !f.hasRig) return;
+    if (f.footRefs === undefined) {
+      f.footRefs = [
+        findBone(f.model, [/^LeftFoot$/i, /foot_l$/i, /LeftToeBase$/i]),
+        findBone(f.model, [/^RightFoot$/i, /foot_r$/i, /RightToeBase$/i])
+      ];
+    }
+    let low = Infinity;
+    // A knockdown still has its weight on the soles while the knees fold, so the
+    // clamp holds through the buckle and fades out as the body tips past its
+    // heels — a falling body is airborne from that moment on. Without this the
+    // folded legs lifted the whole champion into the air and he hovered.
+    const fallWeight = pose === 'fall' ? clamp(1 - (f.fallTopple || 0), 0, 1) : 1;
+    const grounded = fallWeight > .02 && (PLANTED.has(pose) || pose === 'fall')
+      || ((pose.startsWith('pw:') || pose.startsWith('mv:')) && !(f.powerMove && f.powerMove.air));
+    if (grounded) {
+      for (let i = 0; i < f.footRefs.length; i++) {
+        const b = f.footRefs[i];
+        if (!b) continue;
+        b.getWorldPosition(footV);
+        if (footV.y < low) low = footV.y;
+      }
+      if (low < Infinity && pose === 'idle') f.floorY = low;
+    }
+    if (f.floorY != null && low < Infinity) f.plantY = Math.max(0, low - f.floorY);
+    else f.plantY = 0;
+    if (f.plant == null) f.plant = 0;
+    f.plant += (f.plantY - f.plant) * (1 - Math.exp(-dt * 14));
+    f.model.position.y = f.modelBase.y - f.plant * fallWeight;
   }
 
   // ---- Rigid-body acting -------------------------------------------------
@@ -1256,24 +2340,62 @@ function buildBrute() {
   // a live weight shift and breath while idle, a lean into the lunge, a brace at
   // the clash, a snap back on impact and a settle after landing. The root still
   // carries the knockdown, so the fall and the get-up stay as real as the rest.
-  const RIGID_LEAN = {
-    charge: -.17, thrust: .19, strike: .22, clash: .13, jump: .10,
-    hurt: -.22, recoil: -.19, celebrate: -.09
+  // lean = pitch into the blow, sink = how far the body drops, yaw = a turn of
+  // the whole frame, roll = a shoulder tip. Every pose owns its own numbers, so
+  // the statue still coils, drives, staggers, ducks and turns for the lap.
+  const RIGID_ACT = {
+    idle:      { lean: 0,    sink: 0,     yaw: 0,    roll: 0 },
+    charge:    { lean: -.21, sink: -.045, yaw: .12,  roll: 0 },
+    thrust:    { lean: .23,  sink: -.02,  yaw: -.16, roll: .02 },
+    strike:    { lean: .25,  sink: -.015, yaw: -.18, roll: .02 },
+    clash:     { lean: .15,  sink: -.035, yaw: .05,  roll: 0 },
+    jump:      { lean: .09,  sink: 0,     yaw: 0,    roll: 0 },
+    fly:       { lean: -.13, sink: 0,     yaw: .08,  roll: .07 },
+    crouch:    { lean: .19,  sink: -.10,  yaw: 0,    roll: 0 },
+    hurt:      { lean: -.25, sink: -.03,  yaw: -.09, roll: .06 },
+    recoil:    { lean: -.20, sink: -.025, yaw: .08,  roll: -.06 },
+    fall:      { lean: -.15, sink: -.05,  yaw: -.06, roll: .10 },
+    down:      { lean: -.10, sink: -.07,  yaw: -.04, roll: .04 },
+    getup:     { lean: .12,  sink: -.05,  yaw: 0,    roll: 0 },
+    run:       { lean: .12,  sink: 0,     yaw: 0,    roll: 0 },
+    win:       { lean: -.11, sink: 0,     yaw: .30,  roll: 0 },
+    celebrate: { lean: -.11, sink: 0,     yaw: .30,  roll: 0 }
   };
   function applyRigidBody(f, pose, elapsed, dt) {
     const base = f.modelBase;
     if (!base) return;
-    const lean = RIGID_LEAN[pose] || 0;
+    let act = RIGID_ACT[pose] || RIGID_ACT.idle;
+    // A statue cannot swing its arms, so its power action rides the whole body:
+    // each shape carries an act, and the drive peaks through the release.
+    if (pose.startsWith('pw:') || pose.startsWith('mv:')) {
+      const pm = pose.startsWith('pw:')
+        ? (POWER_ACTS[f.modelId] || {})[pose.slice(3)]
+        : (SIGNATURES[f.modelId] || {})[pose.slice(3)];
+      const a = pm && pm.act;
+      if (a) {
+        const u = clamp(f.moveT / pm.dur, 0, 1);
+        const drive = Math.sin(clamp((u - .40) / .50, 0, 1) * Math.PI);
+        act = { lean: a.lean * drive, sink: a.sink * drive, yaw: a.yaw * drive, roll: a.roll * drive };
+      }
+    }
     const breath = Math.sin(elapsed * 1.85 + f.seed);
     const sway = Math.sin(elapsed * .95 + f.seed * 1.6);
     const shift = Math.sin(elapsed * 1.32 + f.seed * .7);
-    const k = 1 - Math.exp(-dt * (lean ? 15 : 5));
-    f.rigidLean += ((lean + breath * .012) - f.rigidLean) * k;
-    f.model.rotation.x = base.rx + f.rigidLean;
-    f.model.rotation.y = base.ry + sway * .022 + (pose === 'celebrate' ? shift * .18 : 0);
-    f.model.rotation.z = base.rz + shift * .014;
+    const active = act.lean || act.sink || act.yaw;
+    const k = 1 - Math.exp(-dt * (active ? 15 : 5));
+    const kSlow = 1 - Math.exp(-dt * 9);
+    if (f.rigidSink == null) { f.rigidSink = 0; f.rigidYaw = 0; f.rigidRoll = 0; }
+    // A hit rattles him: a fast tremble on top of the recoil.
+    const jolt = pose === 'hurt' || pose === 'recoil' ? Math.sin(elapsed * 26) * .012 : 0;
+    f.rigidLean += ((act.lean + breath * .012) - f.rigidLean) * k;
+    f.rigidSink += (act.sink - f.rigidSink) * k;
+    f.rigidYaw += (act.yaw - f.rigidYaw) * kSlow;
+    f.rigidRoll += (act.roll - f.rigidRoll) * kSlow;
+    f.model.rotation.x = base.rx + f.rigidLean + jolt;
+    f.model.rotation.y = base.ry + f.rigidYaw + sway * .022 + (act.yaw > .2 ? shift * .18 : 0);
+    f.model.rotation.z = base.rz + f.rigidRoll + shift * .014;
     f.model.position.x = base.x + shift * .012;
-    f.model.position.y = base.y + Math.max(0, breath) * .014;
+    f.model.position.y = base.y + Math.max(0, breath) * .014 + f.rigidSink * f.bodyH;
   }
 
   // ---- Character props (rifle for the soldier, cape for the superhero) ----
@@ -1404,9 +2526,14 @@ function buildBrute() {
     return f;
   }
 
-  let baseCamY = 3.2, baseCamZ = 12.6, cineZoom = 0;
+  let baseCamY = 3.2, baseCamZ = 12.6, cineZoom = 0, fallZoom = 0;
   function resize() {
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
+    // Pixel-budgeted backing store: native 4K on the 75" panel, 1.5x supersample
+    // on a smaller panel, never past the budget and never under half scale.
+    const fit = Math.sqrt(budgetPixels() / (w * h));
+    const pr = Math.max(.5, Math.min(MAX_PR, fit));
+    if (Math.abs(renderer.getPixelRatio() - pr) > 1e-3) renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     const aspect = w / h;
@@ -1530,6 +2657,13 @@ function buildBrute() {
     refreshQueue = refreshQueue.then(refreshAll).catch((e) => console.error('3D refresh failed', e));
   };
 
+  // Framing diagnostic: where the camera is, how wide the frame is and how far
+  // apart the champions stand, so a knockdown can be checked against the edge.
+  window.gsh3dCamera = () => ({
+    camera: camera.position.toArray().map((n) => +n.toFixed(2)),
+    aspect: +camera.aspect.toFixed(2), spread: +spread.toFixed(2), fallZoom: +fallZoom.toFixed(2),
+    size: [renderer.domElement.clientWidth, renderer.domElement.clientHeight]
+  });
   // Small diagnostic hook used while tuning the champion-select cards.
   window.gshFighterDebug = () => fighters.map((f) => ({
     charId: f.charId, modelId: f.modelId, scale: +f.model.scale.x.toFixed(4),
@@ -1538,6 +2672,211 @@ function buildBrute() {
     hasRig: !!f.hasRig, pose: f.pose,
     visible: f.model.visible, clip: f.currentClip && f.currentClip.name
   }));
+  // Diagnostic: world-space landmarks for the pose on screen right now, so a rig
+  // that folds a fighter double or drives a hand through the floor shows up as a
+  // number instead of a guess. fold = head height over the lower foot, in body
+  // heights (a standing fighter is near 0.8); hand drop under 0 means clipping.
+  window.gsh3dAudit = () => fighters.map((f) => {
+    const look = {
+      head: [/^Head$/i], hips: [/^Hips$/i, /pelvis/i],
+      handL: [/^LeftHand$/i, /hand_L/i], handR: [/^RightHand$/i, /hand_R/i],
+      footL: [/^LeftFoot$/i, /foot_L/i], footR: [/^RightFoot$/i, /foot_R/i]
+    };
+    const v = new THREE.Vector3();
+    const at = {};
+    for (const k in look) {
+      const b = findBone(f.model, look[k]);
+      if (!b) { at[k] = null; continue; }
+      b.getWorldPosition(v);
+      at[k] = [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
+    }
+    // A scanned statue has no joints to read, so its pose is measured from the
+    // box it occupies plus the root transform the rigid acting writes.
+    if (!f.hasRig) {
+      const box = new THREE.Box3().setFromObject(f.model);
+      at.head = [+((box.min.x + box.max.x) * .5).toFixed(3), +box.max.y.toFixed(3), +((box.min.z + box.max.z) * .5).toFixed(3)];
+      at.footL = [+box.min.x.toFixed(3), +box.min.y.toFixed(3), +box.min.z.toFixed(3)];
+      at.footR = [+box.max.x.toFixed(3), +box.min.y.toFixed(3), +box.max.z.toFixed(3)];
+      at.hips = [+((box.min.x + box.max.x) * .5).toFixed(3), +((box.min.y + box.max.y) * .5).toFixed(3), +((box.min.z + box.max.z) * .5).toFixed(3)];
+      at.handL = at.handR = null;
+    }
+    return {
+      id: f.charId, pose: f.pose, bodyH: +f.bodyH.toFixed(2), hasRig: !!f.hasRig, at,
+      root: [+f.model.position.x.toFixed(3), +f.model.position.y.toFixed(3), +f.model.position.z.toFixed(3)],
+      rot: [+f.root.rotation.x.toFixed(3), +f.root.rotation.y.toFixed(3), +f.root.rotation.z.toFixed(3)],
+      floor: +(f.floorY == null ? 0 : f.floorY).toFixed(3), plant: +(f.plant || 0).toFixed(3),
+      down: +(f.fallTopple || 0).toFixed(2), clip: f.currentClip && f.currentClip.name
+    };
+  });
+  // Every (champion, power) action, by name: the ruler the 70 moves can be
+  // checked against without watching each round play out.
+  window.gsh3dPowerMoves = () => {
+    const out = {};
+    Object.keys(POWER_ACTS).forEach((id) => {
+      out[id] = Object.keys(POWER_ACTS[id]).map((power) => {
+        const move = POWER_ACTS[id][power];
+        // A fingerprint of the authored joint track: two actions with the same
+        // signature would look the same, so the check can prove they do not.
+        const sig = move.keys.map((k) => Object.keys(k.p || {}).sort()
+          .map((b) => b + ':' + k.p[b].map((n) => n.toFixed(2)).join(',')).join('|')).join(';');
+        return { power, name: move.name, keys: move.keys.length, sig };
+      });
+    });
+    return out;
+  };
+  // The whole movelist, champion by champion: every special with its gesture,
+  // the power it answers and a fingerprint of its joint track. Two moves that
+  // shared a fingerprint would look the same, so this is the check the roster is
+  // verified against instead of watching 72 actions play out.
+  window.gsh3dSignatures = () => {
+    const out = {};
+    Object.keys(SIGNATURES).forEach((id) => {
+      out[id] = Object.keys(SIGNATURES[id]).map((key) => {
+        const move = SIGNATURES[id][key];
+        const sig = move.keys.map((k) => Object.keys(k.p || {}).sort()
+          .map((b) => b + ':' + k.p[b].map((n) => n.toFixed(2)).join(',')).join('|')).join(';');
+        return { key, name: move.name, gesture: move.gesture, power: move.power, keys: move.keys.length, sig };
+      });
+    });
+    return out;
+  };
+  // Which special a champion would throw for this power on this round. The page
+  // uses it to name the move on the HUD before the rig plays it.
+  window.gsh3dMoveFor = (charId, powerId, round) => signatureInfo(charId, powerId, round);
+
+  // ---- Movelist contact sheet -------------------------------------------
+  // One champion, all twelve specials, each frozen on its release beat and drawn
+  // into a 4x3 grid. It drives the same signature table and the same rig as the
+  // arena, so a folded joint, a fist through the chest or a leg that never leaves
+  // the floor shows up exactly as it would mid-match. Debug only: the page calls
+  // it from the console, it never runs during play.
+  // One sheet view at a time, and its WebGL context is released when it is
+  // replaced: eight sheets in a row used to open eight contexts, and the browser
+  // evicting them is a visible hitch in the middle of a match.
+  let sheetView = null;
+  function closeSheet() {
+    if (sheetView) {
+      try { sheetView.renderer.dispose(); } catch (_) { /* already gone */ }
+      if (sheetView.wrap && sheetView.wrap.parentNode) sheetView.wrap.remove();
+      sheetView = null;
+    }
+    const stale = document.getElementById('gshMoveSheet');
+    if (stale) stale.remove();
+  }
+  window.gsh3dMoveSheet = async (charId, opts = {}) => {
+    const id = charId && SIGNATURES[charId] ? charId : 'giant';
+    closeSheet();
+    const asset = await loadCharacter(modelOf(id));
+    const keys = Object.keys(SIGNATURES[id]);
+    const cols = 4, rows = Math.ceil(keys.length / cols), cell = opts.cell || 420;
+    const wrap = document.createElement('div');
+    wrap.id = 'gshMoveSheet';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#070b12;display:flex;align-items:center;justify-content:center';
+    const inner = document.createElement('div');
+    inner.style.cssText = `position:relative;width:min(98vw,${((cols / rows) * 94).toFixed(1)}vh);aspect-ratio:${cols}/${rows}`;
+    const cv = document.createElement('canvas');
+    cv.width = cols * cell; cv.height = rows * cell;
+    cv.style.cssText = 'width:100%;height:100%;display:block';
+    inner.appendChild(cv);
+    wrap.appendChild(inner);
+    document.body.appendChild(wrap);
+
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false });
+    r.setPixelRatio(1);
+    r.setSize(cols * cell, rows * cell, false);
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.12;
+    const sc = new THREE.Scene();
+    sc.background = new THREE.Color(0x0b111b);
+    sc.environment = scene.environment;
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x59677d, 2.1));
+    const kd = new THREE.DirectionalLight(0xfff4e2, 2.5); kd.position.set(-3, 7, 6); sc.add(kd);
+    const kr = new THREE.DirectionalLight(0xb9dcff, 1.3); kr.position.set(4, 4, -4); sc.add(kr);
+
+    const model = instantiate(asset, id);
+    sc.add(model);
+    const bodyH = lookOf(id).height || asset.targetHeight;
+    const f = {
+      model, charId: id, modelId: modelOf(id), hasRig: false, seed: 0, restOnly: true,
+      modelBase: { x: model.position.x, y: model.position.y, z: model.position.z, rx: 0, ry: 0, rz: 0 },
+      moveT: 0, plant: 0, floorY: null, pose: ''
+    };
+    buildRig(f);
+    // Three-quarter view: a punch thrown at the camera is foreshortened into a
+    // fist at the shoulder, so the sheet looks in from 28 degrees off the line.
+    const cam = new THREE.PerspectiveCamera(32, 1, .1, 100);
+    const az = .49, camDist = bodyH * 2.05;
+    cam.position.set(Math.sin(az) * camDist, bodyH * .62, Math.cos(az) * camDist);
+    cam.lookAt(0, bodyH * .50, 0);
+    cam.updateProjectionMatrix();
+
+    const point = (pats) => {
+      const b = findBone(model, pats);
+      return b ? b.getWorldPosition(new THREE.Vector3()) : null;
+    };
+    const dist = (a, b) => (a && b ? +a.distanceTo(b).toFixed(3) : null);
+    const moves = [];
+    r.setScissorTest(true);
+    keys.forEach((key, i) => {
+      const move = SIGNATURES[id][key];
+      f.pose = 'mv:' + key;
+      f.moveT = move.dur * .88;
+      // Two passes so the eased buffers arrive at the key exactly.
+      applyRig(f, f.pose, 0, .4);
+      applyRig(f, f.pose, 0, .4);
+      model.updateMatrixWorld(true);
+      // Joint telemetry: how far the acting fist reaches from its own shoulder,
+      // and how close it passes to the chest and head. A hand inside either is
+      // the folded pose this sheet exists to catch.
+      const hR = point([/^RightHand$|hand_r/i]), hL = point([/^LeftHand$|hand_l/i]);
+      const sR = point([/^RightArm$|upperarm_R|upperarm_r/i]), sL = point([/^LeftArm$|upperarm_L|upperarm_l/i]);
+      const head = point([/^Head$|head$/i]), chest = point([/^Spine2$|chest/i]);
+      const footR = point([/^RightFoot$|foot_r|RightToeBase/i]);
+      const footL = point([/^LeftFoot$|foot_l|LeftToeBase/i]);
+      const col = i % cols, row = Math.floor(i / cols);
+      const vx = col * cell, vy = (rows - 1 - row) * cell;
+      r.setViewport(vx, vy, cell, cell);
+      r.setScissor(vx, vy, cell, cell);
+      r.render(sc, cam);
+      moves.push({
+        key, name: move.name, gesture: move.gesture,
+        reach: Math.max(dist(hR, sR) || 0, dist(hL, sL) || 0),
+        chest: Math.min(+((hR && chest ? hR.distanceTo(chest) : 9).toFixed(2)), +((hL && chest ? hL.distanceTo(chest) : 9).toFixed(2))),
+        head: Math.min(+((hR && head ? hR.distanceTo(head) : 9).toFixed(2)), +((hL && head ? hL.distanceTo(head) : 9).toFixed(2))),
+        // How high the higher foot sits, in body heights: a kick, a knee and a
+        // stomp read as a lifted foot, and a straight zero means the leg slots
+        // never moved at all.
+        foot: +(Math.max(footR ? footR.y : 0, footL ? footL.y : 0) / bodyH).toFixed(2),
+        // The eased acting angles actually on the shoulder and hip at this beat.
+        armR: Array.from(f.curBuf.slice(SLOT_INDEX.armR * 3, SLOT_INDEX.armR * 3 + 3)).map((n) => +n.toFixed(2)),
+        legR: Array.from(f.curBuf.slice(SLOT_INDEX.legR * 3, SLOT_INDEX.legR * 3 + 3)).map((n) => +n.toFixed(2))
+      });
+    });
+
+    // Names over each cell, so the sheet reads like a move list.
+    const labels = document.createElement('div');
+    labels.style.cssText = 'position:absolute;inset:0';
+    keys.forEach((key, i) => {
+      const el = document.createElement('div');
+      el.style.cssText = `position:absolute;left:${(i % cols) * 25}%;top:${(Math.floor(i / cols) * 100 / rows).toFixed(2)}%;width:25%;padding:.5em .6em;color:#cfe4ff;font:600 clamp(9px,1.05vw,18px)/1.2 ui-monospace,monospace;letter-spacing:.06em;text-shadow:0 1px 3px #000`;
+      el.textContent = SIGNATURES[id][key].name;
+      labels.appendChild(el);
+    });
+    inner.appendChild(labels);
+    sheetView = { renderer: r, wrap };
+    return {
+      id, count: keys.length, moves,
+      // Which rig slots the model actually answered to; an empty leg slot is why
+      // a kick would draw as a standing pose.
+      missing: RIG_SLOT_NAMES.filter((n, i) => !f.rigBones[i]),
+      slots: RIG_SLOT_NAMES.map((n, i) => (f.rigBones[i] ? n + '=' + f.rigBones[i].name : n + '=')),
+      axes: RIG_SLOT_NAMES.map((n, i) => (f.limbAxes && f.limbAxes[i]
+        ? n + ':' + f.limbAxes[i].map((v) => v.toArray().map((x) => +x.toFixed(2)).join(',')).join(' | ')
+        : null)).filter(Boolean)
+    };
+  };
+  window.gsh3dMoveSheetHide = () => closeSheet();
   window.gshPreviewDebug = () => previewViews.map((v) => ({
     charId: v.charId, hasBody: !!v.body, w: v.w, h: v.h, bodyH: v.bodyH,
     frames: v.pr.info.render.frame,
@@ -1554,21 +2893,12 @@ function buildBrute() {
   // fill rate is the whole frame budget. One pixel-ratio step changes the number of
   // shaded pixels quadratically. The scaler steps down at once on a slow window and
   // creeps back up only after several fast ones, so it can never flap.
-  // Native panel sharpness upward: the champions are the whole point of the
-  // screen, so tier 0 renders at the full device pixel ratio.
-  const SCALE_STEPS = [0.75, 1.0, 1.25, 1.5, 2.0];
-  const DPR_BASE = window.devicePixelRatio || 1;
-  let qualityTier = 0;
-  let pageCap = 1.0;      // set by the page's own 2D quality tier
-  let scaleStep = SCALE_STEPS.length - 1;
-  const currentCap = () => Math.min(pageCap, SCALE_STEPS[scaleStep]);
-  function applyRenderScale() {
-    renderer.setPixelRatio(Math.min(DPR_BASE, currentCap()));
-    resize();
-  }
+  // The scaler steps through SCALE_STEPS (declared with the pixel budget at
+  // boot), and resize() re-derives the pixel ratio from the panel size on every
+  // change, so a 4K screen and a laptop share one set of tiers.
+  function applyRenderScale() { resize(); }
   window.gshSetQuality = (tier) => {
     qualityTier = Math.max(0, Math.min(2, Number(tier) || 0));
-    pageCap = qualityTier === 0 ? 2 : qualityTier === 1 ? 1.5 : 1;
     applyRenderScale();
   };
   refreshAll().catch((e) => { console.error('Initial 3D load failed', e); window.gsh3dReady = false; window.gsh3dAnchors = null; });
@@ -1645,12 +2975,18 @@ function buildBrute() {
       // drift so the arena never looks like a frozen camera.
       const wantZoom = phase === 'CENTER_CLASH' || phase === 'SURGE_HIT' ? 1 : 0;
       cineZoom += (wantZoom - cineZoom) * Math.min(1, dt * 2.6);
+      // A fallen champion lies a whole body long, so the camera eases back while
+      // anyone is down (or being demoed) and the sprawl stays inside the frame.
+      const demoFall = typeof window.gsh3dFallDemo === 'number' ? window.gsh3dFallDemo : null;
+      const anyDown = demoFall !== null || victory
+        || !!((state.p1 && state.p1.fall > .02) || (state.p2 && state.p2.fall > .02));
+      fallZoom += ((anyDown ? 1 : 0) - fallZoom) * Math.min(1, dt * 2.4);
       camera.position.set(
         Math.sin(elapsed * .55) * .07 * (1 - cineZoom),
-        baseCamY + cineZoom * .24 + Math.cos(elapsed * .47) * .045,
-        baseCamZ - cineZoom * 1.3
+        baseCamY + cineZoom * .24 + fallZoom * .55 + Math.cos(elapsed * .47) * .045,
+        baseCamZ - cineZoom * 1.3 + fallZoom * 5.0
       );
-      camera.lookAt(0, 3.72 + cineZoom * .06, 0);
+      camera.lookAt(0, 3.72 + cineZoom * .06 + fallZoom * .22, 0);
       // The hit-stop jolt: a small kick that settles as the freeze ends.
       if (freeze > 0) camera.position.x += Math.sin(elapsed * 90) * .02;
       // The page owns the cinematic tempo; read it here so both stay in sync.
@@ -1663,11 +2999,20 @@ function buildBrute() {
       }
 
       fighters.forEach((f, i) => {
-        const q = i === 0 ? state.p1 : state.p2;
+        const qState = (i === 0 ? state.p1 : state.p2) || {};
+        // Debug hook: window.gsh3dFallDemo = <seconds since the blow> replays the
+        // knockdown frozen at that instant, so the collapse can be judged beat by
+        // beat without waiting for a match. Set it to null to hand control back.
+        const q = demoFall === null ? qState : Object.assign({}, qState, {
+          fallMax: 4.2, fall: Math.max(.01, 4.2 - demoFall)
+        });
         const toward = f.toward;
         const sig = STYLES[f.charId] || STYLES[modelOf(f.charId)] || STYLES.warrior;
         const winner = state.winnerSide === (i + 1);
         let x = f.baseX, y = 0, rx = 0, rz = 0, ry = f.baseRot, pose = 'idle';
+        // The knockdown and the recovery are clocked by the page's fall timer so
+        // the authored limb track cannot slide out of step with the body's arc.
+        let fallClock = -1, fallRate = 1;
 
         if (victory && winner) {
           // Champion's lap: crouch → leap → sprint at the fallen rival → air strike
@@ -1676,11 +3021,12 @@ function buildBrute() {
           const t = vt % 6.2;
           const lap = sig.lap, jump = sig.jump;
           if (t < .42) {
-            pose = 'celebrate';
-            const k = ease(t / .42); y = -.10 * k * lap; rz = toward * .04 * k;
+            // Coil before the leap instead of a free-standing hop.
+            pose = 'crouch';
+            const k = ease(t / .42); y = -.13 * k * lap; rz = toward * .04 * k;
           } else if (t < 1.35) {
             const u = (t - .42) / .93, a = Math.sin(u * Math.PI);
-            pose = 'jump'; y = a * .92 * jump; rz = -toward * .06 * a;
+            pose = 'fly'; y = a * .92 * jump; rz = -toward * .06 * a;
             x += toward * .14 * ease(Math.min(1, u * 1.8)) * lap;
           } else if (t < 2.5) {
             const u = ease((t - 1.35) / 1.15);
@@ -1692,7 +3038,7 @@ function buildBrute() {
             y = Math.max(0, Math.sin(u * Math.PI)) * .06; rz = -toward * .05;
           } else if (t < 4.06) {
             const u = (t - 3.16) / .90, a = Math.sin(u * Math.PI);
-            pose = 'jump'; x += toward * .80 * lap; y = a * .64 * jump; rz = toward * .05 * a;
+            pose = 'fly'; x += toward * .80 * lap; y = a * .64 * jump; rz = toward * .05 * a;
           } else if (t < 5.02) {
             const u = ease((t - 4.06) / .96);
             pose = 'run'; x += toward * .80 * lap * (1 - u);
@@ -1733,14 +3079,24 @@ function buildBrute() {
             // the terrace, bounces once on the shoulders and then lies still with
             // the chest moving. The root pitches backwards so the body lands away
             // from the camera instead of tipping over like a plank.
-            const span = Math.max(.2, riseStart - FT.stagger);
-            const p = clamp((since - FT.stagger) / span, 0, 1);
-            const buckle = clamp(p / .20, 0, 1);
-            const topple = clamp((p - .20) / .44, 0, 1);
-            const impact = clamp((p - .64) / .18, 0, 1);
-            const rest = clamp((p - .82) / .18, 0, 1);
-            const LIE = 1.42;
+            // Timed in real seconds, not as slices of the window: a body is over
+            // its heels in a quarter of a second and its back is on the floor at
+            // about six tenths. The rest of the window is a body lying still.
+            const t = since - FT.stagger;
+            const buckle = ease(clamp(t / .18, 0, 1));
+            const topple = Math.pow(clamp((t - .14) / .58, 0, 1), 2);
+            const impact = clamp((t - .68) / .16, 0, 1);
+            const rest = clamp((t - .86) / .34, 0, 1);
+            const LIE = 1.44;
             pose = 'fall';
+            fallClock = t;
+            // The authored limb track is 1.5–1.7 s long and the body is down in
+            // under 0.7 s, so the track is mapped onto the same 0.95 s beat.
+            if (f.fallDur == null) f.fallDur = ((MOVES[f.modelId] || MOVES.warrior).fall || {}).dur || 1.6;
+            fallRate = f.fallDur / 1.05;
+            // The soles still carry the body while the knees fold and only leave
+            // the floor once the body is past its balance point.
+            f.fallTopple = topple;
 
             // 1. Knees buckle: the body drops and rocks back onto the heels.
             const bk = ease(buckle);
@@ -1751,7 +3107,7 @@ function buildBrute() {
             // fighter's frame (root uses YXZ), so no sideways roll and no yaw
             // twist: he goes down on his back, away from the rival. Gravity is
             // squared, so the last third of the arc is fast.
-            const g = topple * topple;
+            const g = topple;
             rx = -LIE * g;
             x -= toward * (.58 * g);
             y += .015 * g;
@@ -1776,12 +3132,15 @@ function buildBrute() {
             // then straighten — with a pause at each beat instead of one long ease.
             const u = clamp((since - riseStart) / Math.max(.2, riseEnd - riseStart), 0, 1);
             pose = 'getup';
-            const LIE = 1.42;
-            const roll = knot(u, [0, .18, .44, .70, .88, 1], [LIE, 1.22, .76, .28, -.05, 0]);
+            fallClock = since - riseStart;
+            fallRate = 1;
+            f.fallTopple = 0;
+            const LIE = 1.44;
+            const roll = knot(u, [0, .18, .44, .70, .88, 1], [LIE, 1.24, .78, .30, -.04, 0]);
             const push = Math.sin(clamp(u / .62, 0, 1) * Math.PI);
             rx = -roll;
             y = push * .055 - (1 - ease(u)) * .01;
-            x -= toward * .58 * (1 - knot(u, [0, .5, 1], [1, .52, 0]));
+            x -= toward * .20 * (1 - knot(u, [0, .5, 1], [1, .52, 0]));
             rz = toward * .06 * (1 - knot(u, [0, .45, 1], [1, .48, 0]));
             ry = f.baseRot - toward * .06 * (1 - ease(u));
           }
@@ -1792,9 +3151,13 @@ function buildBrute() {
           rz = toward * .13 * amt; ry = f.baseRot - toward * .10 * amt;
         } else if (phase === 'CHARGING') {
           // Both fighters coil back and channel power into their raised fists.
-          pose = 'charge';
+          // Wind-up, then coil: the last quarter sinks into a crouch so the
+          // release has somewhere to come from.
           const t = clamp(timer / DURS.charge, 0, 1), gather = ease(t);
-          x -= toward * .16 * gather * sig.lean; y = Math.sin(elapsed * 22) * .014 * gather;
+          const coil = clamp((t - .7) / .3, 0, 1);
+          pose = coil > .2 ? 'crouch' : 'charge';
+          x -= toward * (.16 * gather + .1 * ease(coil)) * sig.lean;
+          y = Math.sin(elapsed * 22) * .014 * gather - .06 * ease(coil);
           rz = toward * .055 * gather * sig.lean; ry = f.baseRot + toward * .03 * gather;
         } else if (phase === 'SURGE_HIT' && state.applied) {
           // The winner stays thrown forward while the power is still landing.
@@ -1827,6 +3190,47 @@ function buildBrute() {
         }
 
 
+        // Each released power plays the champion's own signature special: the
+        // wind-up through the charge, the release as the two travel in, and the
+        // follow-through held through the clash. Three specials are bound to
+        // every power and the round picks one, so the same power is a different
+        // technique on the next exchange instead of a looping animation.
+        // A champion who is on the floor is not attacking any more. The released
+        // power used to keep the signature pose on screen through the whole
+        // aftermath, so the loser stood in a frozen wind-up instead of falling.
+        const knocked = (q.fall || 0) > .02;
+        const powerId = knocked ? null : q.power;
+        if (powerId && (phase === 'CHARGING' || phase === 'TRAVEL_TO_CENTER' || phase === 'CENTER_CLASH' || phase === 'SURGE_HIT')) {
+          const sigId = pickSignature(f.modelId, powerId, state.exchange || state.round);
+          const sig = sigId && SIGNATURES[f.modelId] && SIGNATURES[f.modelId][sigId];
+          if (sig) { pose = 'mv:' + sigId; f.moveName = sig.name; }
+          else if ((POWER_ACTS[f.modelId] || {})[powerId]) {
+            pose = 'pw:' + powerId;
+            f.moveName = POWER_ACTS[f.modelId][powerId].name;
+          } else f.moveName = null;
+        } else f.moveName = null;
+
+        // Debug hook: pin a pose so the acting can be inspected without playing
+        // a match. window.gshForcedPose = { p1: 'crouch', p2: 'fly' }
+        if (window.gshForcedPose) {
+          const forced = window.gshForcedPose[i === 0 ? 'p1' : 'p2'];
+          if (forced) pose = forced;
+        }
+
+        // Aerial specials need the floor to leave: the backflip kick and the dive
+        // only read as those moves if the whole body lifts and pitches with them.
+        // The lift rides the same u the rig samples, so take-off, strike and
+        // landing stay locked to the beats instead of drifting apart.
+        const sigNow = pose.startsWith('mv:') ? ((SIGNATURES[f.modelId] || {})[pose.slice(3)] || null) : null;
+        if (sigNow && sigNow.air) {
+          const u = clamp(f.moveT / sigNow.dur, 0, 1);
+          const rise = ease(clamp((u - .18) / .26, 0, 1));
+          const fall = ease(clamp((u - .74) / .24, 0, 1));
+          const arc = rise * (1 - fall);
+          y += arc * f.bodyH * (sigNow.air.lift || .6);
+          rx += arc * (sigNow.air.pitch || 0);
+        }
+
         // Every action starts exactly once per pose so attack, hurt and fall read cleanly.
         if (pose !== f.pose) {
           // Charge from a standing base: freezing a deep crouch frame of the baked
@@ -1835,21 +3239,28 @@ function buildBrute() {
           else if (pose === 'thrust') setActionLoop(f, f.attack || f.special, .45);
           else if (pose === 'clash') setActionLoop(f, f.special || f.attack, .28);
           else if (pose === 'hurt') setAction(f, f.hit, .55);
-          else if (pose === 'fall') setAction(f, f.death || f.hit, .70);
-          else if (pose === 'down') setPose(f, f.death || f.hit || f.walk, .85);
+          // The knockdown is authored joint by joint: no baked clip plays under
+          // it. `death` used to match the GroundSlam animation on this cast, so
+          // the champion folded into a crouch and hung in the air while the root
+          // was already tipping him over. An empty clip leaves the bind pose as
+          // the base, which is the only pose the authored fall can rely on.
+          else if (pose === 'fall' || pose === 'down') setStill(f);
           else if (pose === 'getup') setPose(f, f.idle || f.walk, f.idle ? null : .22);
           else if (pose === 'recoil') setAction(f, f.hit, .55);
           else if (pose === 'run') setPose(f, f.run || f.walk, null);
           else if (pose === 'jump') setAction(f, f.jump || f.kick || f.attack, .40);
+          else if (pose === 'fly') setAction(f, f.jump || f.kick || f.attack, .26);
+          else if (pose === 'crouch') setPose(f, f.idle || f.walk, f.idle ? null : .10);
           else if (pose === 'strike') setAction(f, f.attack || f.special, .55);
           else if (pose === 'celebrate') setPose(f, f.win || f.walk, f.win ? null : .20);
           else setPose(f, f.idle || f.walk, f.idle ? null : .18);
           f.pose = pose;
+          f.moveT = 0;
         }
 
         x = clamp(x, -8, 8);
         // Ease the placed root so phase changes never snap the whole fighter.
-        const kRoot = 1 - Math.exp(-adt * 17);
+        const kRoot = 1 - Math.exp(-adt * 13);
         f.sX += (x - f.sX) * kRoot;
         f.sY += (y - f.sY) * kRoot;
         f.sRz += (rz - f.sRz) * kRoot;
@@ -1875,6 +3286,7 @@ function buildBrute() {
         }
         f.mixer.update(adt);
         f.moveT = pose === f.pose ? f.moveT + adt : 0;
+        if (fallClock >= 0) f.moveT = fallClock * fallRate;
         applyRig(f, pose, elapsed, adt);
         // Only the fighter carrying a prop needs its children's world matrices
         // before the render. Every other champion was walked twice per frame (once

@@ -9,6 +9,7 @@
   </script>
   <!-- Start the 3D engine and its local three.js build in parallel with the page. -->
   <link rel="modulepreload" href="/vendor/three.module.js" crossorigin />
+  <link rel="preload" as="image" href="/images/arena/terrace-bg.webp" fetchpriority="high" />
   <link rel="modulepreload" href="/arena-3d.js" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -359,6 +360,7 @@
     .char-btn{font-size:8px;padding:4px 3px}
   }
 </style>
+
 </head>
 <body class="w-screen h-dvh overflow-hidden bg-slate-100 text-slate-900 flex flex-col">
 
@@ -856,6 +858,10 @@ const p1NameInput = document.getElementById('p1NameInput');
       screen: 'SELECT', // Website dashboard poster -> SELECT -> ARENA
       phase: 'PICKING', // PICKING | READY_TO_ATTACK | CHARGING | TRAVEL_TO_CENTER | CENTER_CLASH | SURGE_HIT | DRAW_PULSE | VICTORY
       round: 1,
+      // Every attack increases this. The signature movelist rotates on it, so
+      // firing the same power twice never plays the same technique twice — even
+      // when a draw sends the round counter back to one.
+      exchange: 0,
       winner: 0,
       time: 0,
       shake: 0,
@@ -1010,10 +1016,17 @@ const p1NameInput = document.getElementById('p1NameInput');
         .map(id => POWER_ARSENAL.find(power => power.id === id))
         .filter(Boolean);
     }
+    // A real shuffle from the very first round: the five powers are dealt into
+    // random slots every round, so a champion never opens twice with the same
+    // order. Nothing can be read from it — the tiles stay mystery cards until
+    // the clash releases one.
     function rollFivePowers(playerNum) {
-      const powers = characterPowers(playerNum);
-      const rotation = (game.round - 1) % powers.length;
-      return powers.slice(rotation).concat(powers.slice(0, rotation));
+      const powers = characterPowers(playerNum).slice();
+      for (let i = powers.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = powers[i]; powers[i] = powers[j]; powers[j] = tmp;
+      }
+      return powers;
     }
     function powerArtMarkup(pw, cls) {
       return pw.art
@@ -1342,6 +1355,7 @@ const p1NameInput = document.getElementById('p1NameInput');
 
       attackBtn.disabled = true;
       attackBtn.classList.remove('attack-ready-pulse');
+      game.exchange += 1;
 
       enterPhase('CHARGING');
       game.p1.anim = 'cast';
@@ -1684,6 +1698,17 @@ const p1NameInput = document.getElementById('p1NameInput');
     // header both switch it live, and the choice is remembered per browser.
     const ARENA_THEMES = [
       {
+        // The photographic terrace. One 119 KB painting instead of a full
+        // backdrop painted and blurred at boot, so the arena is on screen the
+        // moment the page is.
+        id: 'terrace', name: 'MOUNTAIN TERRACE', scene: 'terrace',
+        image: '/images/arena/terrace-bg.webp',
+        swatch: 'url(/images/arena/terrace-bg.webp) center/cover',
+        floor: ['#cfcbd2', '#b9b5bd', '#95919b'], edge: ['rgba(255,255,255,.6)', 'rgba(198,196,204,.4)', 'rgba(96,94,104,0)'],
+        grid: 'rgba(255,255,255,.12)', ring1: 'rgba(238,203,148,.6)', ring2: 'rgba(255,255,255,.82)',
+        three: { hemiSky: '#eaf5ff', hemiGround: '#8f949c', key: '#fff7e9', rim: '#cfe8ff', exposure: 1.14 }
+      },
+      {
         id: 'city', name: 'CITY TERRACE', scene: 'city', swatch: 'linear-gradient(120deg,#8fd4ff,#eaf8ff)',
         sky: ['#3fb2f2', '#9fdfff', '#d9f2ff', '#effaff'],
         sun: ['rgba(255,255,226,.92)', 'rgba(255,255,255,.42)'], cloud: 'rgba(255,255,255,.32)',
@@ -1697,10 +1722,10 @@ const p1NameInput = document.getElementById('p1NameInput');
         three: { hemiSky: '#ffffff', hemiGround: '#59677d', key: '#fff4e2', rim: '#b9dcff', exposure: 1.16 }
       },
       {
-        id: 'jungle', name: 'JUNGLE RIVER', scene: 'jungle', swatch: 'linear-gradient(120deg,#0d3b2c,#a8d8a0)',
-        floor: ['#33563c', '#25402d', '#16291d'], edge: ['rgba(190,255,205,.55)', 'rgba(96,200,140,.45)', 'rgba(10,40,25,0)'],
-        grid: 'rgba(150,225,175,.16)', ring1: 'rgba(120,235,165,.45)', ring2: 'rgba(225,255,230,.6)',
-        three: { hemiSky: '#bfe8c4', hemiGround: '#1c3324', key: '#ffe9b0', rim: '#7fe0a0', exposure: 1.08 }
+        id: 'jungle', name: 'JUNGLE RIVER', scene: 'jungle', swatch: 'linear-gradient(120deg,#bfe6c8,#eefbf0)',
+        floor: ['#e2ecda', '#cfdfc7', '#b9cdb0'], edge: ['rgba(255,255,255,.92)', 'rgba(196,225,190,.75)', 'rgba(80,120,80,0)'],
+        grid: 'rgba(70,110,75,.13)', ring1: 'rgba(70,140,90,.30)', ring2: 'rgba(255,255,255,.8)',
+        three: { hemiSky: '#ffffff', hemiGround: '#a9bfa4', key: '#fff6df', rim: '#cdeeff', exposure: 1.12 }
       },
       {
         id: 'desert', name: 'DESERT RUINS', scene: 'desert', swatch: 'linear-gradient(120deg,#c98a4a,#f7dcb0)',
@@ -1715,25 +1740,27 @@ const p1NameInput = document.getElementById('p1NameInput');
         three: { hemiSky: '#ffffff', hemiGround: '#9fb8cc', key: '#ffffff', rim: '#bfe6ff', exposure: 1.12 }
       },
       {
-        id: 'volcano', name: 'VOLCANIC PIT', scene: 'volcano', swatch: 'linear-gradient(120deg,#2a0906,#ff8a3d)',
-        floor: ['#2e100a', '#1e0905', '#100403'], edge: ['rgba(255,150,70,.7)', 'rgba(255,90,20,.5)', 'rgba(20,5,2,0)'],
-        grid: 'rgba(255,120,50,.18)', ring1: 'rgba(255,110,40,.5)', ring2: 'rgba(255,200,140,.5)',
-        three: { hemiSky: '#ff9450', hemiGround: '#1a0703', key: '#ffbe7a', rim: '#ff5f2e', exposure: 1.05 }
+        id: 'volcano', name: 'VOLCANIC PIT', scene: 'volcano', swatch: 'linear-gradient(120deg,#f3d3b6,#ffe9d2)',
+        floor: ['#eadad0', '#dcc6b9', '#c9afa1'], edge: ['rgba(255,255,255,.92)', 'rgba(240,205,180,.7)', 'rgba(120,80,60,0)'],
+        grid: 'rgba(120,80,60,.14)', ring1: 'rgba(220,120,60,.32)', ring2: 'rgba(255,255,255,.75)',
+        three: { hemiSky: '#fff4e6', hemiGround: '#b59a8c', key: '#fff1dc', rim: '#ffd0a8', exposure: 1.12 }
       },
       {
-        id: 'temple', name: 'SUNKEN TEMPLE', scene: 'temple', swatch: 'linear-gradient(120deg,#123c3c,#8fe3d0)',
-        floor: ['#254a4a', '#1a3434', '#0d1f1f'], edge: ['rgba(180,255,240,.45)', 'rgba(90,200,190,.4)', 'rgba(6,24,24,0)'],
-        grid: 'rgba(150,235,225,.16)', ring1: 'rgba(110,230,215,.42)', ring2: 'rgba(230,255,250,.55)',
-        three: { hemiSky: '#9fe6d8', hemiGround: '#123030', key: '#f3ffe6', rim: '#6fd8c8', exposure: 1.06 }
+        id: 'temple', name: 'SUNKEN TEMPLE', scene: 'temple', swatch: 'linear-gradient(120deg,#cbeef0,#effcfa)',
+        floor: ['#ddefe9', '#c9e0d9', '#b2ccc5'], edge: ['rgba(255,255,255,.92)', 'rgba(196,230,224,.75)', 'rgba(70,110,105,0)'],
+        grid: 'rgba(60,100,95,.12)', ring1: 'rgba(70,150,140,.30)', ring2: 'rgba(255,255,255,.8)',
+        three: { hemiSky: '#ffffff', hemiGround: '#9fbdb8', key: '#f4fff9', rim: '#bff0e6', exposure: 1.14 }
       },
       {
-        id: 'space', name: 'ORBITAL DECK', scene: 'space', swatch: 'linear-gradient(120deg,#0b1020,#7c5cff)',
-        floor: ['#1d2536', '#141a28', '#090d15'], edge: ['rgba(150,190,255,.45)', 'rgba(90,120,220,.35)', 'rgba(4,6,14,0)'],
-        grid: 'rgba(120,160,255,.18)', ring1: 'rgba(130,120,255,.45)', ring2: 'rgba(220,225,255,.5)',
-        three: { hemiSky: '#8e9bd6', hemiGround: '#0b0f1a', key: '#cfd8ff', rim: '#8f7cff', exposure: 1.02 }
+        id: 'space', name: 'ORBITAL DECK', scene: 'space', swatch: 'linear-gradient(120deg,#dbe8ff,#f2f7ff)',
+        floor: ['#e3e9f7', '#d2dcef', '#c0cce5'], edge: ['rgba(255,255,255,.92)', 'rgba(200,215,245,.75)', 'rgba(90,110,150,0)'],
+        grid: 'rgba(80,100,150,.12)', ring1: 'rgba(110,120,220,.28)', ring2: 'rgba(255,255,255,.8)',
+        three: { hemiSky: '#ffffff', hemiGround: '#98a0b8', key: '#ffffff', rim: '#cbd6ff', exposure: 1.14 }
       }
     ];
-    const THEME_KEY = 'gpa_arena_theme_v1';
+    // v2 because the photographic terrace is now the default arena; a theme
+    // chosen before it existed should not hide it.
+    const THEME_KEY = 'gpa_arena_theme_v2';
     const savedTheme = (() => { try { return localStorage.getItem(THEME_KEY); } catch (_) { return null; } })();
     let arenaTheme = ARENA_THEMES.find((t) => t.id === savedTheme) || ARENA_THEMES[0];
 
@@ -1785,8 +1812,97 @@ const p1NameInput = document.getElementById('p1NameInput');
     }
     buildThemeChips();
 
+    // ---- photographic arenas -------------------------------------------------
+    // A painted arena costs a full paint plus two blur passes at boot. A photo is
+    // decoded once (and browser-cached) then blitted, so the fight screen is up
+    // before the champions have finished downloading.
+    const ARENA_IMAGES = new Map();
+    function arenaImage(src) {
+      let rec = ARENA_IMAGES.get(src);
+      if (!rec) {
+        rec = { img: new Image(), ready: false };
+        rec.img.decoding = 'async';
+        rec.img.onload = () => { rec.ready = true; BG_CACHE.clear(); };
+        rec.img.src = src;
+        ARENA_IMAGES.set(src, rec);
+      }
+      return rec;
+    }
+
     function renderSkyTerraceArena(ctx, w, h) {
       const sx = ctx.getTransform().a || 1;
+      if (arenaTheme.image) {
+        const rec = arenaImage(arenaTheme.image);
+        if (rec.ready) {
+          const key = `${arenaTheme.id}:${Math.round(w)}x${Math.round(h)}@${sx.toFixed(2)}`;
+          let bg = BG_CACHE.get(key);
+          if (!bg) {
+            const px = Math.min(sx, 2, 2400 / Math.max(1, w));
+            const W = Math.max(1, Math.round(w * px)), H = Math.max(1, Math.round(h * px));
+            bg = document.createElement('canvas');
+            bg.width = W; bg.height = H;
+            const bx = bg.getContext('2d');
+            bx.imageSmoothingEnabled = true;
+            bx.imageSmoothingQuality = 'high';
+            // Cover-fit, pushed in and dropped down the frame. The painted railing
+            // then sits just behind the champions' feet instead of at their waists,
+            // so they stand where the floor actually is.
+            const scale = Math.max(W / rec.img.width, H / rec.img.height) * 1.16;
+            const dw = rec.img.width * scale, dh = rec.img.height * scale;
+            const ty = Math.min(0, (H - dh) * .5 + H * .10);
+            const plate = document.createElement('canvas');
+            plate.width = W; plate.height = H;
+            const pcx = plate.getContext('2d');
+            pcx.imageSmoothingEnabled = true;
+            pcx.imageSmoothingQuality = 'high';
+            pcx.drawImage(rec.img, (W - dw) * .5, ty, dw, dh);
+            // If the drop exposes the bottom edge, mirror the paving under itself so
+            // the floor keeps running instead of ending in a seam.
+            const gap = H - (ty + dh);
+            if (gap > 1) {
+              const stripH = Math.min(dh * .22, gap + 2);
+              const mirror = document.createElement('canvas');
+              mirror.width = W; mirror.height = Math.ceil(stripH);
+              const mx = mirror.getContext('2d');
+              mx.translate(0, mirror.height);
+              mx.scale(1, -1);
+              mx.drawImage(plate, 0, H - gap - stripH, W, stripH, 0, 0, W, stripH);
+              pcx.drawImage(mirror, 0, H - gap, W, gap + 1);
+            }
+            // A soft focus, a touch under a third of a percent of the picture's
+            // height: enough that the terrace sits behind the champions, light
+            // enough that the mountain is still recognisable. Blurred once here,
+            // so it costs nothing per frame.
+            // BLUR_PCT: share of the painted picture's height that gets thrown out
+            // of focus. A touch under half a percent: the arena still reads as a
+            // real place (peaks, lake, railing all clear), it has just stepped back
+            // behind the champions. 0.011 erased the mountain entirely.
+            const BLUR_PCT = 0.002;
+            const soft = Math.max(2.5, dh * BLUR_PCT);
+            bx.filter = `blur(${soft.toFixed(1)}px)`;
+            bx.drawImage(plate, -soft * 2, -soft * 2, W + soft * 4, H + soft * 4);
+            bx.filter = 'none';
+            BG_CACHE.set(key, bg);
+            if (BG_CACHE.size > 4) BG_CACHE.delete(BG_CACHE.keys().next().value);
+          }
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(bg, 0, 0, bg.width, bg.height, 0, 0, w * sx, h * sx);
+          ctx.restore();
+          return;
+        }
+        // First frame or two, while the photo decodes: a flat stand-in in the same
+        // palette. It must never fall through to the painted city below, which
+        // needs the city fields this theme does not carry.
+        const wait = ctx.createLinearGradient(0, 0, 0, h);
+        wait.addColorStop(0, '#6cbdf1');
+        wait.addColorStop(.60, '#c3e6fb');
+        wait.addColorStop(.61, '#cfcdd4');
+        wait.addColorStop(1, '#9d9aa4');
+        ctx.fillStyle = wait;
+        ctx.fillRect(0, 0, w, h);
+        return;
+      }
       const key = `${arenaTheme.id}:${Math.round(w)}x${Math.round(h)}@${sx.toFixed(2)}`;
       let bg = BG_CACHE.get(key);
       if (!bg) {
@@ -2010,16 +2126,16 @@ const p1NameInput = document.getElementById('p1NameInput');
     function paintJungle(ctx, w, h) {
       const floorY = h * .80;
       const sky = ctx.createLinearGradient(0, 0, 0, floorY);
-      sky.addColorStop(0, '#0b3227'); sky.addColorStop(.42, '#2b6e49');
-      sky.addColorStop(.76, '#78b073'); sky.addColorStop(1, '#d6ecb8');
+      sky.addColorStop(0, '#c3e9d2'); sky.addColorStop(.42, '#dcf3e0');
+      sky.addColorStop(.76, '#ecf9ea'); sky.addColorStop(1, '#f8fdf3');
       ctx.fillStyle = sky; ctx.fillRect(0, 0, w, floorY + 1);
 
       // Shafts of hot light through the canopy.
       for (let i = 0; i < 5; i++) {
         const x = w * (.16 + i * .17);
         const g = ctx.createLinearGradient(x, 0, x - 70, floorY);
-        g.addColorStop(0, 'rgba(255,244,190,.22)');
-        g.addColorStop(1, 'rgba(255,244,190,0)');
+        g.addColorStop(0, 'rgba(255,252,214,.42)');
+        g.addColorStop(1, 'rgba(255,252,214,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.moveTo(x - 16, 0); ctx.lineTo(x + 16, 0);
@@ -2037,14 +2153,14 @@ const p1NameInput = document.getElementById('p1NameInput');
         }
         ctx.lineTo(w + 30, floorY); ctx.closePath(); ctx.fill();
       };
-      canopy('rgba(20,66,48,.9)', floorY * .80, 52, 1.2, .010);
-      canopy('rgba(12,45,33,.95)', floorY * .89, 38, 2.6, .016);
+      canopy('rgba(132,190,142,.62)', floorY * .80, 52, 1.2, .010);
+      canopy('rgba(104,166,118,.68)', floorY * .89, 38, 2.6, .016);
 
       // River behind the ring.
       const river = ctx.createLinearGradient(0, floorY * .90, 0, floorY);
-      river.addColorStop(0, 'rgba(150,215,200,.55)');
-      river.addColorStop(.5, 'rgba(60,150,150,.7)');
-      river.addColorStop(1, 'rgba(20,80,80,.85)');
+      river.addColorStop(0, 'rgba(214,246,240,.75)');
+      river.addColorStop(.5, 'rgba(142,214,210,.8)');
+      river.addColorStop(1, 'rgba(104,180,180,.9)');
       ctx.fillStyle = river; ctx.fillRect(0, floorY * .90, w, floorY * .10 + 2);
       ctx.strokeStyle = 'rgba(220,255,245,.35)'; ctx.lineWidth = 2;
       for (let i = 0; i < 9; i++) {
@@ -2056,9 +2172,9 @@ const p1NameInput = document.getElementById('p1NameInput');
       // Palms.
       const palm = (x, hh, lean) => {
         const topX = x + lean * hh * .18, topY = floorY - hh;
-        ctx.strokeStyle = '#22331c'; ctx.lineWidth = Math.max(4, hh * .04); ctx.lineCap = 'round';
+        ctx.strokeStyle = '#9a8f6a'; ctx.lineWidth = Math.max(4, hh * .04); ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(x, floorY); ctx.quadraticCurveTo(x + lean * hh * .32, floorY - hh * .62, topX, topY); ctx.stroke();
-        ctx.strokeStyle = '#2e7d4f'; ctx.lineWidth = Math.max(3, hh * .026);
+        ctx.strokeStyle = '#4f9d67'; ctx.lineWidth = Math.max(3, hh * .026);
         for (let i = 0; i < 7; i++) {
           const a = -Math.PI / 2 + (i - 3) * .40;
           const L = hh * .36 * (1 - Math.abs(i - 3) * .07);
@@ -2207,13 +2323,13 @@ const p1NameInput = document.getElementById('p1NameInput');
     function paintVolcano(ctx, w, h) {
       const floorY = h * .80;
       const sky = ctx.createLinearGradient(0, 0, 0, floorY);
-      sky.addColorStop(0, '#120302'); sky.addColorStop(.42, '#360a05');
-      sky.addColorStop(.74, '#85200a'); sky.addColorStop(1, '#d4621c');
+      sky.addColorStop(0, '#f7dcc4'); sky.addColorStop(.42, '#fbe7d2');
+      sky.addColorStop(.74, '#fdf1e3'); sky.addColorStop(1, '#fff8ef');
       ctx.fillStyle = sky; ctx.fillRect(0, 0, w, floorY + 1);
 
       const glow = ctx.createRadialGradient(w * .5, floorY, 10, w * .5, floorY, w * .6);
-      glow.addColorStop(0, 'rgba(255,150,60,.55)');
-      glow.addColorStop(.45, 'rgba(255,90,20,.22)');
+      glow.addColorStop(0, 'rgba(255,158,84,.34)');
+      glow.addColorStop(.45, 'rgba(255,120,60,.16)');
       glow.addColorStop(1, 'rgba(255,90,20,0)');
       ctx.fillStyle = glow; ctx.fillRect(0, floorY * .45, w, floorY * .55);
 
@@ -2227,10 +2343,10 @@ const p1NameInput = document.getElementById('p1NameInput');
         ctx.lineTo(x + ww * .5, floorY);
         ctx.closePath(); ctx.fill();
       };
-      spire(w * .12, h * .32, w * .16, '#1d0906');
-      spire(w * .86, h * .36, w * .18, '#1d0906');
-      spire(w * .30, h * .20, w * .11, '#250b06');
-      spire(w * .70, h * .24, w * .12, '#250b06');
+      spire(w * .12, h * .32, w * .16, '#c3ad9e');
+      spire(w * .86, h * .36, w * .18, '#c3ad9e');
+      spire(w * .30, h * .20, w * .11, '#d2bdae');
+      spire(w * .70, h * .24, w * .12, '#d2bdae');
 
       // Lava river across the back of the arena.
       const lava = ctx.createLinearGradient(0, floorY * .92, 0, floorY);
@@ -2259,14 +2375,14 @@ const p1NameInput = document.getElementById('p1NameInput');
     function paintTemple(ctx, w, h) {
       const floorY = h * .80, horizon = h * .52;
       const sky = ctx.createLinearGradient(0, 0, 0, floorY);
-      sky.addColorStop(0, '#06201f'); sky.addColorStop(.5, '#0f3a38');
-      sky.addColorStop(.82, '#2c6d64'); sky.addColorStop(1, '#9fdccb');
+      sky.addColorStop(0, '#cdeef0'); sky.addColorStop(.5, '#ddf6f4');
+      sky.addColorStop(.82, '#edfbf9'); sky.addColorStop(1, '#f8fffd');
       ctx.fillStyle = sky; ctx.fillRect(0, 0, w, floorY + 1);
 
       // Back wall of carved stone blocks.
-      ctx.fillStyle = '#123331';
+      ctx.fillStyle = '#cfe4de';
       ctx.fillRect(0, horizon - h * .06, w, floorY - horizon + h * .06);
-      ctx.strokeStyle = 'rgba(150,220,205,.10)'; ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(70,120,112,.16)'; ctx.lineWidth = 2;
       for (let row = 0; row < 9; row++) {
         const y = horizon - h * .06 + row * h * .045;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
@@ -2278,7 +2394,7 @@ const p1NameInput = document.getElementById('p1NameInput');
 
       // Central arch with a waterfall pouring through it.
       const archW = w * .18, archH = h * .30, ax = w * .5, ay = floorY - h * .02;
-      ctx.fillStyle = '#0a2422';
+      ctx.fillStyle = '#a9c9c2';
       ctx.beginPath();
       ctx.moveTo(ax - archW, ay);
       ctx.lineTo(ax - archW, ay - archH * .55);
@@ -2306,13 +2422,13 @@ const p1NameInput = document.getElementById('p1NameInput');
 
       // Flanking columns with braziers.
       const column = (x, glow) => {
-        ctx.fillStyle = '#1b4a45';
+        ctx.fillStyle = '#c2dcd5';
         ctx.fillRect(x - w * .028, horizon - h * .02, w * .056, floorY - horizon + h * .02);
-        ctx.fillStyle = '#255d56';
+        ctx.fillStyle = '#d3e8e2';
         ctx.fillRect(x - w * .034, horizon - h * .03, w * .068, h * .018);
         ctx.fillRect(x - w * .034, floorY - h * .03, w * .068, h * .022);
         for (let i = 0; i < 4; i++) {
-          ctx.fillStyle = 'rgba(10,30,28,.5)';
+          ctx.fillStyle = 'rgba(90,120,115,.35)';
           ctx.fillRect(x - w * .022 + (i % 2) * w * .022, horizon + h * .02 + i * h * .05, w * .012, h * .03);
         }
         const g = ctx.createRadialGradient(x, horizon - h * .06, 2, x, horizon - h * .06, w * .10);
@@ -2333,48 +2449,45 @@ const p1NameInput = document.getElementById('p1NameInput');
 
     function paintSpace(ctx, w, h) {
       const floorY = h * .80;
+      // A daylight orbital deck: high cloud tops and a pale ringed planet, never a
+      // night sky. The deck and the ring keep the futuristic read without going
+      // dark, so the champions always sit in the same light as the arena.
       const sky = ctx.createLinearGradient(0, 0, 0, floorY);
-      sky.addColorStop(0, '#05070f'); sky.addColorStop(.55, '#0a0e22');
-      sky.addColorStop(.85, '#151a3a'); sky.addColorStop(1, '#241b52');
+      sky.addColorStop(0, '#cfe7ff'); sky.addColorStop(.55, '#e6f3ff');
+      sky.addColorStop(.85, '#f4faff'); sky.addColorStop(1, '#ffffff');
       ctx.fillStyle = sky; ctx.fillRect(0, 0, w, floorY + 1);
 
-      // Nebula clouds.
-      for (let i = 0; i < 4; i++) {
-        const nx = w * (.18 + i * .22), ny = h * (.10 + (i % 2) * .10);
-        const neb = ctx.createRadialGradient(nx, ny, 6, nx, ny, w * .30);
-        neb.addColorStop(0, i % 2 ? 'rgba(120,90,255,.30)' : 'rgba(255,90,170,.22)');
-        neb.addColorStop(.5, i % 2 ? 'rgba(60,40,160,.16)' : 'rgba(150,40,120,.12)');
-        neb.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = neb; ctx.fillRect(0, 0, w, floorY);
+      // Sunlit cloud banks far below the deck.
+      for (let i = 0; i < 5; i++) {
+        const ny = floorY * (.40 + i * .105);
+        const band = ctx.createLinearGradient(0, ny - h * .05, 0, ny + h * .05);
+        band.addColorStop(0, 'rgba(255,255,255,0)');
+        band.addColorStop(.5, 'rgba(255,255,255,.8)');
+        band.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = band;
+        ctx.beginPath();
+        ctx.ellipse(w * (.18 + (i * .23) % .78), ny, w * (.16 + (i % 3) * .05), h * .032, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Stars.
-      for (let i = 0; i < 220; i++) {
-        const sx = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1 * w;
-        const sy = ((Math.sin(i * 78.233) * 43758.5453) % 1 + 1) % 1 * floorY * .92;
-        const r = (i % 17 === 0) ? 1.8 : (i % 5 === 0 ? 1.2 : .8);
-        ctx.fillStyle = i % 13 === 0 ? 'rgba(180,200,255,.95)' : 'rgba(255,255,255,' + (.35 + (i % 5) * .1) + ')';
-        ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // Ringed planet on the horizon.
-      const px = w * .78, py = floorY - h * .16, pr = w * .10;
+      // Pale ringed planet on the horizon.
+      const px = w * .78, py = floorY - h * .17, pr = w * .10;
       const planet = ctx.createRadialGradient(px - pr * .35, py - pr * .35, pr * .15, px, py, pr);
-      planet.addColorStop(0, '#b7a4ff');
-      planet.addColorStop(.55, '#6b4fd8');
-      planet.addColorStop(1, '#221346');
+      planet.addColorStop(0, '#ffffff');
+      planet.addColorStop(.45, '#d3e2ff');
+      planet.addColorStop(1, '#a3b7e8');
       ctx.fillStyle = planet;
       ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
       ctx.save();
       ctx.translate(px, py); ctx.rotate(-.34);
-      ctx.strokeStyle = 'rgba(220,210,255,.55)'; ctx.lineWidth = Math.max(2, pr * .10);
+      ctx.strokeStyle = 'rgba(150,175,235,.55)'; ctx.lineWidth = Math.max(2, pr * .10);
       ctx.beginPath(); ctx.ellipse(0, 0, pr * 1.75, pr * .42, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
 
       // Deck plating behind the ring.
-      ctx.fillStyle = 'rgba(120,150,255,.06)';
+      ctx.fillStyle = 'rgba(255,255,255,.6)';
       ctx.fillRect(0, floorY - h * .05, w, h * .05);
-      ctx.strokeStyle = 'rgba(150,180,255,.18)'; ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(120,145,190,.22)'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(0, floorY - h * .05); ctx.lineTo(w, floorY - h * .05); ctx.stroke();
       paintTerrace(ctx, w, h, arenaTheme);
     }
@@ -3058,7 +3171,11 @@ const p1NameInput = document.getElementById('p1NameInput');
           sfx.playPower(pw1.id);
           const secondPowerId = pw2.id;
           window.setTimeout(() => sfx.playPower(secondPowerId), 560);
-          setStatusPill('POWERS RELEASED!', true);
+          // Each fighter answers with its own signature special, so the HUD names
+          // the two techniques instead of announcing a generic release.
+          const sig1 = typeof window.gsh3dMoveFor === 'function' ? window.gsh3dMoveFor(characterOf(1).id, pw1.id, game.exchange) : null;
+          const sig2 = typeof window.gsh3dMoveFor === 'function' ? window.gsh3dMoveFor(characterOf(2).id, pw2.id, game.exchange) : null;
+          setStatusPill(sig1 && sig2 ? `${sig1.name}  \u27F7  ${sig2.name}` : 'POWERS RELEASED!', true);
         }
       } else if (game.phase === 'TRAVEL_TO_CENTER') {
         game.clash.timer = (nowMs - game.clash.phaseAt) / 1000;
@@ -3338,7 +3455,7 @@ const p1NameInput = document.getElementById('p1NameInput');
       if (game.phase === 'CHARGING' || game.phase === 'TRAVEL_TO_CENTER' ||
           game.phase === 'CENTER_CLASH' || game.phase === 'SURGE_HIT' || game.phase === 'DRAW_PULSE') {
         const dusk = game.phase === 'CHARGING' ? Math.min(1, game.clash.timer / CHARGE_TIME) : 1;
-        ctx.fillStyle = `rgba(5,12,24,${(0.2 * dusk).toFixed(3)})`;
+        ctx.fillStyle = `rgba(5,12,24,${(0.05 * dusk).toFixed(3)})`;
         ctx.fillRect(-30, -30, w + 60, h + 60);
       }
 
@@ -3519,7 +3636,11 @@ const p1NameInput = document.getElementById('p1NameInput');
       const rect = parent.getBoundingClientRect();
       const cssW = Math.max(1, Math.floor(rect.width));
       const cssH = Math.max(1, Math.floor(rect.height));
-      const dpr = QUALITY.dpr;
+      // Pixel budget for the 2D paint buffers: a full-screen backdrop at 1.5x on
+      // a 4K panel would be a 5760x3240 canvas, which costs more per repaint than
+      // any effect on it is worth. The cap keeps a 4K panel at native 1:1 and
+      // spends the extra ratio on smaller screens, where it shows.
+      const dpr = Math.max(0.75, Math.min(QUALITY.dpr, Math.sqrt((3840 * 2160 * 0.55) / (cssW * cssH))));
       const targetW = Math.round(cssW * dpr);
       const targetH = Math.round(cssH * dpr);
       canvas._cssW = cssW; canvas._cssH = cssH; canvas._dpr = dpr;
@@ -3571,14 +3692,18 @@ const p1NameInput = document.getElementById('p1NameInput');
     // layer keeps driving the champions even while the backdrop is skipped.
     // One persistent object: the hot path allocates nothing per frame.
     const frame3D = {
-      phase: 'PICKING', timer: 0, winnerSide: 0, applied: false, fallMax: 0, surge: 0, hitStop: 0,
+      phase: 'PICKING', timer: 0, winnerSide: 0, applied: false, fallMax: 0, surge: 0, hitStop: 0, round: 1, exchange: 0,
       durs: { charge: CHARGE_TIME, travel: TRAVEL_TIME, draw: DRAW_TIME },
       fallTimings: FALL_TIMINGS,
-      p1: { anim: 'idle', hurt: 0, fall: 0, recoil: 0 },
-      p2: { anim: 'idle', hurt: 0, fall: 0, recoil: 0 }
+      p1: { anim: 'idle', hurt: 0, fall: 0, recoil: 0, power: null },
+      p2: { anim: 'idle', hurt: 0, fall: 0, recoil: 0, power: null }
     };
     function publish3DFrame() {
       frame3D.phase = game.phase;
+      // The movelist rotates a power's signature special on every exchange, so
+      // the 3D layer needs the running count, not just the round number.
+      frame3D.round = game.round;
+      frame3D.exchange = game.exchange;
       frame3D.timer = game.clash.timer;
       frame3D.winnerSide = game.clash.winnerSide;
       frame3D.applied = game.clash.appliedDamage;
@@ -3588,6 +3713,10 @@ const p1NameInput = document.getElementById('p1NameInput');
       const a = frame3D.p1, b = frame3D.p2;
       a.anim = game.p1.anim; a.hurt = game.p1.hurtTimer; a.fall = game.p1.fallTimer; a.recoil = game.p1.recoilX;
       b.anim = game.p2.anim; b.hurt = game.p2.hurtTimer; b.fall = game.p2.fallTimer; b.recoil = game.p2.recoilX;
+      // The released power id: the 3D layer plays that power's own action for
+      // this champion instead of one shared attack pose.
+      a.power = game.p1.pickedPower ? game.p1.pickedPower.id : null;
+      b.power = game.p2.pickedPower ? game.p2.pickedPower.id : null;
       window.gsh3dFrame = frame3D;
     }
 
@@ -3749,6 +3878,8 @@ const p1NameInput = document.getElementById('p1NameInput');
 
     // Initialize UI
     window.gshGetCharacters = () => [game.p1.characterId, game.p2.characterId];
+    // Which power sits in which slot this round (diagnostic only).
+    window.gshSlots = () => [game.p1.slots.map((p) => p.id), game.p2.slots.map((p) => p.id)];
     buildSuitPills();
     syncNamesFromInputs();
     resizeAllCanvases();
