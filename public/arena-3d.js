@@ -1732,7 +1732,10 @@ function buildBrute() {
   // Steps are fractions of the tier budget, not raw ratios, so the same step
   // means the same pixel cost on a laptop and on the 75" panel.
   const SCALE_STEPS = [0.32, 0.42, 0.55, 0.70, 0.85, 1.0];
-  const TIER_FRACTION = [1, .62, .40];       // 4K, ~1440p, ~1080p worth of pixels
+  // The floor is deliberately high: a fighter is the whole point of the layer, and
+  // stepping down to 40% of 4K turned them to mush on the 75" panel. Better a
+  // slightly softer frame than champions nobody can recognise.
+  const TIER_FRACTION = [1, .85, .72];       // 4K, ~1650p, ~1400p worth of pixels
   let qualityTier = 0;
   let scaleStep = SCALE_STEPS.length - 1;
   const budgetPixels = () => UHD_PIXELS * Math.min(TIER_FRACTION[qualityTier], SCALE_STEPS[scaleStep]);
@@ -2532,7 +2535,7 @@ function buildBrute() {
     // Pixel-budgeted backing store: native 4K on the 75" panel, 1.5x supersample
     // on a smaller panel, never past the budget and never under half scale.
     const fit = Math.sqrt(budgetPixels() / (w * h));
-    const pr = Math.max(.5, Math.min(MAX_PR, fit));
+    const pr = Math.max(.78, Math.min(MAX_PR, fit));
     if (Math.abs(renderer.getPixelRatio() - pr) > 1e-3) renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -3335,16 +3338,16 @@ function buildBrute() {
       frameFloor = Math.max(1 / 240, Math.min(1 / 30, frameFloor));
       const budget = frameFloor;
       perfAcc = 0; perfFrames = 0;
-      if (avg > budget * 1.25 && scaleStep > 0) {
-        // A badly blown budget drops two steps at once, so a weak GPU reaches a
-        // smooth resolution in well under a second instead of creeping down.
-        scaleStep = Math.max(0, scaleStep - (avg > budget * 2 ? 2 : 1));
+      if (avg > budget * 1.45 && scaleStep > 0) {
+        // Only a genuinely blown budget gives up a step, and two at once only when
+        // the GPU is far past it: the model detail matters more than a few frames.
+        scaleStep = Math.max(0, scaleStep - (avg > budget * 2.6 ? 2 : 1));
         stepCeiling = scaleStep;
         ceilingUntil = elapsed + 25;
         fastWindows = 0; applyRenderScale();
-      } else if (avg < budget * 1.06) {
+      } else if (avg < budget * 1.18) {
         fastWindows += 1;
-        if (fastWindows >= 6) {
+        if (fastWindows >= 4) {
           fastWindows = 0;
           if (elapsed > ceilingUntil) stepCeiling = SCALE_STEPS.length - 1;
           if (scaleStep < Math.min(stepCeiling, SCALE_STEPS.length - 1)) {

@@ -19,7 +19,7 @@ const arenaGames = [
  {page:'Say It',label:'Say It',sub:'SEE · SAY · SLIDE',emoji:'🍎'},
  {page:'Hide and Shoot',label:'Hide and Shoot',sub:'TAKE COVER · FIRE',emoji:'🎯'},
  {page:'Word Warriors',label:'Word Warriors',sub:'ARRANGE · SPELL · WIN',emoji:'🔤'},
- {page:'Maze Escape',label:'3D Maze Escape',sub:'WALK · ANSWER · ESCAPE',emoji:'🧭'}
+ {page:'Maze Escape',label:'3D Maze Escape',sub:'RUN · ANSWER · WIN',emoji:'🧭'}
 ]
 const levels = [{name:'Beginner',min:0},{name:'Learner',min:300},{name:'Explorer',min:800},{name:'Punjabi Star',min:1500},{name:'Word Master',min:2500},{name:'Language Champion',min:4000},{name:'Punjabi Legend',min:6000}]
 function levelFor(xp:number){return [...levels].reverse().find(x=>xp>=x.min) || levels[0]}
@@ -72,9 +72,9 @@ function App(){
     <span className="hide-shoot-play ww-play">▶ PLAY NOW</span>
    </button>
    <button className="hide-shoot-poster maze-photo" onClick={()=>setPage('Maze Escape')} aria-label="Play 3D Maze Escape">
-    <img src="/images/maze-escape-poster.jpg" alt="Two explorers at the entrance of a bright 3D maze"/>
+    <img src="/images/maze-runner-poster.jpg" alt="Five heroes racing through a bright hedge maze"/>
     <span className="hide-shoot-poster-shade"/>
-    <span className="hide-shoot-poster-copy"><b>3D MAZE ESCAPE</b><small>WALK · ANSWER · ESCAPE</small></span>
+    <span className="hide-shoot-poster-copy"><b>HERO MAZE RACE</b><small>RUN · ANSWER · WIN</small></span>
     <span className="hide-shoot-play maze-play">▶ PLAY NOW</span>
    </button>
   </div>
