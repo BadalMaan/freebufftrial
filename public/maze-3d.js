@@ -396,12 +396,12 @@ function makeLeafTexture(){
   const c = makeCanvas(W);
   const g = c.getContext('2d');
   const rnd = mulberry32(4242);
-  g.fillStyle = '#5da636';
+  g.fillStyle = '#66b03c';
   g.fillRect(0, 0, W, W);
   for (let i = 0; i < 1400; i++){
     const x = rnd() * W, y = rnd() * W;
     const r = 5 + rnd() * 9;
-    g.fillStyle = `hsl(${94 + rnd() * 18}, ${46 + rnd() * 18}%, ${30 + rnd() * 16}%)`;
+    g.fillStyle = `hsl(${94 + rnd() * 18}, ${48 + rnd() * 18}%, ${36 + rnd() * 16}%)`;
     g.beginPath();
     g.ellipse(x, y, r * 1.2, r, rnd() * 3, 0, Math.PI * 2);
     g.fill();
@@ -409,7 +409,7 @@ function makeLeafTexture(){
   for (let i = 0; i < 2600; i++){
     const x = rnd() * W, y = rnd() * W;
     const r = 2 + rnd() * 5;
-    g.fillStyle = `hsl(${90 + rnd() * 22}, ${52 + rnd() * 18}%, ${40 + rnd() * 20}%)`;
+    g.fillStyle = `hsl(${90 + rnd() * 22}, ${54 + rnd() * 18}%, ${46 + rnd() * 18}%)`;
     g.beginPath();
     g.ellipse(x, y, r * 1.7, r, rnd() * 3, 0, Math.PI * 2);
     g.fill();
@@ -417,7 +417,7 @@ function makeLeafTexture(){
   for (let i = 0; i < 240; i++){
     const x = rnd() * W, y = rnd() * W;
     const r = 1.5 + rnd() * 4;
-    g.fillStyle = `hsla(${96 + rnd() * 18}, 50%, 26%, 0.24)`;
+    g.fillStyle = `hsla(${96 + rnd() * 18}, 50%, 30%, 0.2)`;
     g.beginPath();
     g.ellipse(x, y, r * 1.4, r, rnd() * 3, 0, Math.PI * 2);
     g.fill();
