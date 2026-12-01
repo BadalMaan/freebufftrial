@@ -71,6 +71,26 @@ const SENTENCES = {
     { en: 'She is short.', pa: 'Oh chhoti hai.' },
     { en: 'The pencil is short.', pa: 'Pencil chhoti hai.' }
   ],
+  punjabi: [
+    { pa: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ।', roman: 'Sat Sri Akal.', en: 'Hello - God is great.' },
+    { pa: 'ਤੁਸੀਂ ਕਿਵੇਂ ਹੋ?', roman: 'Tusi kiven ho?', en: 'How are you?' },
+    { pa: 'ਮੈਂ ਠੀਕ ਹਾਂ।', roman: 'Main theek haan.', en: 'I am fine.' },
+    { pa: 'ਵਾਹ, ਕੀ ਗੱਲ ਹੈ!', roman: 'Wah, ki gall hai!', en: 'Wow, that is great!' },
+    { pa: 'ਚੱਕ ਦੇ ਫੱਟੇ!', roman: 'Chakk de phatte!', en: 'Let us go!' },
+    { pa: 'ਅੱਜ ਮੌਸਮ ਬਹੁਤ ਸੋਹਣਾ ਹੈ।', roman: 'Aj mausam bahut sohna hai.', en: 'The weather is lovely today.' },
+    { pa: 'ਮੈਨੂੰ ਖੇਡਣਾ ਬਹੁਤ ਪਸੰਦ ਹੈ।', roman: 'Mainu khedna bahut pasand hai.', en: 'I love to play.' },
+    { pa: 'ਆਪਾਂ ਮਿਲ ਕੇ ਖੇਡੀਏ।', roman: 'Aapan mil ke khediye.', en: 'Let us play together.' },
+    { pa: 'ਧੀਰੇ ਚੱਲ।', roman: 'Dheere chal.', en: 'Walk slowly.' },
+    { pa: 'ਪਾਣੀ ਪੀ ਲੈ।', roman: 'Paani pee lai.', en: 'Drink some water.' },
+    { pa: 'ਰੋਟੀ ਖਾ ਲੈ।', roman: 'Roti kha lai.', en: 'Eat your food.' },
+    { pa: 'ਮੇਰੀ ਗੱਲ ਸੁਣ।', roman: 'Meri gall sun.', en: 'Listen to me.' },
+    { pa: 'ਸ਼ਾਬਾਸ਼! ਬਹੁਤ ਵਧੀਆ।', roman: 'Shabash! Bahut vadhia.', en: 'Well done! Excellent.' },
+    { pa: 'ਕੱਲ੍ਹ ਮਿਲਦੇ ਹਾਂ।', roman: 'Kal milde haan.', en: 'See you tomorrow.' },
+    { pa: 'ਬਹੁਤ ਮਜ਼ਾ ਆਇਆ।', roman: 'Bahut maza aaya.', en: 'I had a lot of fun.' },
+    { pa: 'ਸੋਹਣਾ ਦਿਨ ਹੈ।', roman: 'Sohna din hai.', en: 'It is a beautiful day.' },
+    { pa: 'ਮੈਂ ਸਕੂਲ ਜਾ ਰਿਹਾ ਹਾਂ।', roman: 'Main school ja reha haan.', en: 'I am going to school.' },
+    { pa: 'ਮੇਰਾ ਪਿੰਡ ਬਹੁਤ ਸੋਹਣਾ ਹੈ।', roman: 'Mera pind bahut sohna hai.', en: 'My village is very beautiful.' }
+  ],
   tenses: [
     { en: 'I was happy.', pa: 'Main khush si.' },
     { en: 'She was happy.', pa: 'Oh khush si.' },
@@ -127,12 +147,23 @@ function showScreen(id){
 /* ══════════════════════════════════════════════════════════════
    MAZE
    ══════════════════════════════════════════════════════════════ */
-const N = 6;                 // cells per side (6 → a short, easy 13×13 maze)
+const N = 7;                 // cells per side (7 → a roomy 15×15 maze)
 const SIZE = N * 2 + 1;      // grid size (walls included)
 const CELL = 2.7;
 const HERO_TALL = 1.46;                 // the astronaut — tallest racer on the start line
 const HEDGE_H = HERO_TALL * 0.95;       // walls stay just below the racers' heads, so everyone stays in view
 const RUN_SPEED = 4.6;       // world units per second
+
+/* The start plaza: one centre cell with three lanes leaving it — left, straight
+   and right — so the opening call of the race is a real fork, like the poster. */
+const START = { c: 3, r: 6, dir: 1 };
+/* Three gates, one in each corner the three opening lanes run toward. The
+   first racer to reach any of them wins, so every lane is a route to a win. */
+const GOALS = [
+  { c: SIZE - 2, r: 1 },
+  { c: SIZE - 2, r: SIZE - 2 },
+  { c: 1, r: 1 }
+];
 
 function mulberry32(a){
   return function(){
@@ -190,13 +221,161 @@ function buildMaze(seed){
   }
 
   // A few extra cross-links make long, open corridors.
-  const extra = 16 + Math.floor(rnd() * 8);
+  const extra = 22 + Math.floor(rnd() * 10);
   for (let i = 0; i < extra; i++){
     const c = 1 + Math.floor(rnd() * (SIZE - 2));
     const r = 1 + Math.floor(rnd() * (SIZE - 2));
     if (grid[r][c] === 1 && ((c % 2 === 1) !== (r % 2 === 1))) grid[r][c] = 0;
   }
+  // The start always reads as a fork: one centre, three lanes, no fourth way.
+  carveStartPlaza(grid);
+  // And every corner gate really has to be reachable from the line-up.
+  GOALS.forEach((g) => {
+    grid[g.r][g.c] = 0;
+    connectCell(grid, START, g);
+  });
   return grid;
+}
+
+/* One centre cell with exactly three lanes leaving it — left, straight and
+   right — plus a little plaza so the racers fit side by side. The lanes are only
+   two cells long: past that the racetrack is the maze itself, so every new seed
+   really does lay out a different pattern instead of the same three corridors. */
+function carveStartPlaza(grid){
+  const inb = (c, r) => c > 0 && c < SIZE - 1 && r > 0 && r < SIZE - 1;
+  const openCell = (c, r) => { if (inb(c, r)) grid[r][c] = 0; };
+  const { c, r, dir } = START;
+  const leftD = (dir + 3) % 4, rightD = (dir + 1) % 4;
+  const dc = DIRS[dir].dc, dr = DIRS[dir].dr;
+  const lc = DIRS[leftD].dc, lr = DIRS[leftD].dr;
+  const rc = DIRS[rightD].dc, rr = DIRS[rightD].dr;
+
+  // Centre, the three lane mouths, and the shoulders between them.
+  openCell(c, r);
+  openCell(c + dc, r + dr);
+  openCell(c + lc, r + lr);
+  openCell(c + rc, r + rr);
+  openCell(c + dc + lc, r + dr + lr);
+  openCell(c + dc + rc, r + dr + rr);
+  [dir, leftD, rightD].forEach((d) => openCell(c + DIRS[d].dc * 2, r + DIRS[d].dr * 2));
+
+  // Nothing behind the line-up, so only the three lanes leave the centre — but
+  // never wall the plaza shut if that cell is the only link to a whole wing.
+  const behind = { c: c - dc, r: r - dr };
+  if (inb(behind.c, behind.r)){
+    const before = reachableCount(grid, { c, r });
+    grid[behind.r][behind.c] = 1;
+    if (reachableCount(grid, { c, r }) < before) grid[behind.r][behind.c] = 0;
+  }
+}
+
+/* How many open cells can be walked to from a cell? */
+function reachableCount(grid, from){
+  const seen = new Uint8Array(SIZE * SIZE);
+  const stack = [from];
+  seen[from.r * SIZE + from.c] = 1;
+  let total = 1;
+  while (stack.length){
+    const cur = stack.pop();
+    for (const d of DIRS){
+      const nc = cur.c + d.dc, nr = cur.r + d.dr;
+      if (nc < 0 || nc >= SIZE || nr < 0 || nr >= SIZE) continue;
+      if (grid[nr][nc] !== 0) continue;
+      const k = nr * SIZE + nc;
+      if (seen[k]) continue;
+      seen[k] = 1;
+      total += 1;
+      stack.push({ c: nc, r: nr });
+    }
+  }
+  return total;
+}
+
+/* Is there a walkable route between two cells? */
+function connected(grid, a, b){
+  const seen = new Uint8Array(SIZE * SIZE);
+  const stack = [a];
+  seen[a.r * SIZE + a.c] = 1;
+  while (stack.length){
+    const cur = stack.pop();
+    if (cur.c === b.c && cur.r === b.r) return true;
+    for (const d of DIRS){
+      const nc = cur.c + d.dc, nr = cur.r + d.dr;
+      if (nc < 0 || nc >= SIZE || nr < 0 || nr >= SIZE) continue;
+      if (grid[nr][nc] !== 0) continue;
+      const k = nr * SIZE + nc;
+      if (seen[k]) continue;
+      seen[k] = 1;
+      stack.push({ c: nc, r: nr });
+    }
+  }
+  return false;
+}
+
+/* A gate has to be winnable. If a corner got sealed off, open the fewest hedges
+   that reconnect it (0-1 BFS: open cells are free, hedges cost one). */
+function connectCell(grid, from, to){
+  if (connected(grid, from, to)) return;
+  const total = SIZE * SIZE;
+  const dist = new Int32Array(total).fill(1 << 20);
+  const prev = new Int32Array(total).fill(-1);
+  const startK = from.r * SIZE + from.c;
+  const goalK = to.r * SIZE + to.c;
+  dist[startK] = 0;
+  const deque = [startK];
+  while (deque.length){
+    const curK = deque.shift();
+    const cur = { c: curK % SIZE, r: (curK / SIZE) | 0 };
+    for (const d of DIRS){
+      const nc = cur.c + d.dc, nr = cur.r + d.dr;
+      if (nc < 0 || nc >= SIZE || nr < 0 || nr >= SIZE) continue;
+      const nk = nr * SIZE + nc;
+      const cost = grid[nr][nc] === 0 ? 0 : 1;
+      const next = dist[curK] + cost;
+      if (next >= dist[nk]) continue;
+      dist[nk] = next;
+      prev[nk] = curK;
+      if (cost) deque.push(nk); else deque.unshift(nk);
+    }
+  }
+  if (dist[goalK] >= (1 << 20)) return;
+  let k = goalK;
+  while (k !== startK && k >= 0){
+    grid[(k / SIZE) | 0][k % SIZE] = 0;
+    k = prev[k];
+  }
+}
+
+/* Kids mode: one friendly road that snakes from the start line to the gate with
+   turns only — no forks, no dead ends, no surprises. The hop between turns is
+   picked fresh each race, so easy mode is not the same picture every time. */
+function buildKidsMaze(){
+  const rnd = mulberry32((Math.random() * 1e9) | 0);
+  const grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(1));
+  const openCell = (c, r) => { if (grid[r] && grid[r][c] !== undefined) grid[r][c] = 0; };
+  const top = 2, bottom = SIZE - 3;
+  const gap = rnd() < 0.5 ? 2 : 3;
+  const cols = [];
+  for (let c = 2; c <= SIZE - 3; c += gap) cols.push(c);
+  cols.forEach((c, i) => {
+    const down = i % 2 === 0;
+    const from = down ? top : bottom;
+    const to = down ? bottom : top;
+    const step = down ? 1 : -1;
+    for (let r = from; r !== to + step; r += step) openCell(c, r);
+    if (i < cols.length - 1) openCell(c + 1, to);
+  });
+  const last = cols[cols.length - 1];
+  const goal = { c: last, r: (cols.length - 1) % 2 === 0 ? bottom : top };
+  // A wide start line for the line-up, and a little pocket at the gate.
+  for (let c = 1; c <= 3; c++){ openCell(c, 1); openCell(c, 2); }
+  openCell(goal.c, goal.r + (goal.r === bottom ? 1 : -1));
+  return { grid, goal };
+}
+
+/* Where the racers line up, and which way they face. */
+function startSpot(){
+  return state.kids ? { c: 2, r: 2, dir: 2 } : START;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -223,10 +402,10 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
 if ('toneMapping' in renderer) renderer.toneMapping = THREE.LinearToneMapping;
-renderer.toneMappingExposure = 1.02;
+renderer.toneMappingExposure = 1.06;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog('#e9f5e2', 80, 195);
+scene.fog = new THREE.Fog('#eaf7e3', 68, 205);
 
 /* Warm garden haze at the horizon lifting into clear blue, like the artwork. */
 const skyDome = new THREE.Mesh(
@@ -249,32 +428,52 @@ scene.add(skyDome);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 320);
 camera.position.set(0, 9, 14);
 
-scene.add(new THREE.HemisphereLight('#e6f7ff', '#a6cf74', 1.12));
+scene.add(new THREE.HemisphereLight('#e6f7ff', '#a6cf74', 1.0));
 
 /* One warm afternoon sun, casting the soft shadows the artwork has. */
-const sun = new THREE.DirectionalLight('#fff3d2', 2.55);
+const sun = new THREE.DirectionalLight('#fff3d2', 2.95);
 sun.position.set(-14, 24, 12);
 sun.castShadow = true;
 const shadowSize = (navigator.hardwareConcurrency || 4) <= 4 ? 1024 : 2048;
 sun.shadow.mapSize.set(shadowSize, shadowSize);
-sun.shadow.camera.left = -19;
-sun.shadow.camera.right = 19;
-sun.shadow.camera.top = 19;
-sun.shadow.camera.bottom = -19;
+sun.shadow.camera.left = -24;
+sun.shadow.camera.right = 24;
+sun.shadow.camera.top = 24;
+sun.shadow.camera.bottom = -24;
 sun.shadow.camera.near = 2;
-sun.shadow.camera.far = 80;
+sun.shadow.camera.far = 100;
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.035;
-sun.shadow.radius = 3;
+sun.shadow.radius = 4;
 const sunTarget = new THREE.Object3D();
 scene.add(sunTarget);
 sun.target = sunTarget;
 scene.add(sun);
 
-const fillLight = new THREE.DirectionalLight('#d8ecff', 0.5);
+/* Soft halo around the sun, so the sky has a warm focus like the poster. */
+const sunGlowTex = (() => {
+  const c = makeCanvas(128);
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,246,214,0.95)');
+  grad.addColorStop(0.35, 'rgba(255,238,180,0.45)');
+  grad.addColorStop(1, 'rgba(255,236,170,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+})();
+const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: sunGlowTex, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending
+}));
+sunGlow.scale.set(46, 46, 1);
+scene.add(sunGlow);
+
+const fillLight = new THREE.DirectionalLight('#d8ecff', 0.45);
 fillLight.position.set(16, 9, -14);
 scene.add(fillLight);
-scene.add(new THREE.AmbientLight('#fff3e0', 0.34));
+scene.add(new THREE.AmbientLight('#fff3e0', 0.26));
 
 /* Soft ring that marks whose turn it is, right under the runner. */
 const activeRing = new THREE.Mesh(
@@ -392,6 +591,25 @@ function makeRoadTexture(){
   return tex;
 }
 
+/* Chunky painted arrows that mark the three lanes of the start plaza. */
+function makeArrowTexture(){
+  const c = makeCanvas(128);
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.fillStyle = 'rgba(255,255,255,0.94)';
+  g.beginPath();
+  g.moveTo(64, 6); g.lineTo(114, 62); g.lineTo(84, 62); g.lineTo(84, 122);
+  g.lineTo(44, 122); g.lineTo(44, 62); g.lineTo(14, 62); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(238,163,36,0.92)';
+  g.beginPath();
+  g.moveTo(64, 20); g.lineTo(102, 62); g.lineTo(77, 62); g.lineTo(77, 114);
+  g.lineTo(51, 114); g.lineTo(51, 62); g.lineTo(26, 62); g.closePath(); g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
 function makeLeafTexture(){
   const W = 512;
   const c = makeCanvas(W);
@@ -466,6 +684,21 @@ function cellPos(c, r){
 }
 function isOpen(c, r){
   return state.maze[r] !== undefined && state.maze[r][c] === 0;
+}
+/* Any of the finish gates? */
+function isGoalCell(c, r){
+  return (state.goals || []).some((g) => g.c === c && g.r === r);
+}
+function atGoal(p){
+  return isGoalCell(p.c, p.r);
+}
+function nearestGoal(p){
+  let dist = Infinity, goal = null;
+  (state.goals || []).forEach((g) => {
+    const d = Math.abs(p.c - g.c) + Math.abs(p.r - g.r);
+    if (d < dist){ dist = d; goal = g; }
+  });
+  return { goal, dist };
 }
 const DIRS = [{ dc: 0, dr: -1 }, { dc: 1, dr: 0 }, { dc: 0, dr: 1 }, { dc: -1, dr: 0 }];
 
@@ -548,7 +781,7 @@ function buildMazeMeshes(){
   scene.add(mazeGroup);
   fireflies = null;
   fireflyData = [];
-  finishGlow = null;
+  finishGlow = [];
 
   // Soft soil roads painted over the grass.
   const road = new THREE.Mesh(
@@ -559,6 +792,23 @@ function buildMazeMeshes(){
   road.position.y = 0.012;
   road.receiveShadow = true;
   mazeGroup.add(road);
+
+  // Left / straight / right painted on the start plaza, so the fork reads at a glance.
+  if (!state.kids){
+    const arrowTex = makeArrowTexture();
+    [START.dir, (START.dir + 3) % 4, (START.dir + 1) % 4].forEach((d) => {
+      const at = cellPos(START.c + DIRS[d].dc, START.r + DIRS[d].dr);
+      const arrow = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.9, 1.75),
+        new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, opacity: 0.8, depthWrite: false })
+      );
+      arrow.rotation.x = -Math.PI / 2;
+      arrow.position.set(at.x, 0.035, at.z);
+      arrow.rotation.z = -Math.atan2(DIRS[d].dc, -DIRS[d].dr);
+      arrow.renderOrder = 2;
+      mazeGroup.add(arrow);
+    });
+  }
 
   const rnd = mulberry32(5309);
   const walls = [];
@@ -603,7 +853,7 @@ function buildMazeMeshes(){
     dummy.scale.set(CELL * 1.06, wallH, 0.9 + w.tone * 0.2);
     dummy.updateMatrix();
     wallMesh.setMatrixAt(i, dummy.matrix);
-    tint.setHSL(0.255 + w.tone * 0.035, 0.42 + w.tone * 0.14, 0.6 + w.tone * 0.1);
+    tint.setHSL(0.255 + w.tone * 0.035, 0.44 + w.tone * 0.14, 0.53 + w.tone * 0.1);
     wallMesh.setColorAt(i, tint);
   });
   wallMesh.instanceMatrix.needsUpdate = true;
@@ -637,7 +887,7 @@ function buildMazeMeshes(){
       );
       dummy.updateMatrix();
       crownMesh.setMatrixAt(crownI, dummy.matrix);
-      tint.setHSL(0.255 + w.tone * 0.03, 0.44 + w.tone * 0.1, 0.6 + w.tone * 0.08);
+      tint.setHSL(0.255 + w.tone * 0.03, 0.46 + w.tone * 0.1, 0.55 + w.tone * 0.08);
       crownMesh.setColorAt(crownI, tint);
       crownI++;
     }
@@ -683,14 +933,15 @@ function buildMazeMeshes(){
   const treeSpots = [];
   for (let i = 0; i < 30; i++){
     const a = (i / 30) * Math.PI * 2 + rnd() * 0.16;
-    const rad = 27 + rnd() * 16;
-    treeSpots.push({ x: Math.cos(a) * rad, z: Math.sin(a) * rad, s: 1.6 + rnd() * 1.0 });
+    const rad = (SIZE * CELL) / 2 + 11.5 + rnd() * 15;
+    treeSpots.push({ x: Math.cos(a) * rad, z: Math.sin(a) * rad, s: 1.15 + rnd() * 0.7 });
   }
   // Distant hedge line wrapping the whole garden, so the horizon is enclosed.
   const gardenLeafTex = makeLeafTexture();
   gardenLeafTex.repeat.set(34, 2);
+  const gardenRing = (SIZE * CELL) / 2 + 19;
   const gardenWall = new THREE.Mesh(
-    new THREE.CylinderGeometry(56, 56, 1.45, 64, 1, true),
+    new THREE.CylinderGeometry(gardenRing, gardenRing, 1.45, 64, 1, true),
     new THREE.MeshStandardMaterial({ map: gardenLeafTex, roughness: 0.95, side: THREE.DoubleSide })
   );
   gardenWall.position.y = 0.72;
@@ -700,7 +951,7 @@ function buildMazeMeshes(){
   const farSpots = [];
   for (let i = 0; i < 60; i++){
     const a = rnd() * Math.PI * 2;
-    const rad = 48 + rnd() * 34;
+    const rad = (SIZE * CELL) / 2 + 27 + rnd() * 30;
     farSpots.push({ x: Math.cos(a) * rad, z: Math.sin(a) * rad, s: 2.2 + rnd() * 1.6 });
   }
   if (farSpots.length){
@@ -781,7 +1032,7 @@ function buildMazeMeshes(){
 
   // Formal garden hedges framing the maze, so the grounds feel planted.
   const decor = [];
-  [26, 30.5, 35].forEach((rad) => {
+  [(SIZE * CELL) / 2 + 6, (SIZE * CELL) / 2 + 10, (SIZE * CELL) / 2 + 14].forEach((rad) => {
     const span = Math.ceil(rad / CELL);
     for (let t = -span; t <= span; t++){
       if (rnd() < 0.22) continue;
@@ -831,7 +1082,8 @@ function buildMazeMeshes(){
     }
   }
   // A ring of flowers around the start plaza, so the opening shot has a garden.
-  const plaza = cellPos(2, 2);
+  const startSpotNow = startSpot();
+  const plaza = cellPos(startSpotNow.c, startSpotNow.r);
   for (let i = 0; i < 30; i++){
     const a = (i / 30) * Math.PI * 2 + rnd() * 0.18;
     const rad = CELL * (1.62 + rnd() * 0.32);
@@ -901,12 +1153,13 @@ function buildMazeMeshes(){
   }
 
   buildStartPad();
-  buildFinishGate();
+  buildFinishGates();
   buildFireflies();
 }
 
 function buildStartPad(){
-  const start = cellPos(2, 2);
+  const spot = startSpot();
+  const start = cellPos(spot.c, spot.r);
   const pad = new THREE.Mesh(
     new THREE.CircleGeometry(CELL * 0.36, 32),
     new THREE.MeshStandardMaterial({ color: '#c6ac82', roughness: 0.98 })
@@ -929,13 +1182,13 @@ function buildStartPad(){
   }
 }
 
-function buildFinishGate(){
-  const goal = cellPos(state.goal.c, state.goal.r);
+function buildGateAt(g, index){
+  const goal = cellPos(g.c, g.r);
   const gold = new THREE.MeshStandardMaterial({ color: '#e6b44a', metalness: 0.45, roughness: 0.35 });
   const wood = new THREE.MeshStandardMaterial({ color: '#8a5a34', roughness: 0.8 });
 
   // Face the gate across the corridor the racers arrive from.
-  const fromLeft = isOpen(state.goal.c - 1, state.goal.r);
+  const fromLeft = isOpen(g.c - 1, g.r);
   const gate = new THREE.Group();
   gate.position.set(goal.x, 0, goal.z);
   gate.rotation.y = fromLeft ? Math.PI / 2 : 0;
@@ -966,7 +1219,7 @@ function buildFinishGate(){
   bg.font = '900 84px Chakra Petch, Inter, sans-serif';
   bg.textAlign = 'center';
   bg.textBaseline = 'middle';
-  bg.fillText('FINISH', 256, 86);
+  bg.fillText(state.goals.length > 1 ? `FINISH ${index + 1}` : 'FINISH', 256, 86);
   const bannerTex = new THREE.CanvasTexture(bannerCanvas);
   bannerTex.colorSpace = THREE.SRGBColorSpace;
   const bannerMat = new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.75 });
@@ -990,7 +1243,7 @@ function buildFinishGate(){
   );
   crystal.position.set(goal.x, 1.32, goal.z);
   mazeGroup.add(crystal);
-  finishGlow = { crystal, ring: finishRing };
+  const glow = { crystal, ring: finishRing, phase: index * 1.7 };
 
   const light = new THREE.PointLight('#ffcf6b', 2.2, 8);
   light.position.set(goal.x, 2.1, goal.z);
@@ -1018,6 +1271,16 @@ function buildFinishGate(){
     );
     flame.position.set(side * 1.15, 0.78, 0.35);
     gate.add(flame);
+  });
+  return glow;
+}
+
+/* Every gate stands in its own corner: three finishes, three ways to win. */
+function buildFinishGates(){
+  finishGlow = [];
+  (state.goals || []).forEach((g, i) => {
+    const glow = buildGateAt(g, i);
+    if (glow) finishGlow.push(glow);
   });
 }
 
@@ -1112,7 +1375,7 @@ const state = {
   screen: 'home',
   mode: 'words',
   maze: [],
-  goal: { c: SIZE - 2, r: SIZE - 2 },
+  goals: [],
   players: [],
   turn: 0,
   busy: false,
@@ -1121,24 +1384,30 @@ const state = {
   deck: [],
   lastSentence: '',
   moveBudget: 0,
-  loading: false
+  loading: false,
+  kids: false
 };
 
 const DEFAULT_HEROES = ['pirate', 'astronaut', 'robot', 'zombie', 'princess'];
 const setup = {
   count: 1,
+  kids: false,
   players: Array.from({ length: 5 }, (_, i) => ({ name: `Player ${i + 1}`, hero: DEFAULT_HEROES[i] }))
 };
 
 /* ══════════════════════════════════════════════════════════════
    EDITABLE SENTENCE BANK (saved on this device)
    ══════════════════════════════════════════════════════════════ */
-const BANK_KEY = 'gpa_maze_sentences_v1';
-const bank = { words: SENTENCES.words.slice(), tenses: SENTENCES.tenses.slice() };
+const BANK_KEY = 'gpa_maze_sentences_v2';
+const bank = {
+  words: SENTENCES.words.slice(),
+  tenses: SENTENCES.tenses.slice(),
+  punjabi: SENTENCES.punjabi.slice()
+};
 let bankMode = 'words';
 try {
   const saved = JSON.parse(localStorage.getItem(BANK_KEY) || 'null');
-  ['words', 'tenses'].forEach((k) => {
+  ['words', 'tenses', 'punjabi'].forEach((k) => {
     if (saved && Array.isArray(saved[k])) bank[k] = saved[k].filter((x) => x && x.en && x.pa);
   });
 } catch {}
@@ -1148,6 +1417,15 @@ function saveBank(){
 function updateCounts(){
   $('countWords').textContent = `${bank.words.length} sentences`;
   $('countTenses').textContent = `${bank.tenses.length} sentences`;
+  $('countPunjabi').textContent = `${bank.punjabi.length} sentences`;
+}
+function syncEditorFields(){
+  const paMode = bankMode === 'punjabi';
+  $('newA').placeholder = paMode ? 'Punjabi sentence (Gurmukhi)' : 'English sentence';
+  $('newB').placeholder = paMode ? 'English meaning' : 'Punjabi answer (Roman)';
+  $('newA').classList.toggle('pa', paMode);
+  $('newRoman').classList.toggle('hide', !paMode);
+  document.querySelector('.editor-add').classList.toggle('pa-mode', paMode);
 }
 function renderEditor(){
   document.querySelectorAll('.editor-tab').forEach((t) => t.classList.toggle('active', t.dataset.bank === bankMode));
@@ -1162,11 +1440,20 @@ function renderEditor(){
     const row = document.createElement('div');
     row.className = 'editor-row';
     const box = document.createElement('div');
-    const en = document.createElement('b');
-    en.textContent = item.en;
-    const pa = document.createElement('small');
-    pa.textContent = item.pa;
-    box.append(en, pa);
+    const main = document.createElement('b');
+    main.textContent = bankMode === 'punjabi' ? item.pa : item.en;
+    if (bankMode === 'punjabi') main.classList.add('pa');
+    const sub = document.createElement('small');
+    sub.textContent = bankMode === 'punjabi'
+      ? [item.roman, item.en].filter(Boolean).join(' · ')
+      : item.pa;
+    box.append(main, sub);
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'edit';
+    edit.title = 'Edit this line';
+    edit.textContent = '✎';
+    edit.addEventListener('click', () => startEdit(row, idx));
     const del = document.createElement('button');
     del.type = 'button';
     del.title = 'Remove';
@@ -1178,9 +1465,55 @@ function renderEditor(){
       renderEditor();
       $('editorMsg').textContent = 'Removed.';
     });
-    row.append(box, del);
+    row.append(box, edit, del);
     list.append(row);
   });
+}
+
+/* Tap ✎ on a line and fix the words in place. */
+function startEdit(row, idx){
+  const item = bank[bankMode][idx];
+  const paMode = bankMode === 'punjabi';
+  row.innerHTML = '';
+  const form = document.createElement('div');
+  form.className = 'editor-edit';
+  const first = document.createElement('input');
+  first.value = paMode ? item.pa : item.en;
+  first.placeholder = paMode ? 'Punjabi sentence (Gurmukhi)' : 'English sentence';
+  if (paMode) first.className = 'pa';
+  const second = document.createElement('input');
+  second.value = paMode ? item.en : item.pa;
+  second.placeholder = paMode ? 'English meaning' : 'Punjabi answer (Roman)';
+  form.append(first, second);
+  const roman = document.createElement('input');
+  roman.className = 'pa';
+  roman.value = item.roman || '';
+  roman.placeholder = 'Roman reading (optional)';
+  if (paMode) form.append(roman);
+  const actions = document.createElement('div');
+  actions.className = 'edit-actions';
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'save';
+  save.textContent = 'SAVE';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'cancel';
+  cancel.textContent = 'CANCEL';
+  actions.append(save, cancel);
+  form.append(actions);
+  row.append(form);
+  cancel.addEventListener('click', renderEditor);
+  save.addEventListener('click', () => {
+    const a = first.value.trim(), b = second.value.trim();
+    if (!a || !b){ $('editorMsg').textContent = 'Both lines are needed.'; return; }
+    bank[bankMode][idx] = paMode ? { pa: a, en: b, roman: roman.value.trim() } : { en: a, pa: b };
+    saveBank();
+    updateCounts();
+    renderEditor();
+    $('editorMsg').textContent = 'Saved.';
+  });
+  first.focus();
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -1283,19 +1616,20 @@ async function createPlayers(){
     shadow.position.set(hero.root.position.x, 0.03, hero.root.position.z);
     scene.add(shadow);
 
-    // Face the longest open runway, so the start shot always looks down a path.
-    let dir = 0, run = 0;
-    for (let k = 0; k < 4; k++){
-      let len = 0, cc = 2, rr = 2;
-      while (isOpen(cc + DIRS[k].dc, rr + DIRS[k].dr) && len < 10){
-        cc += DIRS[k].dc;
-        rr += DIRS[k].dr;
-        len += 1;
+    // Stand in the start plaza, facing down the centre lane.
+    const spot = startSpot();
+    const dir = spot.dir;
+    let run = 0;
+    {
+      let cc = spot.c, rr = spot.r;
+      while (isOpen(cc + DIRS[dir].dc, rr + DIRS[dir].dr) && run < 10){
+        cc += DIRS[dir].dc;
+        rr += DIRS[dir].dr;
+        run += 1;
       }
-      if (len > run){ run = len; dir = k; }
     }
     const yaw = Math.atan2(DIRS[dir].dc, DIRS[dir].dr);
-    const start = cellPos(2, 2);
+    const start = cellPos(spot.c, spot.r);
     // Line the racers up shoulder to shoulder, the hero on turn in the middle.
     const spread = 0.55;
     const side = (i - (specs.length - 1) / 2) * spread;
@@ -1311,8 +1645,8 @@ async function createPlayers(){
 
     const p = {
       name, heroId, color: spec.color, hero, root: hero.root,
-      c: 2, r: 2, dir, yaw, targetYaw: yaw,
-      history: [{ c: 2, r: 2 }],
+      c: spot.c, r: spot.r, dir, yaw, targetYaw: yaw,
+      history: [{ c: spot.c, r: spot.r }], startChosen: false,
       correct: 0, wrong: 0, streak: 0, power: 0, score: 0,
       motion: null, shadow, bobPhase: Math.random() * Math.PI * 2,
       startShot: Math.max(2.7, run * CELL - 1.0),
@@ -1359,20 +1693,25 @@ function startTurn(immediate){
   setHint('');
   if (!immediate) toast(`${p.name}'s turn`);
   if (immediate){
-    // Open on the line-up: camera in front of the racers, runway running away behind them.
+    // Open behind the line-up looking down the runway: screen left is the
+    // racer's left, so LEFT / STRAIGHT / RIGHT match what the player sees.
     const d = DIRS[p.dir];
     const bound = (SIZE * CELL) / 2 - 0.7;
-    lookTarget.set(p.root.position.x + d.dc * 1.4, 1.0, p.root.position.z + d.dr * 1.4);
+    lookTarget.set(p.root.position.x + d.dc * 2.6, 0.9, p.root.position.z + d.dr * 2.6);
     camera.position.set(
-      THREE.MathUtils.clamp(p.root.position.x + d.dc * 4.2, -bound, bound),
-      2.05,
-      THREE.MathUtils.clamp(p.root.position.z + d.dr * 4.4, -bound, bound)
+      THREE.MathUtils.clamp(p.root.position.x - d.dc * 3.4, -bound, bound),
+      4.6,
+      THREE.MathUtils.clamp(p.root.position.z - d.dr * 3.4, -bound, bound)
     );
     camera.lookAt(lookTarget);
   }
-  // Sentence first: the path calls happen for free while racing.
   const exits = exitDirs(p);
   if (exits.length && !exits.includes(p.dir)) setFacing(p, exits[0]);
+  // The opening call of the race: left, straight or right out of the plaza.
+  if (!state.kids && !p.startChosen && p.history.length === 1 && exits.length >= 2){
+    openDirChoice(p, exits, false, true);
+    return;
+  }
   setHint(`<b>${escapeHTML(p.name)}</b> · tap RUN to answer & race`);
   syncControls();
 }
@@ -1389,13 +1728,17 @@ async function startGame(){
   $('btnStart').textContent = 'LOADING HEROES…';
 
   try {
-    disposePlayers();
-    state.maze = nextMaze();
-    // Clear a little plaza at the start so the racers can line up like the poster.
-    for (let rr = 1; rr <= 4; rr++){
-      for (let cc = 1; cc <= 4; cc++) state.maze[rr][cc] = 0;
+        disposePlayers();
+    state.kids = !!setup.kids;
+    if (state.kids){
+      const kidMaze = buildKidsMaze();
+      state.maze = kidMaze.grid;
+      state.goals = [kidMaze.goal];
+    } else {
+      state.maze = nextMaze();
+      state.goals = GOALS.map((g) => ({ c: g.c, r: g.r }));
     }
-    state.goal = { c: SIZE - 2, r: SIZE - 2 };
+    $('play').classList.toggle('kids', state.kids);
     state.over = false;
     state.busy = false;
     state.choosing = false;
@@ -1417,6 +1760,7 @@ async function startGame(){
     resizeRenderer();
     camIntro = 1;
     startTurn(true);
+    if (state.kids) toast('Easy path · follow the road to the gate', true);
     updateMinimap();
   } catch (err) {
     console.error('Could not start the race:', err);
@@ -1432,6 +1776,8 @@ function syncControls(){
   const p = activePlayer();
   const busy = state.busy || state.over || state.choosing || !p;
   document.querySelectorAll('.pad-btn[data-act]').forEach((b) => { b.disabled = busy; });
+  const backBtn = $('btnBack');
+  if (backBtn) backBtn.disabled = busy || !p || p.history.length < 2;
   const ready = !!p && p.power > 0 && !busy && state.players.length > 1;
   const powerBtn = $('btnPower');
   powerBtn.disabled = !ready;
@@ -1464,13 +1810,28 @@ function setFacing(p, dir){
 let dirPick = null;
 
 /* The fork bar: three buttons docked along the bottom, maze left visible. */
-function openDirChoice(p, exits, resume){
+function openDirChoice(p, exits, resume, opening){
+  if (state.kids) return;
   state.choosing = true;
   state.busy = true;
   syncControls();
-  const map = { left: (p.dir + 3) % 4, straight: p.dir, right: (p.dir + 1) % 4 };
+  let map = { left: (p.dir + 3) % 4, straight: p.dir, right: (p.dir + 1) % 4 };
+  // If the racer is facing off the road (after a knock-back), spin them to the
+  // heading that covers the most open lanes, so every lane has a live button.
+  if (exits.some((d) => d !== map.left && d !== map.straight && d !== map.right)){
+    let best = p.dir, bestScore = -1;
+    exits.forEach((d) => {
+      const score = [d, (d + 3) % 4, (d + 1) % 4].filter((x) => exits.includes(x)).length;
+      if (score > bestScore){ bestScore = score; best = d; }
+    });
+    p.dir = best;
+    p.targetYaw = Math.atan2(DIRS[best].dc, DIRS[best].dr);
+    map = { left: (best + 3) % 4, straight: best, right: (best + 1) % 4 };
+  }
   dirPick = { p, map, exits, resume: !!resume };
-  $('dirWho').textContent = `${p.name.toUpperCase()} · WHICH WAY?`;
+  $('dirWho').textContent = opening
+    ? `${p.name.toUpperCase()} · 3 PATHS · PICK ONE`
+    : `${p.name.toUpperCase()} · WHICH WAY?`;
   document.querySelectorAll('#dirBar .dir-btn').forEach((b) => {
     const dir = map[b.dataset.dir];
     const ok = exits.includes(dir);
@@ -1478,7 +1839,9 @@ function openDirChoice(p, exits, resume){
     b.classList.toggle('on', b.dataset.dir === 'straight' && ok);
   });
   $('dirBar').classList.add('show');
-  setHint(`<b>${escapeHTML(p.name)}</b> · choose the path`);
+  setHint(opening
+    ? `<b>${escapeHTML(p.name)}</b> · left, straight or right?`
+    : `<b>${escapeHTML(p.name)}</b> · choose the path`);
 }
 
 function pickDirection(which){
@@ -1486,42 +1849,54 @@ function pickDirection(which){
   const { p, map, exits, resume } = dirPick;
   const dir = map[which];
   if (!exits.includes(dir)) return;
+  if (p.history.length === 1) p.startChosen = true;
   dirPick = null;
   $('dirBar').classList.remove('show');
   state.choosing = false;
   setFacing(p, dir);
   updateMinimap();
   setHint(`<b>${escapeHTML(p.name)}</b> · ${which.toUpperCase()}`);
-  if (resume){
-    // A path call is free steering: always take a couple of steps after it.
-    state.moveBudget = Math.max(2, state.moveBudget || 0);
-    advanceRun(p);
-  } else {
-    state.busy = false;
-    syncControls();
-    endTurn();
-  }
+  // A path call is steering, not standing still: the racer always runs a couple
+  // of steps down the lane they picked, so the tap visibly works.
+  state.moveBudget = Math.max(2, state.moveBudget || 0);
+  advanceRun(p);
 }
 
-/* Spend the racer's remaining steps, stopping at every fork for a free
-   direction call. No extra sentence is needed mid-run. */
+/* Ask for a path only where the road really splits: three ways, or a corner
+   where straight is closed. A fork that still runs straight ahead is followed
+   automatically, so the bar stays rare and the racing stays smooth. */
+function choiceNeeded(p, exits){
+  if (state.kids) return false;
+  // The opening call is already made: race out of the plaza the way they chose.
+  if (p.startChosen && p.history.length === 1 && exits.includes(p.dir)) return false;
+  if (exits.length > 2) return true;
+  return exits.length === 2 && !exits.includes(p.dir);
+}
+
+function autoDir(p, exits){
+  return exits.includes(p.dir) ? p.dir : exits[0];
+}
+
+/* Spend the racer's remaining steps, stopping only at a real choice. */
 function advanceRun(p){
   if (!p || state.over) return;
-  if (p.c === state.goal.c && p.r === state.goal.r){ finish(p); return; }
+  if (atGoal(p)){ finish(p); return; }
   const budget = state.moveBudget || 0;
   const exits = exitDirs(p);
+  if (!exits.length){ endTurn(); return; }
 
-  if (budget <= 0){
-    if (exits.length > 1){ openDirChoice(p, exits, false); return; }
-    endTurn();
-    return;
-  }
+  // Steps used up: hand over, and ask the next path only when they set off.
+  if (budget <= 0){ endTurn(); return; }
+
+  if (choiceNeeded(p, exits)){ openDirChoice(p, exits, true); return; }
+
+  const go = autoDir(p, exits);
+  if (go !== p.dir) setFacing(p, go);
 
   const cells = forwardCells(p, budget);
   if (!cells.length){
-    if (exits.length > 1){ openDirChoice(p, exits, true); return; }
-    if (exits.length === 1){ setFacing(p, exits[0]); advanceRun(p); return; }
-    endTurn();
+    // A friendly bend: take it and keep running.
+    advanceRun(p);
     return;
   }
 
@@ -1530,23 +1905,14 @@ function advanceRun(p){
   syncControls();
   runPlayer(p, cells, () => {
     if (state.over) return;
-    if (p.c === state.goal.c && p.r === state.goal.r){ finish(p); return; }
+    if (atGoal(p)){ finish(p); return; }
     const outs = exitDirs(p);
-    if (outs.length > 1){
-      openDirChoice(p, outs, (state.moveBudget || 0) > 0);
-      return;
-    }
-    if ((state.moveBudget || 0) > 0){
-      if (outs.length === 1){
-        setFacing(p, outs[0]);
-        advanceRun(p);
-        return;
-      }
-      endTurn();
-      return;
-    }
-    if (outs.length === 1) setFacing(p, outs[0]);
-    endTurn();
+    if (!outs.length){ endTurn(); return; }
+    if ((state.moveBudget || 0) <= 0){ endTurn(); return; }
+    if (choiceNeeded(p, outs)){ openDirChoice(p, outs, true); return; }
+    const next = autoDir(p, outs);
+    if (next !== p.dir) setFacing(p, next);
+    advanceRun(p);
   });
 }
 
@@ -1562,7 +1928,7 @@ function forwardCells(p, max){
     if (!isOpen(nc, nr)) break;
     c = nc; r = nr;
     cells.push({ c, r });
-    if (c === state.goal.c && r === state.goal.r) break;
+    if (isGoalCell(c, r)) break;
     const outs = [];
     for (let k = 0; k < 4; k++){
       const ex = c + DIRS[k].dc, ey = r + DIRS[k].dr;
@@ -1588,6 +1954,29 @@ function turnPlayer(action){
   updateMinimap();
 }
 
+/* Kids mode: one friendly step back down the path, no question needed. */
+function dirToCell(p, cell){
+  const dc = Math.sign(cell.c - p.c), dr = Math.sign(cell.r - p.r);
+  const k = DIRS.findIndex((d) => d.dc === dc && d.dr === dr);
+  return k < 0 ? p.dir : k;
+}
+function stepBack(){
+  const p = activePlayer();
+  if (!p || state.busy || state.over || state.choosing) return;
+  if (p.history.length < 2){ toast('This is the start of the path'); return; }
+  const prev = p.history[p.history.length - 2];
+  p.history.pop();
+  setFacing(p, dirToCell(p, prev));
+  state.busy = true;
+  syncControls();
+  runPlayer(p, [prev], () => {
+    state.busy = false;
+    syncControls();
+    updateMinimap();
+    toast('One step back ↩');
+  });
+}
+
 function askQuestion(){
   if (state.busy || state.over || state.choosing) return;
   const p = activePlayer();
@@ -1605,9 +1994,13 @@ function askQuestion(){
 
   const item = nextSentence();
   const spec = HERO_BY_ID[p.heroId];
-  $('qWho').textContent = `${p.name.toUpperCase()} · ${spec.label} · SAY IT IN PUNJABI`;
-  $('qSentence').textContent = item.en;
-  $('qAnswerText').textContent = item.pa;
+  const punjabi = state.mode === 'punjabi';
+  $('qWho').textContent = `${p.name.toUpperCase()} · ${spec.label} · ${punjabi ? 'SAY IT IN ENGLISH' : 'SAY IT IN PUNJABI'}`;
+  $('qSentence').textContent = punjabi ? item.pa : item.en;
+  $('qSentence').classList.toggle('pa', punjabi);
+  $('qRoman').textContent = punjabi ? (item.roman || '') : '';
+  $('qAnswerText').textContent = punjabi ? item.en : item.pa;
+  $('qAnswer').querySelector('small').textContent = punjabi ? 'ENGLISH ANSWER' : 'ROMAN PUNJABI ANSWER';
   $('qAnswer').hidden = true;
   $('btnReveal').textContent = 'SHOW ANSWER';
   const dots = $('qStreak').querySelectorAll('i');
@@ -1659,6 +2052,7 @@ function resolveQuestion(ok){
         }
         tossPlayer(p, cells, () => {
           state.busy = false;
+          toast(`↩ ${p.name} · 2 steps back`);
           endTurn();
         });
       });
@@ -1722,15 +2116,17 @@ function finish(winner){
 function showResult(winner){
   $('resultKicker').textContent = 'RACE FINISHED';
   $('resultTitle').textContent = `${winner.name} wins!`;
-  $('resultSub').textContent = 'First to the gate wins.';
+  $('resultSub').textContent = state.goals.length > 1
+    ? `First to one of the ${state.goals.length} gates wins.`
+    : 'First to the gate wins.';
   const rows = $('resultRows');
   rows.innerHTML = '';
   const maxDist = (SIZE - 2) + (SIZE - 2);
   const ranked = state.players.slice().sort((a, b) => {
     if (a === winner) return -1;
     if (b === winner) return 1;
-    const da = Math.abs(a.c - state.goal.c) + Math.abs(a.r - state.goal.r);
-    const db = Math.abs(b.c - state.goal.c) + Math.abs(b.r - state.goal.r);
+    const da = nearestGoal(a).dist;
+    const db = nearestGoal(b).dist;
     return da / maxDist - db / maxDist;
   });
   ranked.forEach((p, idx) => {
@@ -1759,7 +2155,7 @@ function startMotion(p, motion){
 function runPlayer(p, cells, done){
   playRun(p);
   startMotion(p, {
-    type: 'walk', cells, idx: 0, speed: RUN_SPEED, done
+    type: 'walk', cells, idx: 0, speed: RUN_SPEED, t: 0, done
   });
 }
 
@@ -1796,7 +2192,10 @@ function updatePlayerMotion(p, dt){
   if (!mo) return;
 
   if (mo.type === 'walk'){
-    let budget = dt * mo.speed;
+    mo.t = (mo.t || 0) + dt;
+    // Gentle ramp-in, so a run eases away instead of snapping into top speed.
+    const ramp = Math.min(1, 0.42 + mo.t * 2.4);
+    let budget = dt * mo.speed * ramp;
     let guard = 0;
     while (budget > 0.0001 && mo.idx < mo.cells.length && guard++ < 12){
       const target = cellPos(mo.cells[mo.idx].c, mo.cells[mo.idx].r);
@@ -1809,7 +2208,7 @@ function updatePlayerMotion(p, dt){
         const last = p.history[p.history.length - 1];
         if (!last || last.c !== cell.c || last.r !== cell.r) p.history.push({ c: cell.c, r: cell.r });
         updateMinimap();
-        if (p.c === state.goal.c && p.r === state.goal.r){ mo.idx = mo.cells.length; break; }
+        if (isGoalCell(p.c, p.r)){ mo.idx = mo.cells.length; break; }
         continue;
       }
       const step = Math.min(budget, dist);
@@ -1823,7 +2222,7 @@ function updatePlayerMotion(p, dt){
         const last = p.history[p.history.length - 1];
         if (!last || last.c !== cell.c || last.r !== cell.r) p.history.push({ c: cell.c, r: cell.r });
         updateMinimap();
-        if (p.c === state.goal.c && p.r === state.goal.r){ mo.idx = mo.cells.length; break; }
+        if (isGoalCell(p.c, p.r)){ mo.idx = mo.cells.length; break; }
       }
     }
     if (mo.idx >= mo.cells.length){
@@ -2337,14 +2736,15 @@ function buildPlayerCards(){
 }
 
 function updateHUD(){
-  const maxDist = (SIZE - 2) + (SIZE - 2);
+  // Ground covered, not distance-to-a-gate: with three gates the nearest one is
+  // already close at the start line, which made the bars look done before the run.
+  const maxSteps = Math.round(SIZE * 1.6);
   state.players.forEach((p, i) => {
     const card = cards[i];
     if (!card) return;
     card.classList.toggle('active', i === state.turn && !state.over);
     card.querySelector('.pm-name').textContent = p.name;
-    const dist = Math.abs(p.c - state.goal.c) + Math.abs(p.r - state.goal.r);
-    const progress = Math.max(0, Math.min(1, 1 - dist / maxDist));
+    const progress = Math.max(0, Math.min(1, (p.history.length - 1) / maxSteps));
     card.querySelector('.pm-fill').style.width = `${Math.round(progress * 100)}%`;
     const dots = card.querySelectorAll('.pm-streak i');
     dots.forEach((dot, k) => dot.classList.toggle('on', k < p.streak));
@@ -2406,11 +2806,18 @@ function updateMinimap(){
     }
   }
 
-  const gx = state.goal.c * S + S / 2, gy = state.goal.r * S + S / 2;
-  mmx.fillStyle = '#ffc651';
-  mmx.beginPath(); mmx.arc(gx, gy, S * 0.46, 0, Math.PI * 2); mmx.fill();
-  mmx.fillStyle = '#fff8dc';
-  mmx.beginPath(); mmx.arc(gx, gy, S * 0.22, 0, Math.PI * 2); mmx.fill();
+  (state.goals || []).forEach((g, gi) => {
+    const gx = g.c * S + S / 2, gy = g.r * S + S / 2;
+    mmx.fillStyle = '#ffc651';
+    mmx.beginPath(); mmx.arc(gx, gy, S * 0.48, 0, Math.PI * 2); mmx.fill();
+    mmx.fillStyle = '#fff8dc';
+    mmx.beginPath(); mmx.arc(gx, gy, S * 0.28, 0, Math.PI * 2); mmx.fill();
+    mmx.fillStyle = '#a8630f';
+    mmx.font = `800 ${Math.round(S * 0.5)}px Inter, sans-serif`;
+    mmx.textAlign = 'center';
+    mmx.textBaseline = 'middle';
+    mmx.fillText(String(gi + 1), gx, gy + S * 0.04);
+  });
 
   state.players.forEach((p, i) => {
     const x = p.c * S + S / 2, y = p.r * S + S / 2;
@@ -2533,6 +2940,7 @@ let qualityTime = 0;
 let qualityFrames = 0;
 let camIntro = 0;
 let camNarrow = 0;
+let choiceEase = 0;
 
 function setRenderScale(scale){
   renderScale = scale;
@@ -2586,40 +2994,55 @@ function tick(now){
       // Keep the sun (and its shadow box) parked over whoever is running.
       sunTarget.position.set(active.root.position.x, 0, active.root.position.z);
       sun.position.set(active.root.position.x - 13, 22, active.root.position.z + 11);
+      sunGlow.position.set(active.root.position.x - 42, 88, active.root.position.z + 36);
       const d = DIRS[active.dir];
       const bound = (SIZE * CELL) / 2 - 0.7;
       const lift = active.root.position.y * 0.35;
       const intro = camIntro;
       camIntro = Math.max(0, camIntro - dt * 0.85);
       // At the very start, frame the whole line-up face-on, like the artwork.
-      const atStart = state.players.length > 1 && state.players.every((p) => p.history.length === 1);
+      const atStart = state.players.length > 0 && state.players.every((p) => p.history.length === 1);
+      // The opening fork is framed from higher up, so all three lanes show.
+      const opening = atStart && state.choosing;
       if (atStart){
         const cx = state.players.reduce((sum, p) => sum + p.root.position.x, 0) / state.players.length;
         const cz = state.players.reduce((sum, p) => sum + p.root.position.z, 0) / state.players.length;
         const faceX = Math.sin(active.yaw), faceZ = Math.cos(active.yaw);
-        const shot = Math.min(active.startShot || 4.3, 4.0 + state.players.length * 0.09 + camNarrow * 0.2) + intro * 0.5;
-        camGoal.set(
-          THREE.MathUtils.clamp(cx + faceX * shot, -bound, bound),
-          2.0 + camNarrow * 0.2 + intro * 0.4,
-          THREE.MathUtils.clamp(cz + faceZ * shot, -bound, bound)
-        );
-        lookGoal.set(cx, 1.18, cz);
-        keepCameraOnPath(new THREE.Vector3(cx, 0, cz), camGoal);
+        if (opening){
+          // High and just behind the line-up: the hub and all three lanes show,
+          // and screen left/right match the LEFT / RIGHT buttons.
+          const back = 3.0 + intro * 0.4;
+          camGoal.set(
+            THREE.MathUtils.clamp(cx - faceX * back, -bound, bound),
+            6.4 + camNarrow * 0.7 + intro * 0.3,
+            THREE.MathUtils.clamp(cz - faceZ * back, -bound, bound)
+          );
+          lookGoal.set(cx + faceX * 2.4, 0.3, cz + faceZ * 2.4);
+        } else {
+          const shot = 3.2 + intro * 0.5;
+          camGoal.set(
+            THREE.MathUtils.clamp(cx - faceX * shot, -bound, bound),
+            3.4 + camNarrow * 0.3 + intro * 0.4,
+            THREE.MathUtils.clamp(cz - faceZ * shot, -bound, bound)
+          );
+          lookGoal.set(cx + faceX * 1.6, 1.0, cz + faceZ * 1.6);
+        }
       } else {
-        // At a fork the camera eases back so the whole line-up is in frame.
-        const choice = state.choosing ? 0.5 : 0;
-        const dist = 4.3 + intro * 1.0 + camNarrow * 1.0 + choice;
+        // At a fork the camera eases back so the whole choice is in frame.
+        choiceEase += ((state.choosing ? 1 : 0) - choiceEase) * (1 - Math.exp(-7 * dt));
+        const choice = choiceEase * 1.15;
+        const dist = 4.9 + intro * 1.0 + camNarrow * 1.0 + choice;
         camGoal.set(
           THREE.MathUtils.clamp(active.root.position.x - d.dc * dist, -bound, bound),
-          2.2 + camNarrow * 0.35 + choice * 0.1 + lift + intro * 0.5,
+          2.6 + camNarrow * 0.35 + choice * 0.1 + lift + intro * 0.5,
           THREE.MathUtils.clamp(active.root.position.z - d.dr * dist, -bound, bound)
         );
-        lookGoal.set(active.root.position.x + d.dc * 3.9, 1.0 + choice * 0.1, active.root.position.z + d.dr * 3.9);
+        lookGoal.set(active.root.position.x + d.dc * 5.2, 0.9 + choice * 0.1, active.root.position.z + d.dr * 5.2);
         keepCameraOnPath(active.root.position, camGoal);
       }
-      const camK = 1 - Math.exp(-2.9 * dt);
+      const camK = 1 - Math.exp(-4.1 * dt);
       camera.position.lerp(camGoal, camK);
-      lookTarget.lerp(lookGoal, 1 - Math.exp(-4.2 * dt));
+      lookTarget.lerp(lookGoal, 1 - Math.exp(-5.6 * dt));
       if (cameraShake > 0.001){
         camera.position.x += (Math.random() - 0.5) * cameraShake * 0.24;
         camera.position.y += (Math.random() - 0.5) * cameraShake * 0.16;
@@ -2642,9 +3065,12 @@ function tick(now){
   updateFx(dt);
 
   if (finishGlow){
-    finishGlow.crystal.rotation.y += dt * 1.5;
-    finishGlow.crystal.position.y = 1.32 + Math.sin(elapsed * 1.8) * 0.06;
-    finishGlow.ring.material.opacity = 0.6 + Math.sin(elapsed * 2.2) * 0.22;
+    finishGlow.forEach((glow) => {
+      const t = elapsed * 1.8 + glow.phase;
+      glow.crystal.rotation.y += dt * 1.5;
+      glow.crystal.position.y = 1.32 + Math.sin(t) * 0.06;
+      glow.ring.material.opacity = 0.6 + Math.sin(t * 1.2) * 0.22;
+    });
   }
 
   if (fireflies && fireflyData.length){
@@ -2663,17 +3089,26 @@ function tick(now){
 /* ══════════════════════════════════════════════════════════════
    UI WIRING
    ══════════════════════════════════════════════════════════════ */
-document.querySelectorAll('.mode-btn').forEach((btn) => {
+document.querySelectorAll('.mode-btn[data-mode]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('selected', b === btn));
+    document.querySelectorAll('.mode-btn[data-mode]').forEach((b) => b.classList.toggle('selected', b === btn));
     state.mode = btn.dataset.mode;
     $('homeMsg').textContent = '';
   });
+});
+$('btnKids').addEventListener('click', () => {
+  setup.kids = !setup.kids;
+  $('btnKids').classList.toggle('selected', setup.kids);
+  $('btnKids').setAttribute('aria-pressed', String(setup.kids));
+  $('homeMsg').textContent = setup.kids
+    ? 'Easy mode on: one simple road with turns, no forks, no power.'
+    : '';
 });
 updateCounts();
 
 $('btnStart').addEventListener('click', () => { startGame(); });
 $('btnPower').addEventListener('click', openPower);
+$('btnBack').addEventListener('click', stepBack);
 $('btnPowerCancel').addEventListener('click', () => $('powerModal').classList.remove('show'));
 
 /* ── teacher gate ───────────────────────────────────────────── */
@@ -2682,6 +3117,7 @@ function openEditor(){
   bankMode = state.mode;
   $('editorMsg').textContent = '';
   updateCounts();
+  syncEditorFields();
   renderEditor();
   $('editor').classList.add('show');
 }
@@ -2708,27 +3144,32 @@ document.querySelectorAll('.editor-tab').forEach((tab) => {
   tab.addEventListener('click', () => {
     bankMode = tab.dataset.bank;
     $('editorMsg').textContent = '';
+    syncEditorFields();
     renderEditor();
   });
 });
 function addSentence(){
-  const en = $('newEn').value.trim();
-  const pa = $('newPa').value.trim();
-  if (!en || !pa){
-    $('editorMsg').textContent = 'Write the English sentence and the Punjabi answer.';
+  const a = $('newA').value.trim();
+  const b = $('newB').value.trim();
+  const roman = $('newRoman').value.trim();
+  if (!a || !b){
+    $('editorMsg').textContent = bankMode === 'punjabi'
+      ? 'Write the Punjabi sentence and its English meaning.'
+      : 'Write the English sentence and the Punjabi answer.';
     return;
   }
-  bank[bankMode].push({ en, pa });
+  bank[bankMode].push(bankMode === 'punjabi' ? { pa: a, en: b, roman } : { en: a, pa: b });
   saveBank();
   updateCounts();
   renderEditor();
-  $('newEn').value = '';
-  $('newPa').value = '';
+  $('newA').value = '';
+  $('newB').value = '';
+  $('newRoman').value = '';
   $('editorMsg').textContent = 'Added.';
-  $('newEn').focus();
+  $('newA').focus();
 }
 $('btnAddSentence').addEventListener('click', addSentence);
-[$('newEn'), $('newPa')].forEach((input) => {
+[$('newA'), $('newB'), $('newRoman')].forEach((input) => {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') addSentence(); });
 });
 
