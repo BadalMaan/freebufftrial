@@ -218,13 +218,14 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 const DPR_CAP = 1.5;
 let renderScale = 1;
 renderer.setPixelRatio(Math.min(DPR_CAP, window.devicePixelRatio || 1));
-renderer.shadowMap.enabled = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
 if ('toneMapping' in renderer) renderer.toneMapping = THREE.LinearToneMapping;
-renderer.toneMappingExposure = 0.94;
+renderer.toneMappingExposure = 1.02;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog('#eaf5e1', 72, 175);
+scene.fog = new THREE.Fog('#e9f5e2', 80, 195);
 
 /* Warm garden haze at the horizon lifting into clear blue, like the artwork. */
 const skyDome = new THREE.Mesh(
@@ -247,14 +248,32 @@ scene.add(skyDome);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 320);
 camera.position.set(0, 9, 14);
 
-scene.add(new THREE.HemisphereLight('#e4f5ff', '#86b45e', 0.9));
-const sun = new THREE.DirectionalLight('#ffedc0', 2.15);
+scene.add(new THREE.HemisphereLight('#e6f7ff', '#a6cf74', 1.12));
+
+/* One warm afternoon sun, casting the soft shadows the artwork has. */
+const sun = new THREE.DirectionalLight('#fff3d2', 2.55);
 sun.position.set(-14, 24, 12);
+sun.castShadow = true;
+const shadowSize = (navigator.hardwareConcurrency || 4) <= 4 ? 1024 : 2048;
+sun.shadow.mapSize.set(shadowSize, shadowSize);
+sun.shadow.camera.left = -19;
+sun.shadow.camera.right = 19;
+sun.shadow.camera.top = 19;
+sun.shadow.camera.bottom = -19;
+sun.shadow.camera.near = 2;
+sun.shadow.camera.far = 80;
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.035;
+sun.shadow.radius = 3;
+const sunTarget = new THREE.Object3D();
+scene.add(sunTarget);
+sun.target = sunTarget;
 scene.add(sun);
-const fillLight = new THREE.DirectionalLight('#d6ecff', 0.42);
+
+const fillLight = new THREE.DirectionalLight('#d8ecff', 0.5);
 fillLight.position.set(16, 9, -14);
 scene.add(fillLight);
-scene.add(new THREE.AmbientLight('#fff2dc', 0.3));
+scene.add(new THREE.AmbientLight('#fff3e0', 0.34));
 
 /* Soft ring that marks whose turn it is, right under the runner. */
 const activeRing = new THREE.Mesh(
@@ -273,7 +292,7 @@ function makeCanvas(size){
   return c;
 }
 function paintGrass(g, W, density){
-  g.fillStyle = '#7cbb52';
+  g.fillStyle = '#8acb5c';
   g.fillRect(0, 0, W, W);
   for (let i = 0; i < density * 0.035; i++){
     const x = Math.random() * W, y = Math.random() * W, r = 4 + Math.random() * (W * 0.05);
@@ -344,16 +363,22 @@ function makeRoadTexture(){
   // The soil itself, with pebbles and ruts.
   const dirt = makeCanvas(PX);
   const d = dirt.getContext('2d');
-  d.fillStyle = '#dcb587';
+  d.fillStyle = '#e9c9a0';
   d.fillRect(0, 0, PX, PX);
   for (let i = 0; i < 300; i++){
     const x = rnd() * PX, y = rnd() * PX, r = 6 + rnd() * 26;
     d.fillStyle = `rgba(${150 + rnd() * 45 | 0},${112 + rnd() * 40 | 0},${70 + rnd() * 30 | 0},0.1)`;
     d.beginPath(); d.arc(x, y, r, 0, Math.PI * 2); d.fill();
   }
-  for (let i = 0; i < 620; i++){
-    const x = rnd() * PX, y = rnd() * PX, r = 0.8 + rnd() * 2.6;
-    d.fillStyle = rnd() > 0.5 ? 'rgba(156,118,78,0.4)' : 'rgba(246,224,190,0.55)';
+  // Broad sun-bleached patches, so the soil still reads as soil up close.
+  for (let i = 0; i < 520; i++){
+    const x = rnd() * PX, y = rnd() * PX, r = 10 + rnd() * 26;
+    d.fillStyle = rnd() > 0.5 ? 'rgba(186,148,106,0.07)' : 'rgba(255,236,206,0.09)';
+    d.beginPath(); d.ellipse(x, y, r * 1.4, r, rnd() * 3, 0, Math.PI * 2); d.fill();
+  }
+  for (let i = 0; i < 3200; i++){
+    const x = rnd() * PX, y = rnd() * PX, r = 1.5 + rnd() * 4;
+    d.fillStyle = rnd() > 0.5 ? 'rgba(158,118,76,0.32)' : 'rgba(250,232,202,0.42)';
     d.beginPath(); d.ellipse(x, y, r * 1.5, r, rnd() * 3, 0, Math.PI * 2); d.fill();
   }
   d.globalCompositeOperation = 'destination-in';
@@ -371,12 +396,12 @@ function makeLeafTexture(){
   const c = makeCanvas(W);
   const g = c.getContext('2d');
   const rnd = mulberry32(4242);
-  g.fillStyle = '#4a8630';
+  g.fillStyle = '#5da636';
   g.fillRect(0, 0, W, W);
   for (let i = 0; i < 1400; i++){
     const x = rnd() * W, y = rnd() * W;
     const r = 5 + rnd() * 9;
-    g.fillStyle = `hsl(${96 + rnd() * 16}, ${40 + rnd() * 16}%, ${22 + rnd() * 12}%)`;
+    g.fillStyle = `hsl(${94 + rnd() * 18}, ${46 + rnd() * 18}%, ${30 + rnd() * 16}%)`;
     g.beginPath();
     g.ellipse(x, y, r * 1.2, r, rnd() * 3, 0, Math.PI * 2);
     g.fill();
@@ -384,7 +409,7 @@ function makeLeafTexture(){
   for (let i = 0; i < 2600; i++){
     const x = rnd() * W, y = rnd() * W;
     const r = 2 + rnd() * 5;
-    g.fillStyle = `hsl(${92 + rnd() * 20}, ${46 + rnd() * 18}%, ${33 + rnd() * 22}%)`;
+    g.fillStyle = `hsl(${90 + rnd() * 22}, ${52 + rnd() * 18}%, ${40 + rnd() * 20}%)`;
     g.beginPath();
     g.ellipse(x, y, r * 1.7, r, rnd() * 3, 0, Math.PI * 2);
     g.fill();
@@ -392,14 +417,14 @@ function makeLeafTexture(){
   for (let i = 0; i < 240; i++){
     const x = rnd() * W, y = rnd() * W;
     const r = 1.5 + rnd() * 4;
-    g.fillStyle = `hsla(${96 + rnd() * 18}, 50%, 24%, 0.3)`;
+    g.fillStyle = `hsla(${96 + rnd() * 18}, 50%, 26%, 0.24)`;
     g.beginPath();
     g.ellipse(x, y, r * 1.4, r, rnd() * 3, 0, Math.PI * 2);
     g.fill();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 1.7);
+  tex.repeat.set(2.6, 1.2);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAniso;
   return tex;
@@ -495,19 +520,21 @@ function makeHedgeGeometry(){
   for (let i = 0; i < pos.count; i++){
     v.fromBufferAttribute(pos, i);
     const t = v.y + 0.5;                                   // 0 = foot, 1 = top
-    const top = Math.max(0, Math.min(1, t > 0.6 ? 1 - (t - 0.6) / 0.4 : 1)); // rounded shoulder
-    const taper = 0.26 + 0.74 * Math.sqrt(top);
-    const bulge = 1 + Math.sin(Math.PI * t) * 0.09;
-    const wobble = 1 + Math.sin(v.x * 9.4 + t * 4.1) * 0.045 + Math.sin(v.x * 23.7 + 1.3) * 0.02;
-    v.z *= taper * bulge * wobble;
-    v.x *= 1 + Math.sin(v.z * 7.7 + t * 3.2) * 0.02;
-    v.y += Math.sin(v.x * 7.1) * 0.055 * t * t + Math.sin(v.x * 15.3 + 0.7) * 0.022 * t * t;   // scalloped clipped top
+    // Fat rounded crown, like the clipped bushes in the artwork.
+    const top = Math.max(0, Math.min(1, t > 0.42 ? 1 - (t - 0.42) / 0.58 : 1));
+    const taper = 0.52 + 0.48 * Math.sqrt(top);
+    const bulge = 1 + Math.sin(Math.PI * t) * 0.11;
+    const wobble = 1 + Math.sin(v.x * 9.4 + t * 4.1) * 0.05 + Math.sin(v.x * 23.7 + 1.3) * 0.024;
+    const clumps = 1 + (Math.sin(v.x * 11.3 + 1.2) * 0.55 + Math.sin(v.x * 22.7 - v.y * 6.1) * 0.45) * 0.058;
+    v.z *= taper * bulge * wobble * clumps;
+    v.x *= 1 + Math.sin(v.z * 7.7 + t * 3.2) * 0.025;
+    v.y += Math.sin(v.x * 7.1) * 0.075 * t * t + Math.sin(v.x * 15.3 + 0.7) * 0.03 * t * t;   // scalloped clipped top
     pos.setXYZ(i, v.x, v.y, v.z);
-    // Baked leaf shading: brighter on top, deeper inside the wall.
-    const shade = 0.68 + t * 0.44 + Math.sin(v.x * 17 + v.z * 11) * 0.06 + Math.sin(v.z * 23 + v.x * 5) * 0.035;
-    colors[i * 3] = shade * 0.9;
+    // Baked leaf shading: sunlit crown, deeper green down inside the wall.
+    const shade = 0.82 + t * 0.36 + Math.sin(v.x * 17 + v.z * 11) * 0.06 + Math.sin(v.z * 23 + v.x * 5) * 0.035;
+    colors[i * 3] = shade * 0.92;
     colors[i * 3 + 1] = shade;
-    colors[i * 3 + 2] = shade * 0.78;
+    colors[i * 3 + 2] = shade * 0.8;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
@@ -565,7 +592,7 @@ function buildMazeMeshes(){
   const wallLeaf = makeLeafTexture();
   const wallMesh = new THREE.InstancedMesh(
     makeHedgeGeometry(),
-    new THREE.MeshStandardMaterial({ map: wallLeaf, bumpMap: wallLeaf, bumpScale: 0.02, roughness: 0.92, metalness: 0, vertexColors: true }),
+    new THREE.MeshStandardMaterial({ map: wallLeaf, bumpMap: wallLeaf, bumpScale: 0.03, roughness: 0.76, metalness: 0, vertexColors: true }),
     walls.length
   );
   walls.forEach((w, i) => {
@@ -575,24 +602,61 @@ function buildMazeMeshes(){
     dummy.scale.set(CELL * 1.06, wallH, 0.9 + w.tone * 0.2);
     dummy.updateMatrix();
     wallMesh.setMatrixAt(i, dummy.matrix);
-    tint.setHSL(0.27 + w.tone * 0.03, 0.26 + w.tone * 0.08, 0.5 + w.tone * 0.09);
+    tint.setHSL(0.255 + w.tone * 0.035, 0.42 + w.tone * 0.14, 0.6 + w.tone * 0.1);
     wallMesh.setColorAt(i, tint);
   });
   wallMesh.instanceMatrix.needsUpdate = true;
   if (wallMesh.instanceColor) wallMesh.instanceColor.needsUpdate = true;
   wallMesh.receiveShadow = true;
+  wallMesh.castShadow = true;
   mazeGroup.add(wallMesh);
+
+  // Bushy rounded crowns along the top of every hedge run, like the artwork.
+  const crownMesh = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1, 2),
+    new THREE.MeshStandardMaterial({ map: wallLeaf, roughness: 0.8, metalness: 0 }),
+    walls.length * 2
+  );
+  let crownI = 0;
+  walls.forEach((w) => {
+    const wallH = HEDGE_H * (0.9 + w.tone * 0.12);
+    for (let k = 0; k < 2; k++){
+      const along = (k ? 1 : -1) * CELL * 0.24;
+      const sc = 0.5 + w.tone * 0.09;
+      dummy.position.set(
+        w.x + (w.axis === 'z' ? 0 : along),
+        wallH - 0.18,
+        w.z + (w.axis === 'z' ? along : 0)
+      );
+      dummy.rotation.set(0, w.tone * 3.1 + k * 1.7, 0);
+      dummy.scale.set(
+        w.axis === 'z' ? sc : sc * 1.3,
+        sc * 0.62,
+        w.axis === 'z' ? sc * 1.3 : sc
+      );
+      dummy.updateMatrix();
+      crownMesh.setMatrixAt(crownI, dummy.matrix);
+      tint.setHSL(0.255 + w.tone * 0.03, 0.44 + w.tone * 0.1, 0.6 + w.tone * 0.08);
+      crownMesh.setColorAt(crownI, tint);
+      crownI++;
+    }
+  });
+  crownMesh.instanceMatrix.needsUpdate = true;
+  if (crownMesh.instanceColor) crownMesh.instanceColor.needsUpdate = true;
+  crownMesh.castShadow = true;
+  crownMesh.receiveShadow = true;
+  mazeGroup.add(crownMesh);
 
   // Little stones tucked against the hedges.
   const stoneSpots = [];
-  for (let i = 0; i < 64; i++){
+  for (let i = 0; i < 170; i++){
     const edge = edges[Math.floor(rnd() * edges.length)];
     if (!edge) break;
     const along = (rnd() - 0.5) * CELL * 0.7;
     stoneSpots.push({
       x: edge.axis === 'z' ? edge.x + (rnd() - 0.5) * 0.3 : edge.x + along,
       z: edge.axis === 'z' ? edge.z + along : edge.z + (rnd() - 0.5) * 0.3,
-      s: 0.12 + rnd() * 0.16,
+      s: 0.14 + rnd() * 0.2,
       rot: rnd() * Math.PI
     });
   }
@@ -623,7 +687,7 @@ function buildMazeMeshes(){
   }
   // Distant hedge line wrapping the whole garden, so the horizon is enclosed.
   const gardenLeafTex = makeLeafTexture();
-  gardenLeafTex.repeat.set(46, 2);
+  gardenLeafTex.repeat.set(34, 2);
   const gardenWall = new THREE.Mesh(
     new THREE.CylinderGeometry(56, 56, 1.9, 64, 1, true),
     new THREE.MeshStandardMaterial({ map: gardenLeafTex, roughness: 0.95, side: THREE.DoubleSide })
@@ -663,7 +727,7 @@ function buildMazeMeshes(){
       dummy.rotation.set(rnd(), rnd() * 3.14, rnd() * 0.3);
       dummy.updateMatrix();
       farCanopies.setMatrixAt(i, dummy.matrix);
-      tint.setHSL(0.27 + rnd() * 0.04, 0.28 + rnd() * 0.12, 0.5 + rnd() * 0.12);
+      tint.setHSL(0.26 + rnd() * 0.05, 0.42 + rnd() * 0.14, 0.52 + rnd() * 0.13);
       farCanopies.setColorAt(i, tint);
     });
     farTrunks.instanceMatrix.needsUpdate = true;
@@ -703,7 +767,7 @@ function buildMazeMeshes(){
         dummy.rotation.set(rnd(), rnd() * Math.PI, rnd() * 0.4);
         dummy.updateMatrix();
         canopyMesh.setMatrixAt(ci, dummy.matrix);
-        tint.setHSL(0.27 + rnd() * 0.05, 0.3 + rnd() * 0.14, 0.55 + rnd() * 0.14);
+        tint.setHSL(0.26 + rnd() * 0.05, 0.44 + rnd() * 0.14, 0.56 + rnd() * 0.13);
         canopyMesh.setColorAt(ci, tint);
         ci++;
       }
@@ -726,10 +790,10 @@ function buildMazeMeshes(){
     }
   });
   const decorTex = makeLeafTexture();
-  decorTex.repeat.set(3, 1.3);
+  decorTex.repeat.set(2.2, 1.1);
   const decorMesh = new THREE.InstancedMesh(
     makeHedgeGeometry(),
-    new THREE.MeshStandardMaterial({ map: decorTex, roughness: 0.95, metalness: 0 }),
+    new THREE.MeshStandardMaterial({ map: decorTex, roughness: 0.8, metalness: 0 }),
     decor.length
   );
   decor.forEach((w, i) => {
@@ -739,7 +803,7 @@ function buildMazeMeshes(){
     dummy.scale.set(CELL * 1.03, decorH, 0.9);
     dummy.updateMatrix();
     decorMesh.setMatrixAt(i, dummy.matrix);
-    tint.setHSL(0.27, 0.26, 0.5 + rnd() * 0.08);
+    tint.setHSL(0.26, 0.42, 0.55 + rnd() * 0.1);
     decorMesh.setColorAt(i, tint);
   });
   decorMesh.instanceMatrix.needsUpdate = true;
@@ -755,14 +819,41 @@ function buildMazeMeshes(){
       const p = cellPos(c, r);
       DIRS.forEach((d) => {
         if (isOpen(c + d.dc, r + d.dr)) return;
-        if (rnd() > 0.88) return;
+        if (rnd() > 0.74) return;
         bedFlowers.push({
-          x: p.x + d.dc * 1.0 + (rnd() - 0.5) * 0.14,
-          z: p.z + d.dr * 1.0 + (rnd() - 0.5) * 0.14,
+          x: p.x + d.dc * 1.26 + (rnd() - 0.5) * 0.14,
+          z: p.z + d.dr * 1.26 + (rnd() - 0.5) * 0.14,
           color: petalColors[(rnd() * petalColors.length) | 0],
-          s: 0.55 + rnd() * 0.4
+          s: 0.72 + rnd() * 0.5
         });
       });
+    }
+  }
+  // A ring of flowers around the start plaza, so the opening shot has a garden.
+  const plaza = cellPos(2, 2);
+  for (let i = 0; i < 30; i++){
+    const a = (i / 30) * Math.PI * 2 + rnd() * 0.18;
+    const rad = CELL * (1.62 + rnd() * 0.32);
+    bedFlowers.push({
+      x: plaza.x + Math.cos(a) * rad,
+      z: plaza.z + Math.sin(a) * rad,
+      color: petalColors[(rnd() * petalColors.length) | 0],
+      s: 0.92 + rnd() * 0.4
+    });
+  }
+  // Little beds in the plaza corners, framing the line-up like the artwork.
+  for (const sx of [-1, 1]){
+    for (const sz of [-1, 1]){
+      for (let i = 0; i < 10; i++){
+        const cx = plaza.x + sx * CELL * 1.05 + (rnd() - 0.5) * 1.15;
+        const cz = plaza.z + sz * CELL * 1.05 + (rnd() - 0.5) * 1.15;
+        bedFlowers.push({
+          x: cx,
+          z: cz,
+          color: petalColors[(rnd() * petalColors.length) | 0],
+          s: 0.9 + rnd() * 0.4
+        });
+      }
     }
   }
   if (bedFlowers.length){
@@ -778,7 +869,7 @@ function buildMazeMeshes(){
     );
     let fi = 0;
     bedFlowers.forEach((f, idx) => {
-      const headY = 0.4 * f.s;
+      const headY = 0.52 * f.s;
       dummy.position.set(f.x, headY * 0.5, f.z);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, headY, 1);
@@ -786,8 +877,8 @@ function buildMazeMeshes(){
       stemMesh.setMatrixAt(idx, dummy.matrix);
       for (let k = 0; k < 5; k++){
         const a = (k / 5) * Math.PI * 2 + f.s * 2;
-        dummy.position.set(f.x + Math.cos(a) * 0.088 * f.s, headY, f.z + Math.sin(a) * 0.088 * f.s);
-        dummy.scale.set(0.098 * f.s, 0.034 * f.s, 0.088 * f.s);
+        dummy.position.set(f.x + Math.cos(a) * 0.092 * f.s, headY, f.z + Math.sin(a) * 0.092 * f.s);
+        dummy.scale.set(0.112 * f.s, 0.04 * f.s, 0.1 * f.s);
         dummy.rotation.set(0, -a, 0.26);
         dummy.updateMatrix();
         petalMesh.setMatrixAt(fi, dummy.matrix);
@@ -1180,6 +1271,7 @@ async function createPlayers(){
     const spec = HERO_BY_ID[heroId];
     const name = (slot.name || '').trim() || `Player ${i + 1}`;
     const hero = await instantiateHero(heroId, name, spec.color);
+    hero.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     scene.add(hero.root);
 
     const shadow = new THREE.Mesh(
@@ -1269,11 +1361,11 @@ function startTurn(immediate){
     // Open on the line-up: camera in front of the racers, runway running away behind them.
     const d = DIRS[p.dir];
     const bound = (SIZE * CELL) / 2 - 0.7;
-    lookTarget.set(p.root.position.x + d.dc * 1.2, 0.85, p.root.position.z + d.dr * 1.2);
+    lookTarget.set(p.root.position.x + d.dc * 1.4, 1.15, p.root.position.z + d.dr * 1.4);
     camera.position.set(
-      THREE.MathUtils.clamp(p.root.position.x + d.dc * 4.6, -bound, bound),
-      2.5,
-      THREE.MathUtils.clamp(p.root.position.z + d.dr * 4.6, -bound, bound)
+      THREE.MathUtils.clamp(p.root.position.x + d.dc * 4.4, -bound, bound),
+      2.55,
+      THREE.MathUtils.clamp(p.root.position.z + d.dr * 4.4, -bound, bound)
     );
     camera.lookAt(lookTarget);
   }
@@ -2432,7 +2524,7 @@ function resizeRenderer(){
   // Tall phone screens get a wider lens and a longer shot, so the racers and
   // the garden still fit instead of filling the frame.
   camNarrow = Math.max(0, Math.min(0.55, 1 - camera.aspect));
-  camera.fov = 60 + camNarrow * 46;
+  camera.fov = 60 + camNarrow * 36;
   camera.updateProjectionMatrix();
 }
 
@@ -2490,6 +2582,9 @@ function tick(now){
 
     if (state.screen === 'play') active = activePlayer();
     if (active){
+      // Keep the sun (and its shadow box) parked over whoever is running.
+      sunTarget.position.set(active.root.position.x, 0, active.root.position.z);
+      sun.position.set(active.root.position.x - 13, 22, active.root.position.z + 11);
       const d = DIRS[active.dir];
       const bound = (SIZE * CELL) / 2 - 0.7;
       const lift = active.root.position.y * 0.35;
@@ -2501,13 +2596,13 @@ function tick(now){
         const cx = state.players.reduce((sum, p) => sum + p.root.position.x, 0) / state.players.length;
         const cz = state.players.reduce((sum, p) => sum + p.root.position.z, 0) / state.players.length;
         const faceX = Math.sin(active.yaw), faceZ = Math.cos(active.yaw);
-        const shot = Math.min(active.startShot || 4.4, 3.55 + state.players.length * 0.07 + camNarrow * 0.22) + intro * 0.7;
+        const shot = Math.min(active.startShot || 4.6, 4.3 + state.players.length * 0.09 + camNarrow * 0.2) + intro * 0.5;
         camGoal.set(
           THREE.MathUtils.clamp(cx + faceX * shot, -bound, bound),
-          1.95 + camNarrow * 0.22 + intro * 0.45,
+          2.45 + camNarrow * 0.22 + intro * 0.4,
           THREE.MathUtils.clamp(cz + faceZ * shot, -bound, bound)
         );
-        lookGoal.set(cx, 1.15, cz);
+        lookGoal.set(cx, 1.45, cz);
         keepCameraOnPath(new THREE.Vector3(cx, 0, cz), camGoal);
       } else {
         // At a fork the camera eases back so the whole line-up is in frame.
