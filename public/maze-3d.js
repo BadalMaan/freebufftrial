@@ -130,7 +130,8 @@ function showScreen(id){
 const N = 6;                 // cells per side (6 → a short, easy 13×13 maze)
 const SIZE = N * 2 + 1;      // grid size (walls included)
 const CELL = 2.7;
-const HEDGE_H = 2.2;
+const HERO_TALL = 1.46;                 // the astronaut — tallest racer on the start line
+const HEDGE_H = HERO_TALL * 0.95;       // walls stay just below the racers' heads, so everyone stays in view
 const RUN_SPEED = 4.6;       // world units per second
 
 function mulberry32(a){
@@ -596,7 +597,7 @@ function buildMazeMeshes(){
     walls.length
   );
   walls.forEach((w, i) => {
-    const wallH = HEDGE_H * (0.9 + w.tone * 0.12);
+    const wallH = HEDGE_H * (0.88 + w.tone * 0.1);
     dummy.position.set(w.x, wallH * 0.5, w.z);
     dummy.rotation.set(0, w.axis === 'z' ? Math.PI / 2 : 0, 0);
     dummy.scale.set(CELL * 1.06, wallH, 0.9 + w.tone * 0.2);
@@ -619,13 +620,13 @@ function buildMazeMeshes(){
   );
   let crownI = 0;
   walls.forEach((w) => {
-    const wallH = HEDGE_H * (0.9 + w.tone * 0.12);
+    const wallH = HEDGE_H * (0.88 + w.tone * 0.1);
     for (let k = 0; k < 2; k++){
       const along = (k ? 1 : -1) * CELL * 0.24;
-      const sc = 0.5 + w.tone * 0.09;
+      const sc = 0.46 + w.tone * 0.08;
       dummy.position.set(
         w.x + (w.axis === 'z' ? 0 : along),
-        wallH - 0.18,
+        wallH - 0.3,
         w.z + (w.axis === 'z' ? along : 0)
       );
       dummy.rotation.set(0, w.tone * 3.1 + k * 1.7, 0);
@@ -689,10 +690,10 @@ function buildMazeMeshes(){
   const gardenLeafTex = makeLeafTexture();
   gardenLeafTex.repeat.set(34, 2);
   const gardenWall = new THREE.Mesh(
-    new THREE.CylinderGeometry(56, 56, 1.9, 64, 1, true),
+    new THREE.CylinderGeometry(56, 56, 1.45, 64, 1, true),
     new THREE.MeshStandardMaterial({ map: gardenLeafTex, roughness: 0.95, side: THREE.DoubleSide })
   );
-  gardenWall.position.y = 0.85;
+  gardenWall.position.y = 0.72;
   mazeGroup.add(gardenWall);
 
   // Far treeline that closes the horizon the way the artwork does.
@@ -838,7 +839,7 @@ function buildMazeMeshes(){
       x: plaza.x + Math.cos(a) * rad,
       z: plaza.z + Math.sin(a) * rad,
       color: petalColors[(rnd() * petalColors.length) | 0],
-      s: 0.92 + rnd() * 0.4
+      s: 0.72 + rnd() * 0.3
     });
   }
   // Little beds in the plaza corners, framing the line-up like the artwork.
@@ -869,7 +870,7 @@ function buildMazeMeshes(){
     );
     let fi = 0;
     bedFlowers.forEach((f, idx) => {
-      const headY = 0.52 * f.s;
+      const headY = 0.46 * f.s;
       dummy.position.set(f.x, headY * 0.5, f.z);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, headY, 1);
@@ -1361,10 +1362,10 @@ function startTurn(immediate){
     // Open on the line-up: camera in front of the racers, runway running away behind them.
     const d = DIRS[p.dir];
     const bound = (SIZE * CELL) / 2 - 0.7;
-    lookTarget.set(p.root.position.x + d.dc * 1.4, 1.15, p.root.position.z + d.dr * 1.4);
+    lookTarget.set(p.root.position.x + d.dc * 1.4, 1.0, p.root.position.z + d.dr * 1.4);
     camera.position.set(
-      THREE.MathUtils.clamp(p.root.position.x + d.dc * 4.4, -bound, bound),
-      2.55,
+      THREE.MathUtils.clamp(p.root.position.x + d.dc * 4.2, -bound, bound),
+      2.05,
       THREE.MathUtils.clamp(p.root.position.z + d.dr * 4.4, -bound, bound)
     );
     camera.lookAt(lookTarget);
@@ -2596,24 +2597,24 @@ function tick(now){
         const cx = state.players.reduce((sum, p) => sum + p.root.position.x, 0) / state.players.length;
         const cz = state.players.reduce((sum, p) => sum + p.root.position.z, 0) / state.players.length;
         const faceX = Math.sin(active.yaw), faceZ = Math.cos(active.yaw);
-        const shot = Math.min(active.startShot || 4.6, 4.3 + state.players.length * 0.09 + camNarrow * 0.2) + intro * 0.5;
+        const shot = Math.min(active.startShot || 4.3, 4.0 + state.players.length * 0.09 + camNarrow * 0.2) + intro * 0.5;
         camGoal.set(
           THREE.MathUtils.clamp(cx + faceX * shot, -bound, bound),
-          2.45 + camNarrow * 0.22 + intro * 0.4,
+          2.0 + camNarrow * 0.2 + intro * 0.4,
           THREE.MathUtils.clamp(cz + faceZ * shot, -bound, bound)
         );
-        lookGoal.set(cx, 1.45, cz);
+        lookGoal.set(cx, 1.18, cz);
         keepCameraOnPath(new THREE.Vector3(cx, 0, cz), camGoal);
       } else {
         // At a fork the camera eases back so the whole line-up is in frame.
         const choice = state.choosing ? 0.5 : 0;
-        const dist = 4.6 + intro * 1.0 + camNarrow * 1.0 + choice;
+        const dist = 4.3 + intro * 1.0 + camNarrow * 1.0 + choice;
         camGoal.set(
           THREE.MathUtils.clamp(active.root.position.x - d.dc * dist, -bound, bound),
-          2.85 + camNarrow * 0.4 + choice * 0.1 + lift + intro * 0.5,
+          2.2 + camNarrow * 0.35 + choice * 0.1 + lift + intro * 0.5,
           THREE.MathUtils.clamp(active.root.position.z - d.dr * dist, -bound, bound)
         );
-        lookGoal.set(active.root.position.x + d.dc * 3.9, 0.9 + choice * 0.1, active.root.position.z + d.dr * 3.9);
+        lookGoal.set(active.root.position.x + d.dc * 3.9, 1.0 + choice * 0.1, active.root.position.z + d.dr * 3.9);
         keepCameraOnPath(active.root.position, camGoal);
       }
       const camK = 1 - Math.exp(-2.9 * dt);
