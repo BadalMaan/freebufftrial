@@ -88,12 +88,6 @@
   .hero-chip:hover { border-color: #9fd7b8; transform: translateY(-1px); }
   .hero-chip.selected { border-color: #2f9d74; background: #eaf9ee; box-shadow: 0 0 0 2px rgba(47, 157, 116, .14); }
 
-  .rules { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
-  .rules span {
-    font-size: 10px; font-weight: 800; color: #41624f; background: #f1f9ef;
-    border: 1px solid #ddeddb; border-radius: 99px; padding: 5px 9px;
-  }
-  .rules span b { color: #b26d00; }
   .start-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
   .btn {
     border: 0; cursor: pointer; font: 800 13px 'Chakra Petch', sans-serif; letter-spacing: .7px;
@@ -152,7 +146,15 @@
   .pmini .pm-power.on { opacity: 1; }
   .pmini.active { border-color: #f0a52c; background: #fff7e3; box-shadow: 0 3px 10px rgba(200, 145, 30, .16); }
 
-  #stage { position: relative; flex: 1; min-height: 0; background: linear-gradient(180deg, #cdeeff, #eaf8d6); overflow: hidden; }
+  #stage { position: relative; flex: 1; min-height: 0; background: linear-gradient(180deg, #bfe4f8, #eaf8d6); overflow: hidden; }
+  #stage::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(72% 58% at 76% 6%, rgba(255,247,214,.5), rgba(255,255,255,0) 68%);
+  }
+  #stage::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3;
+    background: radial-gradient(128% 108% at 50% 44%, rgba(0,0,0,0) 62%, rgba(14,46,30,.13) 100%);
+  }
   #view { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   #hintbar {
     position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
@@ -163,6 +165,7 @@
     overflow: hidden; text-overflow: ellipsis; pointer-events: none;
   }
   #hintbar b { color: #b26d00; }
+  #hintbar:empty { display: none; }
   #minimap {
     position: absolute; left: 12px; bottom: 12px; padding: 5px; border-radius: 13px;
     background: rgba(255, 253, 246, .9); border: 1px solid rgba(59, 90, 60, .22);
@@ -177,6 +180,18 @@
     pointer-events: none; z-index: 4; white-space: nowrap;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #flash {
+    position: absolute; inset: 0; pointer-events: none; z-index: 4;
+    opacity: 0; transition: opacity .16s ease;
+    background: radial-gradient(95% 75% at 50% 55%, rgba(255,255,255,.9), rgba(255,255,255,0) 68%);
+  }
+  #flash.on { opacity: 1; transition: opacity .04s ease; }
+  #danger {
+    position: absolute; inset: 0; pointer-events: none; z-index: 3;
+    opacity: 0; transition: opacity .4s ease;
+    background: radial-gradient(115% 95% at 50% 52%, rgba(255,60,40,0) 34%, rgba(178,18,8,.62) 100%);
+  }
+  #danger.on { opacity: 1; transition: opacity .16s ease; }
   .toast.big { font-size: 15px; padding: 11px 22px; background: rgba(158, 74, 12, .94); }
   #controls {
     flex: none; padding: 8px 10px 10px;
@@ -223,7 +238,6 @@
   @keyframes pop { from { opacity: 0; transform: scale(.94) translateY(8px); } to { opacity: 1; transform: none; } }
   .qkicker { margin: 0 0 5px; font-size: 9.5px; font-weight: 900; letter-spacing: 2px; color: #b26d00; }
   #qSentence { margin: 0 0 4px; font-size: clamp(20px, 3.6vw, 28px); line-height: 1.24; color: #123d33; }
-  .qhelp { margin: 0 0 12px; font-size: 11.5px; font-weight: 600; color: #6b8477; }
   .qstreak { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0 0 10px; font-size: 9.5px; font-weight: 800; letter-spacing: 1px; color: #7a8f80; }
   .qstreak i { width: 20px; height: 5px; border-radius: 99px; background: #e6e0cf; }
   .qstreak i.on { background: #2f9d74; }
@@ -240,6 +254,33 @@
   .btn-right { color: #fff; background: linear-gradient(180deg, #4fd18b, #1fae67); box-shadow: 0 4px 0 #12824b; }
   .btn-wrong { color: #fff; background: linear-gradient(180deg, #ff8a9b, #ec4f68); box-shadow: 0 4px 0 #b32b40; }
   .btn-right:hover, .btn-wrong:hover { filter: brightness(1.05); }
+
+  /* Fork bar: docked at the bottom so the path stays in view. */
+  #dirBar {
+    position: absolute; left: 50%; bottom: 10px; transform: translate(-50%, 16px);
+    width: min(540px, calc(100% - 20px)); z-index: 4;
+    padding: 8px 10px 10px; border-radius: 18px;
+    background: rgba(255, 253, 246, .94);
+    border: 1.5px solid rgba(240, 181, 75, .9);
+    box-shadow: 0 14px 34px rgba(24, 60, 40, .3);
+    opacity: 0; pointer-events: none; transition: opacity .16s ease, transform .18s ease;
+  }
+  #dirBar.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+  .dir-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 3px 7px; }
+  .dir-head b { font: 900 10.5px 'Chakra Petch', sans-serif; letter-spacing: 1.3px; color: #123d33; }
+  .dir-head span { font-size: 9px; font-weight: 800; letter-spacing: .7px; color: #7d917f; }
+  .dir-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .dir-btn {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 12px 6px; border-radius: 13px; cursor: pointer;
+    border: 2px solid #d5e6d8; background: #fff;
+    font: 800 11.5px 'Chakra Petch', sans-serif; letter-spacing: .8px; color: #123d33;
+    transition: .14s ease;
+  }
+  .dir-btn span { font-size: 19px; line-height: 1; }
+  .dir-btn:hover:not(:disabled) { border-color: #f0a52c; transform: translateY(-2px); }
+  .dir-btn:disabled { opacity: .3; cursor: not-allowed; }
+  .dir-btn.on { border-color: #2f9d74; background: #eaf9ee; }
 
   .power-list { display: grid; gap: 7px; margin: 12px 0; }
   .power-target {
@@ -315,7 +356,7 @@
       <img class="home-hero" src="/images/maze-runner-poster.jpg" alt="Five heroes race each other along a winding jungle maze road" />
       <p class="kicker">GLOBAL PUNJABI CLASSES · GAME ARENA</p>
       <h1 class="font-display">HERO MAZE RACE</h1>
-      <p class="sub">Pick your heroes and race on soft jungle roads. Say each sentence in Punjabi, run up to 3 steps, and be first through the finish gate. Wrong answer? A dragon, a storm or a blade sends you 2 steps back.</p>
+      <p class="sub">Pick your racers, say each sentence in Punjabi, and race to the gate.</p>
 
       <div class="mode-grid">
         <button class="mode-btn selected" data-mode="words">SENTENCES<em id="countWords"></em></button>
@@ -323,7 +364,7 @@
       </div>
 
       <div class="setup-head">
-        <span>RACERS · UP TO 5</span>
+        <span>RACERS</span>
         <div class="count-picker" id="countPicker">
           <small>PLAYERS</small>
           <button data-count="1" class="selected">1</button>
@@ -334,13 +375,6 @@
         </div>
       </div>
       <div class="racers" id="racers"></div>
-
-      <div class="rules">
-        <span>✓ RIGHT · RUN <b>3 STEPS</b></span>
-        <span>✗ WRONG · HIT + BACK <b>2 STEPS</b></span>
-        <span><b>3</b> IN A ROW · ⚡ <b>POWER</b></span>
-        <span>FIRST TO THE GATE <b>WINS</b></span>
-      </div>
 
       <p class="home-msg" id="homeMsg"></p>
       <div class="start-row">
@@ -368,6 +402,16 @@
       <div id="hintbar"></div>
       <div id="minimap"><canvas id="mm" width="168" height="168"></canvas></div>
       <div class="toast" id="toast"></div>
+      <div id="danger"></div>
+      <div id="flash"></div>
+      <div id="dirBar">
+        <div class="dir-head"><b id="dirWho">CHOOSE THE PATH</b><span>the maze stays in view</span></div>
+        <div class="dir-row">
+          <button class="dir-btn" data-dir="left"><span>⟲</span>LEFT</button>
+          <button class="dir-btn" data-dir="straight"><span>↑</span>STRAIGHT</button>
+          <button class="dir-btn" data-dir="right"><span>⟳</span>RIGHT</button>
+        </div>
+      </div>
     </div>
 
     <div id="controls">
@@ -386,7 +430,6 @@
   <div class="card">
     <p class="qkicker" id="qWho">PLAYER 1 · SAY IT IN PUNJABI</p>
     <h2 class="font-display" id="qSentence">This is a car</h2>
-    <p class="qhelp" id="qHelp">Read the English sentence aloud. The student answers face to face in Punjabi.</p>
     <div class="qstreak" id="qStreak"><i></i><i></i><i></i> <span>IN A ROW</span></div>
     <p class="qanswer" id="qAnswer" hidden><small>ROMAN PUNJABI ANSWER</small><span id="qAnswerText"></span></p>
     <div class="qactions">
@@ -394,8 +437,8 @@
       <button class="btn btn-gray" id="btnCancel">CANCEL</button>
     </div>
     <div class="mark">
-      <button class="btn btn-wrong" id="btnWrong">✗ WRONG · BACK 2</button>
-      <button class="btn btn-right" id="btnRight">✓ RIGHT · RUN 3</button>
+      <button class="btn btn-wrong" id="btnWrong">✗ WRONG</button>
+      <button class="btn btn-right" id="btnRight">✓ RIGHT</button>
     </div>
   </div>
 </div>
