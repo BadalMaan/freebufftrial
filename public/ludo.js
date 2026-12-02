@@ -1,6 +1,6 @@
 /* ══════════════════════════════════════════════════════════
    Ludo Garden — Global Punjabi Classes
-   2–4 players · 2 characters each · classic 15 × 15 map
+   2–4 players · 2 characters each · rectangular classic map
    punisher / booster stones · superpower boxes · no safe cells
    ══════════════════════════════════════════════════════════ */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -99,13 +99,22 @@ function heroSVG(idx) {
   </svg>`;
 }
 
+/* the same character, placed inside the board drawing */
+function heroAt(idx, cx, feetY, heightPx) {
+  const wPx = (heightPx * 44) / 58;
+  return heroSVG(idx).replace(
+    '<svg viewBox="0 0 44 58" aria-hidden="true">',
+    `<svg x="${(cx - wPx / 2).toFixed(1)}" y="${(feetY - heightPx).toFixed(1)}" width="${wPx.toFixed(1)}" height="${heightPx.toFixed(1)}" viewBox="0 0 44 58" preserveAspectRatio="xMidYMid meet" aria-hidden="true">`
+  );
+}
+
 /* ── board constants ──────────────────────────────────────── */
-/* red · green · yellow · blue — the four classic quadrants */
+/* soft red · green · yellow · blue for the four quadrants */
 const PALETTE = [
-  { c: '#e9433f', d: '#b32a27', tint: '#ffe3e2' },
-  { c: '#2fa457', d: '#1c7a3d', tint: '#e2f7e7' },
-  { c: '#e8c02f', d: '#b8930f', tint: '#fdf5d5' },
-  { c: '#3b9ee6', d: '#2172b3', tint: '#e2f1fd' }
+  { c: '#f4736e', d: '#d24a45', tint: '#ffeceb' },
+  { c: '#5cc189', d: '#339a63', tint: '#e8fbf0' },
+  { c: '#f5d15f', d: '#c9a52c', tint: '#fffbe2' },
+  { c: '#5fb5f0', d: '#2f89c9', tint: '#e9f5ff' }
 ];
 
 /* the classic 15 x 15 ludo map, clockwise, 52 track squares */
@@ -173,18 +182,18 @@ function toast(text, kind = 'good') {
 }
 
 /* ══ geometry ═════════════════════════════════════════════ */
+/* the board stretches to the whole game area, so its squares are rectangles */
 function computeLayout() {
   const wrap = $('#boardWrap'), shell = $('#boardShell');
   if (!wrap || !shell) return null;
   const aw = wrap.clientWidth, ah = wrap.clientHeight;
   if (aw < 120 || ah < 120) return null;
-  const box = Math.floor(Math.min(aw, ah));
-  shell.style.width = `${box}px`;
-  shell.style.height = `${box}px`;
-  const size = box - 16;             // .board-frame keeps 8px of wooden edge
-  const cell = size / 15;
-  const w = size, h = size, ox = 0, oy = 0;
-  const at = (col, row) => ({ x: ox + (col + 0.5) * cell, y: oy + (row + 0.5) * cell });
+  shell.style.width = `${aw}px`;
+  shell.style.height = `${ah}px`;
+  const w = aw - 16;                 // .board-frame keeps 8px of wooden edge
+  const h = ah - 16;
+  const cw = w / 15, ch = h / 15;
+  const at = (col, row) => ({ x: (col + 0.5) * cw, y: (row + 0.5) * ch });
 
   const paths = STARTS.map((s, i) => {
     const p = [];
@@ -194,7 +203,7 @@ function computeLayout() {
     return p;
   });
 
-  return { w, h, size, cell, ox, oy, at, path: paths, cr: cell * 0.5 };
+  return { w, h, cw, ch, at, path: paths, cr: Math.min(cw, ch) * 0.5 };
 }
 
 function ringIndexOf(plIdx, p) {
@@ -204,18 +213,19 @@ function ringIndexOf(plIdx, p) {
 /* ══ board art ════════════════════════════════════════════ */
 function paintBoard() {
   if (!L) return;
-  const { w, h, cell, ox, oy } = L;
-  const X = (c) => ox + c * cell;
-  const Y = (r) => oy + r * cell;
-  const mid = (c, r) => ({ x: X(c) + cell / 2, y: Y(r) + cell / 2 });
+  const { w, h, cw, ch } = L;
+  const m = Math.min(cw, ch);        // unit for strokes, icons and radii
+  const X = (c) => c * cw;
+  const Y = (r) => r * ch;
+  const mid = (c, r) => ({ x: X(c) + cw / 2, y: Y(r) + ch / 2 });
   const out = [];
 
   out.push(`<defs>
     <filter id="boardShadow" x="-15%" y="-15%" width="130%" height="130%">
-      <feDropShadow dx="0" dy="${cell * 0.1}" stdDeviation="${cell * 0.18}" flood-color="#3d5a35" flood-opacity=".24"/>
+      <feDropShadow dx="0" dy="${m * 0.1}" stdDeviation="${m * 0.18}" flood-color="#3d5a35" flood-opacity=".24"/>
     </filter>
     <filter id="supGlow" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="0" stdDeviation="${cell * 0.1}" flood-color="#b98bea" flood-opacity=".75"/>
+      <feDropShadow dx="0" dy="0" stdDeviation="${m * 0.1}" flood-color="#b98bea" flood-opacity=".75"/>
     </filter>
     <linearGradient id="supGrad" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#ffd76e"/><stop offset="1" stop-color="#c79bf0"/>
@@ -225,27 +235,34 @@ function paintBoard() {
     </radialGradient>
   </defs>`);
 
-  /* the white plate the whole map sits on */
-  out.push(`<rect x="${X(0) - cell * 0.16}" y="${Y(0) - cell * 0.16}" width="${cell * 15.32}" height="${cell * 15.32}" rx="${cell * 0.36}" fill="#fffdf6" filter="url(#boardShadow)"/>`);
+  /* the plate the whole map sits on */
+  out.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="#fffdf6"/>`);
 
   const sq = (c, r, fill, stroke, extra) =>
-    `<rect x="${X(c)}" y="${Y(r)}" width="${cell}" height="${cell}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.7, cell * 0.028)}"/>${extra || ''}`;
+    `<rect x="${X(c)}" y="${Y(r)}" width="${cw}" height="${ch}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.7, m * 0.028)}"/>${extra || ''}`;
 
-  /* the four yards: a home plate with four glowing seats */
+  /* the four yards: the player's name and character live here */
   YARDS.forEach((yd, i) => {
     const pal = PALETTE[i];
-    const x = X(yd.col), y = Y(yd.row), s = cell * 6;
-    out.push(`<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${cell * 0.5}" fill="${pal.c}"/>`);
-    out.push(`<rect x="${x + cell * 0.45}" y="${y + cell * 0.45}" width="${s - cell * 0.9}" height="${s - cell * 0.9}" rx="${cell * 0.36}" fill="none" stroke="#fff" stroke-opacity=".24" stroke-width="${cell * 0.11}"/>`);
-    out.push(`<rect x="${x + cell * 0.85}" y="${y + cell * 0.85}" width="${s - cell * 1.7}" height="${s - cell * 1.7}" rx="${cell * 0.4}" fill="#fffdf7" stroke="${pal.d}" stroke-width="${cell * 0.05}" stroke-opacity=".3"/>`);
-    [[2.1, 2.1], [3.9, 2.1], [2.1, 3.9], [3.9, 3.9]].forEach((slot) => {
-      const px = x + slot[0] * cell, py = y + slot[1] * cell;
-      const rr = cell * 0.5;
-      out.push(`<circle cx="${px}" cy="${py}" r="${rr}" fill="${pal.tint}" stroke="${pal.d}" stroke-opacity=".42" stroke-width="${cell * 0.065}"/>`);
-      out.push(`<circle cx="${px}" cy="${py}" r="${rr * 0.7}" fill="${pal.c}" opacity=".2"/>`);
-      out.push(`<circle cx="${px}" cy="${py}" r="${rr * 0.3}" fill="${pal.c}" opacity=".62"/>`);
-      out.push(`<circle cx="${px - rr * 0.3}" cy="${py - rr * 0.36}" r="${rr * 0.16}" fill="#fff" opacity=".85"/>`);
-    });
+    const x = X(yd.col), y = Y(yd.row), sW = cw * 6, sH = ch * 6;
+    const pl = state.players[i];
+    out.push(`<rect x="${x}" y="${y}" width="${sW}" height="${sH}" rx="${m * 0.5}" fill="${pal.c}"/>`);
+    out.push(`<rect x="${x + m * 0.45}" y="${y + m * 0.45}" width="${sW - m * 0.9}" height="${sH - m * 0.9}" rx="${m * 0.36}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="${m * 0.11}"/>`);
+    out.push(`<rect x="${x + m * 0.95}" y="${y + m * 0.95}" width="${sW - m * 1.9}" height="${sH - m * 1.9}" rx="${m * 0.34}" fill="#fffdf7" stroke="${pal.d}" stroke-width="${m * 0.05}" stroke-opacity=".26"/>`);
+
+    const pad = m * 0.95;
+    const pX = x + pad, pY = y + pad, pW = sW - pad * 2, pH = sH - pad * 2;
+    const cx = x + sW / 2, cy = y + sH / 2;
+    if (pl) {
+      const hgt = Math.min(pH * 0.66, pW * 0.44);
+      out.push(heroAt(pl.hero, cx, pY + pH * 0.7, hgt));
+      const nm = String(pl.name || `Player ${i + 1}`).trim().slice(0, 14).toUpperCase();
+      const fs = Math.max(8, Math.min(pH * 0.15, (pW * 0.82) / Math.max(4, nm.length * 0.62)));
+      out.push(`<text x="${cx}" y="${(pY + pH * 0.95).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.08).toFixed(1)}" fill="${pal.d}" paint-order="stroke" stroke="#fffdf7" stroke-width="${(fs * 0.14).toFixed(1)}">${esc(nm)}</text>`);
+    } else {
+      out.push(`<circle cx="${cx}" cy="${cy}" r="${Math.min(pW, pH) * 0.22}" fill="${pal.tint}" opacity=".8"/>`);
+      out.push(`<circle cx="${cx}" cy="${cy}" r="${Math.min(pW, pH) * 0.1}" fill="${pal.c}" opacity=".28"/>`);
+    }
   });
 
   /* the 52 track squares */
@@ -257,24 +274,24 @@ function paintBoard() {
       fill = PALETTE[owner].c;
       stroke = PALETTE[owner].d;
       const p = mid(c, r);
-      extra += `<circle cx="${p.x}" cy="${p.y}" r="${cell * 0.19}" fill="none" stroke="#fff" stroke-width="${cell * 0.06}" opacity=".8"/>`;
+      extra += `<circle cx="${p.x}" cy="${p.y}" r="${m * 0.19}" fill="none" stroke="#fff" stroke-width="${m * 0.06}" opacity=".8"/>`;
     }
     if (SUPER.has(i)) {
       const p = mid(c, r);
       fill = '#f8f2ff';
       stroke = '#d7c2f2';
-      extra += `<rect x="${X(c) + cell * 0.08}" y="${Y(r) + cell * 0.08}" width="${cell * 0.84}" height="${cell * 0.84}" rx="${cell * 0.22}" fill="url(#supGrad)" stroke="#a678e0" stroke-width="${cell * 0.055}" filter="url(#supGlow)"/>`;
-      extra += `<text x="${p.x}" y="${p.y + cell * 0.02}" font-size="${cell * 0.5}" text-anchor="middle" dominant-baseline="central" fill="#5d3a86">⚡</text>`;
+      extra += `<rect x="${X(c) + cw * 0.09}" y="${Y(r) + ch * 0.09}" width="${cw * 0.82}" height="${ch * 0.82}" rx="${m * 0.22}" fill="url(#supGrad)" stroke="#a678e0" stroke-width="${m * 0.055}" filter="url(#supGlow)"/>`;
+      extra += `<text x="${p.x}" y="${p.y + m * 0.02}" font-size="${m * 0.5}" text-anchor="middle" dominant-baseline="central" fill="#5d3a86">⚡</text>`;
     } else if (PUNISH.has(i)) {
       const p = mid(c, r);
-      fill = '#ffe8db';
-      stroke = '#e5a880';
-      extra += `<text x="${p.x}" y="${p.y}" font-size="${cell * 0.55}" text-anchor="middle" dominant-baseline="central">🌀</text>`;
+      fill = '#ffece2';
+      stroke = '#f0b795';
+      extra += `<text x="${p.x}" y="${p.y}" font-size="${m * 0.55}" text-anchor="middle" dominant-baseline="central">🌀</text>`;
     } else if (BOOST.has(i)) {
       const p = mid(c, r);
-      fill = '#e1f3ff';
-      stroke = '#93c7e6';
-      extra += `<text x="${p.x}" y="${p.y}" font-size="${cell * 0.55}" text-anchor="middle" dominant-baseline="central">🚀</text>`;
+      fill = '#e6f5ff';
+      stroke = '#a3cfea';
+      extra += `<text x="${p.x}" y="${p.y}" font-size="${m * 0.55}" text-anchor="middle" dominant-baseline="central">🚀</text>`;
     }
     out.push(sq(c, r, fill, stroke, extra));
   });
@@ -282,9 +299,9 @@ function paintBoard() {
   /* arrows pointing into each colour's home lane */
   [[0, 7, 0], [7, 0, 90], [14, 7, 180], [7, 14, 270]].forEach((arrow) => {
     const p = mid(arrow[0], arrow[1]);
-    const s = cell * 0.26;
+    const s = m * 0.26;
     out.push(`<g transform="translate(${p.x} ${p.y}) rotate(${arrow[2]})">
-      <path d="M${-s} ${-s} L${s * 0.6} 0 L${-s} ${s}" fill="none" stroke="#8e8878" stroke-width="${cell * 0.085}" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M${-s} ${-s} L${s * 0.6} 0 L${-s} ${s}" fill="none" stroke="#8e8878" stroke-width="${m * 0.085}" stroke-linecap="round" stroke-linejoin="round"/>
     </g>`);
   });
 
@@ -293,26 +310,23 @@ function paintBoard() {
     lane.forEach((c) => {
       const p = mid(c[0], c[1]);
       out.push(sq(c[0], c[1], PALETTE[i].c, PALETTE[i].d,
-        `<g transform="translate(${p.x} ${p.y}) rotate(${[0, 90, 180, 270][i]})" opacity=".6">
-          <path d="M${-cell * 0.15} ${-cell * 0.17} L${cell * 0.13} 0 L${-cell * 0.15} ${cell * 0.17}" fill="none" stroke="#fff" stroke-width="${cell * 0.07}" stroke-linecap="round" stroke-linejoin="round"/>
+        `<g transform="translate(${p.x} ${p.y}) rotate(${[0, 90, 180, 270][i]})" opacity=".65">
+          <path d="M${-m * 0.15} ${-m * 0.17} L${m * 0.13} 0 L${-m * 0.15} ${m * 0.17}" fill="none" stroke="#fff" stroke-width="${m * 0.07}" stroke-linecap="round" stroke-linejoin="round"/>
         </g>`));
     });
   });
 
   /* centre, split into the four coloured triangles */
-  const x0 = X(6), y0 = Y(6), s3 = cell * 3, mx = x0 + s3 / 2, my = y0 + s3 / 2;
-  out.push(`<polygon points="${x0},${y0} ${x0 + s3},${y0} ${mx},${my}" fill="${PALETTE[1].c}"/>`);
-  out.push(`<polygon points="${x0 + s3},${y0} ${x0 + s3},${y0 + s3} ${mx},${my}" fill="${PALETTE[2].c}"/>`);
-  out.push(`<polygon points="${x0 + s3},${y0 + s3} ${x0},${y0 + s3} ${mx},${my}" fill="${PALETTE[3].c}"/>`);
-  out.push(`<polygon points="${x0},${y0 + s3} ${x0},${y0} ${mx},${my}" fill="${PALETTE[0].c}"/>`);
-  out.push(`<circle cx="${mx}" cy="${my}" r="${cell * 1.1}" fill="url(#centreGlow)"/>`);
-  out.push(`<rect x="${x0}" y="${y0}" width="${s3}" height="${s3}" fill="none" stroke="#c6c0ad" stroke-width="${Math.max(0.8, cell * 0.04)}"/>`);
-
-  /* crisp outer edge */
-  out.push(`<rect x="${X(0) - cell * 0.16}" y="${Y(0) - cell * 0.16}" width="${cell * 15.32}" height="${cell * 15.32}" rx="${cell * 0.36}" fill="none" stroke="#e7dfc9" stroke-width="${cell * 0.05}"/>`);
+  const x0 = X(6), y0 = Y(6), w3 = cw * 3, h3 = ch * 3, mx = x0 + w3 / 2, my = y0 + h3 / 2;
+  out.push(`<polygon points="${x0},${y0} ${x0 + w3},${y0} ${mx},${my}" fill="${PALETTE[1].c}"/>`);
+  out.push(`<polygon points="${x0 + w3},${y0} ${x0 + w3},${y0 + h3} ${mx},${my}" fill="${PALETTE[2].c}"/>`);
+  out.push(`<polygon points="${x0 + w3},${y0 + h3} ${x0},${y0 + h3} ${mx},${my}" fill="${PALETTE[3].c}"/>`);
+  out.push(`<polygon points="${x0},${y0 + h3} ${x0},${y0} ${mx},${my}" fill="${PALETTE[0].c}"/>`);
+  out.push(`<circle cx="${mx}" cy="${my}" r="${m * 1.1}" fill="url(#centreGlow)"/>`);
+  out.push(`<rect x="${x0}" y="${y0}" width="${w3}" height="${h3}" fill="none" stroke="#d8d2c2" stroke-width="${Math.max(0.8, m * 0.04)}"/>`);
 
   $('#art').setAttribute('viewBox', `0 0 ${w} ${h}`);
-  $('#art').setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  $('#art').setAttribute('preserveAspectRatio', 'none');
   $('#art').innerHTML = out.join('');
 }
 
@@ -379,7 +393,7 @@ function updateUI() {
   $('#btnRoll').disabled = state.phase !== 'roll';
   if (state.phase === 'roll') {
     $('#rollNum').textContent = 'ROLL';
-    $('#rollSub').textContent = state.diceCount === 1 ? '1 die' : '2 dice';
+    $('#rollSub').textContent = state.diceCount === 1 ? '1 dice' : '2 dice';
   } else if (state.phase === 'target') {
     $('#rollNum').textContent = '⚡';
     $('#rollSub').textContent = 'tap a foe';
@@ -437,7 +451,7 @@ async function roll() {
   }
   btn.classList.remove('rolling');
   $('#rollNum').textContent = String(total);
-  $('#rollSub').textContent = dice.length > 1 ? dice.join(' + ') : '1 die';
+  $('#rollSub').textContent = dice.length > 1 ? dice.join(' + ') : '1 dice';
 
   const six = dice.includes(6);
   const movable = pl.tokens.map((p, ti) => ({ p, ti })).filter((o) => o.p < HOME_POS);
@@ -511,28 +525,29 @@ async function pickTarget(oi, ti) {
   state.phase = 'moving';
   updateUI();
   const op = state.players[oi];
-  const el = op.els[ti];
-  el.classList.add('foe-hit');
   toast(`Pushed ${op.name} back ${PUSH_STEPS}! 💥`, 'bad');
   await jump(oi, ti, -PUSH_STEPS);
-  el.classList.remove('foe-hit');
   await finishTurn(extra);
   busy = false;
 }
 
+/* backwards moves play the stumble animation, forwards moves run */
 async function jump(pi, ti, delta) {
   const pl = state.players[pi];
   const to = Math.max(0, Math.min(HOME_POS, pl.tokens[ti] + delta));
   const dir = Math.sign(to - pl.tokens[ti]);
   if (!dir) return;
   const el = pl.els[ti];
-  el.classList.add('lift', 'run');
+  el.classList.add('lift', dir < 0 ? 'pushed' : 'run');
+  if (dir < 0) {
+    el.classList.remove('stumble'); void el.offsetWidth; el.classList.add('stumble');
+  }
   while (pl.tokens[ti] !== to) {
     pl.tokens[ti] += dir;
     placeToken(pi, ti);
-    await sleep(Math.max(55, SPEED * 0.6));
+    await sleep(Math.max(55, SPEED * (dir < 0 ? 0.5 : 0.6)));
   }
-  el.classList.remove('run');
+  el.classList.remove('run', 'pushed');
 }
 
 function captureAt(pi, ring) {
