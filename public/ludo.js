@@ -746,6 +746,13 @@ $$('#diceMode .mini-btn').forEach((btn) => {
   });
 });
 
+/* leave the game and go back to the dashboard shell */
+function goDashboard() {
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  if (window.parent !== window) window.parent.postMessage({ type: 'GPA_EXIT_LUDO' }, window.location.origin);
+  else window.location.href = '/';
+}
+
 function toggleFull() {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
   else document.exitFullscreen?.().catch(() => {});
@@ -756,6 +763,7 @@ $('#btnRoll').addEventListener('click', () => { if (state.phase === 'roll') roll
 $('#btnAgain').addEventListener('click', backToSetup);
 $('#btnFull').addEventListener('click', toggleFull);
 $('#btnFull2')?.addEventListener('click', toggleFull);
+['btnExit', 'btnExitSetup', 'btnExit2', 'btnExitPlay'].forEach((id) => $('#' + id)?.addEventListener('click', goDashboard));
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && state.phase === 'roll') { e.preventDefault(); roll(); }
 });

@@ -196,6 +196,13 @@
   }
   .start-btn:hover { filter: brightness(1.04); }
   .start-btn:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--green-dk), 0 10px 18px -12px rgba(28, 140, 92, .7); }
+  .exit-btn {
+    width: 100%; cursor: pointer; margin-top: 9px; padding: 12px;
+    border: 1px solid var(--line); border-radius: 14px; background: #fff; color: #5d7360;
+    font: 800 12px/1 'Outfit', sans-serif; letter-spacing: 1.8px; text-transform: uppercase;
+    box-shadow: 0 2px 0 rgba(210, 228, 198, .8); transition: transform .14s, color .14s, border-color .14s;
+  }
+  .exit-btn:hover { transform: translateY(-1px); border-color: #b9dfa2; color: #2f7a4f; }
 
   /* ══ play ══════════════════════════════════════════════ */
   #play { gap: 10px; padding: 0 10px 8px; align-items: stretch; }
@@ -522,7 +529,7 @@
   .pod-name { flex: 1 1 auto; font: 700 14px/1.3 'Outfit', sans-serif; color: #2b4534; }
   .pod-stat { font: 600 11.5px/1.3 'Outfit', sans-serif; color: #93a78c; }
   .pod-pos { font: 900 18px/1 'Outfit', sans-serif; color: #6f8a63; }
-  .over-actions { display: flex; gap: 10px; }
+  .over-actions { display: flex; gap: 10px; flex-wrap: wrap; }
   .over-actions .start-btn { margin-top: 0; flex: 1 1 auto; }
   .over-actions .mini-btn { flex: 0 0 auto; padding: 19px 22px; letter-spacing: 1.6px; text-transform: uppercase; font-weight: 800; }
 
@@ -624,6 +631,7 @@
       </div>
     </div>
     <div class="top-right">
+      <button class="icon-btn" id="btnExit" title="Dashboard" aria-label="Back to dashboard">←</button>
       <button class="icon-btn" id="btnSound" title="Sound" aria-label="Sound on or off">🔊</button>
       <button class="icon-btn" id="btnFull" title="Fullscreen" aria-label="Fullscreen">⛶</button>
     </div>
@@ -645,6 +653,7 @@
         <button class="mini-btn" data-dice="2">2 dice</button>
       </div>
       <button class="start-btn" id="btnStart">Start</button>
+      <button class="exit-btn" id="btnExitSetup">← Dashboard</button>
     </div>
   </main>
 
@@ -720,6 +729,7 @@
       <div class="over-actions">
         <button class="start-btn" id="btnAgain">Play again</button>
         <button class="mini-btn" id="btnMenu">Setup</button>
+        <button class="mini-btn" id="btnExit2">Dashboard</button>
       </div>
     </div>
   </main>

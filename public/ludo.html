@@ -164,6 +164,14 @@
   }
   .start-btn:hover { filter: brightness(1.04); }
   .start-btn:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--green-dk), 0 10px 18px -12px rgba(28, 140, 92, .7); }
+  .exit-btn {
+    width: 100%; cursor: pointer; margin-top: 9px; padding: 12px;
+    border: 1px solid var(--line); border-radius: 14px; background: #fff; color: #5d7360;
+    font: 800 12px/1 'Outfit', sans-serif; letter-spacing: 1.8px; text-transform: uppercase;
+    box-shadow: 0 2px 0 rgba(210, 228, 198, .8); transition: transform .14s, color .14s, border-color .14s;
+  }
+  .exit-btn:hover { transform: translateY(-1px); border-color: #b9dfa2; color: #2f7a4f; }
+  .res-card .exit-btn { margin-top: 8px; }
 
   /* ══ play ══════════════════════════════════════════════ */
   #play { position: relative; gap: 8px; padding: 8px; align-items: stretch; }
@@ -293,6 +301,7 @@
     transition: transform .15s, box-shadow .15s, color .15s;
   }
   .tc-full:hover { transform: translateY(-1px); color: #2f7a4f; box-shadow: var(--sh-s); }
+  .tc-exit { right: auto; left: 7px; font-size: 13px; }
   .tc-label { font: 800 9px/1 'Outfit', sans-serif; letter-spacing: 2.2px; text-transform: uppercase; color: #9aae92; margin: 4px 0 8px; }
   .tc-avatar {
     width: 58px; height: 58px; margin: 0 auto 5px; border-radius: 50%; display: grid; place-items: center;
@@ -392,6 +401,7 @@
       <div class="brand-txt"><b>Global Punjabi Classes</b><span>Ludo Garden</span></div>
     </div>
     <div class="top-right">
+      <button class="icon-btn" id="btnExit" aria-label="Back to dashboard" title="Dashboard">←</button>
       <button class="icon-btn" id="btnFull" aria-label="Full screen">⛶</button>
     </div>
   </div>
@@ -412,6 +422,7 @@
       </div>
       <div class="name-grid" id="nameGrid"></div>
       <button class="start-btn" id="btnStart">Start game</button>
+      <button class="exit-btn" id="btnExitSetup">← Dashboard</button>
     </div>
   </section>
 
@@ -428,6 +439,7 @@
     </div>
     <aside class="panel">
       <div class="turn-card" id="turnCard">
+        <button class="tc-full tc-exit" id="btnExitPlay" aria-label="Back to dashboard" title="Dashboard">←</button>
         <button class="tc-full" id="btnFull2" aria-label="Full screen">⛶</button>
         <div class="tc-label">Now rolling</div>
         <div class="tc-avatar" id="turnAvatar"></div>
@@ -445,6 +457,7 @@
   <h2 id="resName">Player 1</h2>
   <p>Winner</p>
   <button id="btnAgain">Play again</button>
+  <button class="exit-btn" id="btnExit2">← Dashboard</button>
 </div></div>
 
 <script src="/ludo.js"></script>

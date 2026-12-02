@@ -1149,6 +1149,17 @@ window.addEventListener('resize', () => {
   resizeT = setTimeout(() => { measureBoard(); placeTokens(); }, 120);
 });
 
+/* leave the game and go back to the dashboard shell */
+function goDashboard() {
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  if (window.parent !== window) window.parent.postMessage({ type: 'GPA_EXIT_SNAKES' }, window.location.origin);
+  else window.location.href = '/';
+}
+['btnExit', 'btnExitSetup', 'btnExit2'].forEach((id) => {
+  const el = $(id);
+  if (el) el.addEventListener('click', goDashboard);
+});
+
 $('btnSound').addEventListener('click', () => {
   state.sound = !state.sound;
   $('btnSound').textContent = state.sound ? '🔊' : '🔇';
