@@ -111,16 +111,16 @@
   .screen.active { display: flex; }
 
   /* ══ topbar ════════════════════════════════════════════ */
-  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 8px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px 6px; }
   .brand { display: flex; align-items: center; gap: 10px; }
   .brand-mark {
-    width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+    width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
     background: linear-gradient(160deg, #54c78f, #1f9463);
-    box-shadow: 0 6px 0 #15704a, 0 12px 20px -8px rgba(25, 120, 80, .6), inset 0 1px 0 rgba(255, 255, 255, .5);
-    color: #fff; font: 900 17px/1 'Outfit', sans-serif;
+    box-shadow: 0 4px 0 #15704a, 0 10px 16px -8px rgba(25, 120, 80, .6), inset 0 1px 0 rgba(255, 255, 255, .5);
+    color: #fff; font: 900 15px/1 'Outfit', sans-serif;
   }
   .brand-txt { display: flex; flex-direction: column; gap: 2px; }
-  .brand-txt b { font: 800 14.5px/1 'Outfit', sans-serif; letter-spacing: .2px; color: #2b4634; }
+  .brand-txt b { font: 800 13px/1 'Outfit', sans-serif; letter-spacing: .2px; color: #2b4634; }
   .brand-txt span { font: 600 9.5px/1 'Outfit', sans-serif; letter-spacing: 2.4px; text-transform: uppercase; color: #93a98d; }
   .top-right { display: flex; gap: 8px; }
   .icon-btn {
@@ -172,6 +172,13 @@
   }
   .name-card input::placeholder { color: #b6c4ae; }
   .add-row { display: flex; gap: 9px; margin-top: 12px; }
+  .dice-mode { display: flex; gap: 9px; margin-top: 10px; }
+  .dice-mode .mini-btn { flex: 1 1 0; padding: 13px 10px; }
+  .mini-btn.on {
+    border-color: #a7dc86; color: #1d7149;
+    background: linear-gradient(160deg, #f4fce9, #e3f7cf);
+    box-shadow: inset 0 0 0 2px #b8e59c, 0 2px 0 rgba(150, 200, 120, .7);
+  }
   .mini-btn {
     flex: 1 1 auto; cursor: pointer; border-radius: 14px; padding: 12px 16px;
     border: 1px solid var(--line); background: #fff; color: #5d7360;
@@ -191,7 +198,7 @@
   .start-btn:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--green-dk), 0 10px 18px -12px rgba(28, 140, 92, .7); }
 
   /* ══ play ══════════════════════════════════════════════ */
-  #play { gap: 14px; padding: 0 16px 16px; align-items: stretch; }
+  #play { gap: 10px; padding: 0 10px 8px; align-items: stretch; }
   .board-wrap {
     flex: 1 1 auto; min-width: 0; min-height: 0;
     display: flex; align-items: center; justify-content: center; container-type: size;
@@ -204,7 +211,7 @@
     will-change: transform;
   }
   .board-frame {
-    position: absolute; inset: 0; border-radius: 22px; padding: 12px;
+    position: absolute; inset: 0; border-radius: 20px; padding: 9px;
     background: linear-gradient(158deg, #fdf0d4 0%, #f2d9ac 42%, #e5c187 74%, #f6e2bb 100%);
     box-shadow:
       inset 0 0 0 2px #fff,
@@ -242,7 +249,7 @@
   .tile.spin .tile-txt, .tile.word .tile-txt { opacity: 1; }
   .tile.is-ladder .tile-in { background: linear-gradient(160deg, #fffdf2, #fff3d5); }
   .tile.is-snake .tile-in { background: linear-gradient(160deg, #ffffff, #f2fbff); }
-  .tile.spin .tile-in { animation: spin360 .92s cubic-bezier(.35, .82, .3, 1); }
+  .tile.spin .tile-in { animation: spin360 .68s cubic-bezier(.35, .82, .3, 1); }
   @keyframes spin360 {
     0%   { transform: rotateY(0deg) scale(1); }
     46%  { transform: rotateY(180deg) scale(1.22); box-shadow: 0 20px 34px -14px rgba(60, 110, 60, .5); }
@@ -264,13 +271,13 @@
   }
 
   .board-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
-  .ladder-rail { stroke: #b97f37; stroke-width: .09; stroke-linecap: round; }
-  .ladder-rail-hi { stroke: #e9b667; stroke-width: .05; stroke-linecap: round; }
-  .ladder-rung { stroke: #f0c578; stroke-width: .055; opacity: .95; stroke-linecap: round; }
+  .ladder-rail { stroke: #b97f37; stroke-width: .052; stroke-linecap: round; }
+  .ladder-rail-hi { stroke: #e9b667; stroke-width: .03; stroke-linecap: round; }
+  .ladder-rung { stroke: #f0c578; stroke-width: .034; opacity: .95; stroke-linecap: round; }
   .snake-body { fill: none; stroke-linecap: round; }
-  .snake-ink { fill: none; stroke: rgba(38, 92, 68, .32); stroke-width: .4; stroke-linecap: round; }
-  .snake-skin { fill: none; stroke-width: .31; stroke-linecap: round; filter: drop-shadow(0 3px 3px rgba(40, 90, 65, .22)); }
-  .snake-shine { fill: none; stroke: rgba(255, 255, 255, .7); stroke-width: .06; stroke-linecap: round; stroke-dasharray: .16 .34; }
+  .snake-ink { fill: none; stroke: rgba(38, 92, 68, .26); stroke-width: .245; stroke-linecap: round; }
+  .snake-skin { fill: none; stroke-width: .19; stroke-linecap: round; filter: drop-shadow(0 2px 2px rgba(40, 90, 65, .18)); }
+  .snake-shine { fill: none; stroke: rgba(255, 255, 255, .75); stroke-width: .036; stroke-linecap: round; stroke-dasharray: .13 .3; }
   .snake-head { fill: #45a37f; }
   .snake-head-hi { fill: rgba(255, 255, 255, .45); }
   .snake-eye { fill: #fff; }
@@ -293,7 +300,7 @@
     /* racers move on the compositor: a transform never triggers layout
        or a repaint of the board underneath */
     transform: translate3d(0px, 0px, 0) translate(-50%, -84%);
-    transition: transform .16s cubic-bezier(.2, .9, .3, 1);
+    transition: transform .115s cubic-bezier(.2, .9, .3, 1);
     will-change: transform;
   }
   /* the first placement must not glide in from the corner */
@@ -322,29 +329,33 @@
 
   /* ══ side panel ════════════════════════════════════════ */
   .side {
-    flex: 0 0 320px; align-self: center; display: flex; flex-direction: column; gap: 12px;
+    flex: 0 0 238px; align-self: center; display: flex; flex-direction: column; gap: 9px;
     min-height: 0; max-height: 100%; overflow-y: auto; scrollbar-width: thin;
   }
   .turn-card, .winners-card, .players-card {
     background: linear-gradient(170deg, #fff, #fcfdf8);
-    border: 1px solid var(--line); border-radius: 22px; padding: 16px;
+    border: 1px solid var(--line); border-radius: 18px; padding: 11px 12px;
     box-shadow: var(--sh-m), inset 0 1px 0 #fff;
   }
   .kicker { margin: 0 0 4px; font: 800 9.5px/1 'Outfit', sans-serif; letter-spacing: 2.2px; text-transform: uppercase; color: #a3b79a; }
   .turn-head { display: flex; align-items: center; gap: 11px; }
   .avatar {
-    width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: 0 0 auto;
-    background: linear-gradient(160deg, #f6fbef, #e7f5da); padding: 3px;
+    width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; flex: 0 0 auto;
+    background: linear-gradient(160deg, #f6fbef, #e7f5da); padding: 2px;
     box-shadow: inset 0 0 0 1px #dcebc9, 0 6px 12px -6px rgba(60, 100, 60, .45);
   }
   .avatar svg { width: 100%; height: 100%; display: block; }
-  .turn-head b { font: 800 19px/1.15 'Outfit', sans-serif; color: #23402f; }
+  .turn-head b { font: 800 16.5px/1.15 'Outfit', sans-serif; color: #23402f; }
+
+  /* the dice: one or two cubes, kept small so the board owns the screen */
+  .dice-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
 
   /* the die — a real 3D cube, tabs on every face */
-  .dice-area { display: grid; place-items: center; padding: 16px 0 12px; }
-  .dice-scene { position: relative; width: 104px; height: 104px; perspective: 760px; perspective-origin: 50% 42%; }
+  .dice-area { display: grid; place-items: center; padding: 9px 0 7px; }
+  .dice-scene { position: relative; width: 58px; height: 58px; perspective: 430px; perspective-origin: 50% 42%; }
+  .dice-scene[hidden] { display: none; }
   .dice-shadow {
-    position: absolute; left: 50%; bottom: -20px; width: 96px; height: 20px; transform: translateX(-50%);
+    position: absolute; left: 50%; bottom: -12px; width: 54px; height: 11px; transform: translateX(-50%);
     background: radial-gradient(ellipse at center, rgba(54, 92, 54, .34), rgba(54, 92, 54, 0) 72%);
   }
   .dice {
@@ -353,20 +364,20 @@
     transition: transform .6s cubic-bezier(.2, 1.2, .4, 1);
   }
   .face {
-    position: absolute; inset: 0; border-radius: 17px; padding: 11px;
+    position: absolute; inset: 0; border-radius: 10px; padding: 6px;
     display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 2px;
     background: linear-gradient(150deg, #ffffff 0%, #fdfbf2 46%, #e9efd9 100%);
     box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3.4px rgba(178, 200, 158, .95), inset 0 -8px 14px rgba(140, 175, 125, .32);
     backface-visibility: hidden;
   }
   .face b {
-    width: 15px; height: 15px; border-radius: 50%; align-self: center; justify-self: center;
+    width: 8px; height: 8px; border-radius: 50%; align-self: center; justify-self: center;
     background: radial-gradient(circle at 32% 26%, #5d7a63 0%, #24402f 72%);
     box-shadow: inset 0 -1px 2px rgba(0, 0, 0, .35), 0 1px 1px rgba(255, 255, 255, .7);
   }
-  .f1 { transform: translateZ(52px); } .f6 { transform: rotateY(180deg) translateZ(52px); }
-  .f3 { transform: rotateY(90deg) translateZ(52px); } .f4 { transform: rotateY(-90deg) translateZ(52px); }
-  .f5 { transform: rotateX(90deg) translateZ(52px); } .f2 { transform: rotateX(-90deg) translateZ(52px); }
+  .f1 { transform: translateZ(29px); } .f6 { transform: rotateY(180deg) translateZ(29px); }
+  .f3 { transform: rotateY(90deg) translateZ(29px); } .f4 { transform: rotateY(-90deg) translateZ(29px); }
+  .f5 { transform: rotateX(90deg) translateZ(29px); } .f2 { transform: rotateX(-90deg) translateZ(29px); }
   .f1 b { grid-area: 2 / 2; }
   .f2 b:nth-child(1) { grid-area: 1 / 1; } .f2 b:nth-child(2) { grid-area: 3 / 3; }
   .f3 b:nth-child(1) { grid-area: 1 / 1; } .f3 b:nth-child(2) { grid-area: 2 / 2; } .f3 b:nth-child(3) { grid-area: 3 / 3; }
@@ -376,41 +387,41 @@
   .f6 b:nth-child(4) { grid-area: 3 / 1; } .f6 b:nth-child(5) { grid-area: 3 / 2; } .f6 b:nth-child(6) { grid-area: 3 / 3; }
 
   .roll-btn {
-    width: 100%; cursor: pointer; border: 0; border-radius: 16px; padding: 16px;
+    width: 100%; cursor: pointer; border: 0; border-radius: 13px; padding: 12px;
     background: linear-gradient(180deg, #52ce95, #21a26b); color: #fff;
-    font: 900 17px/1 'Outfit', sans-serif; letter-spacing: 2.4px; text-transform: uppercase;
-    box-shadow: 0 6px 0 var(--green-dk), 0 18px 28px -14px rgba(28, 140, 92, .85), inset 0 1px 0 rgba(255, 255, 255, .45);
+    font: 900 15px/1 'Outfit', sans-serif; letter-spacing: 2.2px; text-transform: uppercase;
+    box-shadow: 0 5px 0 var(--green-dk), 0 14px 22px -14px rgba(28, 140, 92, .85), inset 0 1px 0 rgba(255, 255, 255, .45);
     transition: transform .1s, box-shadow .1s, filter .15s;
   }
   .roll-btn:hover:not(:disabled) { filter: brightness(1.05); }
   .roll-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 var(--green-dk), 0 8px 14px -10px rgba(28, 140, 92, .8); }
   .roll-btn:disabled { opacity: .5; cursor: default; box-shadow: 0 4px 0 #9eb6a6; }
-  .side-note { margin: 9px 0 0; text-align: center; font: 600 12px/1.35 'Outfit', sans-serif; color: #8fa48a; min-height: 16px; }
+  .side-note { margin: 7px 0 0; text-align: center; font: 600 11px/1.35 'Outfit', sans-serif; color: #8fa48a; min-height: 15px; }
 
   .win-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
   .win-slot {
-    display: grid; place-items: center; gap: 3px; padding: 9px 4px 8px; border-radius: 13px;
-    background: #f7fbf1; border: 1px dashed #dbe8cd; min-height: 56px;
+    display: grid; place-items: center; gap: 2px; padding: 6px 3px 5px; border-radius: 12px;
+    background: #f7fbf1; border: 1px dashed #dbe8cd; min-height: 44px;
   }
   .win-slot.filled { background: linear-gradient(160deg, #fff8dd, #ffeeb8); border: 1px solid #ffd977; box-shadow: 0 6px 14px -8px rgba(220, 170, 40, .7); }
-  .win-slot .medal { font-size: 16px; line-height: 1; }
-  .win-slot b { font: 700 11px/1.1 'Outfit', sans-serif; color: #6c7f64; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .win-slot .medal { font-size: 13px; line-height: 1; }
+  .win-slot b { font: 700 10px/1.1 'Outfit', sans-serif; color: #6c7f64; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .players-card { display: grid; gap: 7px; }
   .p-row {
-    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 13px;
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px;
     background: #fbfdf7; border: 1px solid #edf3e4; transition: background .2s, border-color .2s;
   }
   .p-row.on { background: linear-gradient(120deg, #eafbe0, #f6fdef); border-color: #b7e39b; box-shadow: 0 4px 12px -6px rgba(90, 150, 70, .5); }
   .p-row.out { opacity: .55; }
   .p-dot {
-    width: 24px; height: 30px; display: grid; place-items: center; flex: 0 0 auto;
+    width: 20px; height: 25px; display: grid; place-items: center; flex: 0 0 auto;
   }
   .p-dot svg { width: 100%; height: 100%; display: block; }
   .p-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
-  .p-info b { font: 700 13px/1.1 'Outfit', sans-serif; color: #2b4534; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .p-info span { font: 600 10.5px/1.1 'Outfit', sans-serif; color: #93a78c; }
-  .p-pos { font: 900 15px/1 'Outfit', sans-serif; color: #6f8a63; }
+  .p-info b { font: 700 12px/1.1 'Outfit', sans-serif; color: #2b4534; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-info span { font: 600 9.5px/1.1 'Outfit', sans-serif; color: #93a78c; }
+  .p-pos { font: 900 13.5px/1 'Outfit', sans-serif; color: #6f8a63; }
   .p-zap { font-size: 12px; }
 
   /* ══ superpower bar ════════════════════════════════════ */
@@ -453,13 +464,13 @@
     box-shadow: 0 40px 80px -26px rgba(38, 70, 38, .55), 0 0 0 1px rgba(224, 238, 210, .9) inset, inset 0 1px 0 #fff;
     transform-style: preserve-3d;
   }
-  .ask-card.in { animation: cardPull .62s cubic-bezier(.2, 1.02, .3, 1) both; }
+  .ask-card.in { animation: cardPull .46s cubic-bezier(.2, 1.02, .3, 1) both; }
   @keyframes cardPull {
     from { opacity: 0; transform: translate(var(--ox, 0px), var(--oy, 0px)) scale(.12) rotateX(34deg); }
     60%  { opacity: 1; }
     to   { opacity: 1; transform: none; }
   }
-  .ask-card.out { animation: cardOut .3s ease both; }
+  .ask-card.out { animation: cardOut .22s ease both; }
   @keyframes cardOut { to { opacity: 0; transform: translateY(14px) scale(.94) rotateX(-12deg); } }
   .ask-tile { display: inline-block; font: 800 10px/1 'Outfit', sans-serif; letter-spacing: 2.4px; text-transform: uppercase; color: #a6b99c; }
   .ask-num { font: 900 clamp(34px, 4.4vw, 52px)/1 'Outfit', sans-serif; color: #c3d3b4; margin: 8px 0 2px; letter-spacing: -2px; }
@@ -619,6 +630,11 @@
         <button class="mini-btn" id="btnAdd">+ Add player</button>
         <button class="mini-btn" id="btnRemove">− Remove</button>
       </div>
+      <div class="players-head" style="margin-top:16px"><span>Dice</span><span>Tap to choose</span></div>
+      <div class="dice-mode" id="diceMode">
+        <button class="mini-btn on" data-dice="1">1 die</button>
+        <button class="mini-btn" data-dice="2">2 dice</button>
+      </div>
       <button class="start-btn" id="btnStart">Start</button>
     </div>
   </main>
@@ -648,15 +664,28 @@
           </div>
         </div>
         <div class="dice-area">
-          <div class="dice-scene">
-            <div class="dice-shadow"></div>
-            <div class="dice" id="dice">
-              <div class="face f1"><b></b></div>
-              <div class="face f2"><b></b><b></b></div>
-              <div class="face f3"><b></b><b></b><b></b></div>
-              <div class="face f4"><b></b><b></b><b></b><b></b></div>
-              <div class="face f5"><b></b><b></b><b></b><b></b><b></b></div>
-              <div class="face f6"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+          <div class="dice-row">
+            <div class="dice-scene">
+              <div class="dice-shadow"></div>
+              <div class="dice" id="dice">
+                <div class="face f1"><b></b></div>
+                <div class="face f2"><b></b><b></b></div>
+                <div class="face f3"><b></b><b></b><b></b></div>
+                <div class="face f4"><b></b><b></b><b></b><b></b></div>
+                <div class="face f5"><b></b><b></b><b></b><b></b><b></b></div>
+                <div class="face f6"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+              </div>
+            </div>
+            <div class="dice-scene" id="diceWrapB" hidden>
+              <div class="dice-shadow"></div>
+              <div class="dice" id="diceB">
+                <div class="face f1"><b></b></div>
+                <div class="face f2"><b></b><b></b></div>
+                <div class="face f3"><b></b><b></b><b></b></div>
+                <div class="face f4"><b></b><b></b><b></b><b></b></div>
+                <div class="face f5"><b></b><b></b><b></b><b></b><b></b></div>
+                <div class="face f6"><b></b><b></b><b></b><b></b><b></b><b></b></div>
+              </div>
             </div>
           </div>
         </div>

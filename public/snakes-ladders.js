@@ -150,7 +150,8 @@ const state = {
   phase: 'idle',       // idle | roll | moving | ask | power | over
   locked: true,
   sound: true,
-  started: false
+  started: false,
+  diceCount: 1
 };
 
 const loadJSON = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? fb; } catch { return fb; } };
@@ -194,7 +195,7 @@ function snakeGeom(head, tail, i) {
   const dx = q.x - p.x, dy = q.y - p.y;
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len, ny = dx / len;
-  const amp = Math.min(2.1, len * 0.3) * (i % 2 ? 1 : -1);
+  const amp = Math.min(1.25, len * 0.22) * (i % 2 ? 1 : -1);
   const c1 = { x: p.x + dx * 0.3 + nx * amp, y: p.y + dy * 0.3 + ny * amp };
   const c2 = { x: p.x + dx * 0.72 - nx * amp * 0.9, y: p.y + dy * 0.72 - ny * amp * 0.9 };
   return { d: `M ${p.x} ${p.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${q.x} ${q.y}`, p, q, c1, c2 };
@@ -203,11 +204,11 @@ function snakeGeom(head, tail, i) {
 function ladderArt(foot, top) {
   const p = pointOf(foot), q = pointOf(top);
   const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len, ny = dx / len, w = 0.155;
+  const nx = -dy / len, ny = dx / len, w = 0.105;
   const a1 = { x: p.x + nx * w, y: p.y + ny * w }, a2 = { x: p.x - nx * w, y: p.y - ny * w };
   const b1 = { x: q.x + nx * w, y: q.y + ny * w }, b2 = { x: q.x - nx * w, y: q.y - ny * w };
   let rungs = '';
-  const n = Math.max(3, Math.round(len / 0.46));
+  const n = Math.max(3, Math.round(len / 0.4));
   for (let i = 0; i <= n; i++) {
     const k = i / n;
     const x1 = a1.x + (b1.x - a1.x) * k, y1 = a1.y + (b1.y - a1.y) * k;
@@ -226,13 +227,13 @@ function snakeHeadArt(p, q, i) {
   const a = Math.atan2(p.y - q.y, p.x - q.x) * 180 / Math.PI;
   const t = `translate(${p.x.toFixed(3)} ${p.y.toFixed(3)}) rotate(${a.toFixed(1)})`;
   return `<g transform="${t}">
-    <ellipse class="snake-head" rx=".31" ry=".24" fill="url(#snakeG${i % 3})"/>
-    <ellipse class="snake-head-hi" cx="-.03" cy="-.09" rx=".15" ry=".055"/>
-    <circle class="snake-eye" cx=".085" cy="-.115" r=".075"/>
-    <circle class="snake-eye" cx=".085" cy=".115" r=".075"/>
-    <circle class="snake-pupil" cx=".11" cy="-.115" r=".036"/>
-    <circle class="snake-pupil" cx=".11" cy=".115" r=".036"/>
-    <path class="snake-tongue" d="M .31 0 l .2 -.08 M .31 0 l .2 .08"/>
+    <ellipse class="snake-head" rx=".225" ry=".175" fill="url(#snakeG${i % 3})"/>
+    <ellipse class="snake-head-hi" cx="-.02" cy="-.06" rx=".11" ry=".04"/>
+    <circle class="snake-eye" cx=".06" cy="-.085" r=".055"/>
+    <circle class="snake-eye" cx=".06" cy=".085" r=".055"/>
+    <circle class="snake-pupil" cx=".078" cy="-.085" r=".027"/>
+    <circle class="snake-pupil" cx=".078" cy=".085" r=".027"/>
+    <path class="snake-tongue" d="M .225 0 l .15 -.06 M .225 0 l .15 .06"/>
   </g>`;
 }
 
@@ -262,6 +263,29 @@ function renderNames() {
 $('btnAdd').addEventListener('click', () => { if (draft.length < 6) { draft.push('Player ' + (draft.length + 1)); saveJSON('snakes_names_v1', draft); renderNames(); } });
 $('btnRemove').addEventListener('click', () => { if (draft.length > 2) { draft.pop(); saveJSON('snakes_names_v1', draft); renderNames(); } });
 renderNames();
+
+/* one die or two, chosen before the race */
+try {
+  state.diceCount = JSON.parse(localStorage.getItem('snakes_dice_v1') || '1') === 2 ? 2 : 1;
+} catch { state.diceCount = 1; }
+
+function renderDiceMode() {
+  document.querySelectorAll('#diceMode .mini-btn').forEach((b) => {
+    b.classList.toggle('on', +b.dataset.dice === state.diceCount);
+  });
+  const wrap = $('diceWrapB');
+  if (wrap) wrap.hidden = state.diceCount < 2;
+}
+
+document.querySelectorAll('#diceMode .mini-btn').forEach((b) => {
+  b.addEventListener('click', () => {
+    state.diceCount = +b.dataset.dice === 2 ? 2 : 1;
+    saveJSON('snakes_dice_v1', state.diceCount);
+    renderDiceMode();
+    sfx('pop');
+  });
+});
+renderDiceMode();
 
 /* ══════════════════════════════════════════════════════════
    build the board
@@ -421,12 +445,23 @@ function renderTurn() {
 function renderSidePlayers() {
   $('sidePlayers').innerHTML = state.players.map((p) => {
     const active = !p.finished && state.players[state.turn] === p;
-    return `<div class="p-row ${active ? 'on' : ''} ${p.finished ? 'out' : ''}">
+    return `<div class="p-row ${active ? 'on' : ''} ${p.finished ? 'out' : ''}" data-p="${p.idx}">
       <span class="p-dot">${heroSVG(p.idx)}</span>
       <span class="p-info"><b>${esc(p.name)}${p.power ? ' <span class="p-zap">⚡</span>' : ''}</b><span>${p.finished ? 'Winner' : (p.pos === 0 ? 'Start' : 'Tile ' + p.pos)} · ${p.score} pts</span></span>
       <span class="p-pos">${p.finished ? '✓' : p.pos}</span>
     </div>`;
   }).join('');
+}
+
+/* Update one player's tile readout in place. Rebuilding the whole side panel
+   on every step was the main source of jank while a racer ran. */
+function syncPos(p) {
+  const row = document.querySelector(`.p-row[data-p="${p.idx}"]`);
+  if (!row) return;
+  const pos = row.querySelector('.p-pos');
+  const info = row.querySelector('.p-info span');
+  if (pos) pos.textContent = p.finished ? '✓' : p.pos;
+  if (info) info.textContent = `${p.finished ? 'Winner' : (p.pos === 0 ? 'Start' : 'Tile ' + p.pos)} · ${p.score} pts`;
 }
 
 function renderWinners() {
@@ -612,7 +647,7 @@ function askWord(player, num, word) {
       $('ask').hidden = false;
       card.classList.add('in');
       sfx('pop');
-    }, 500);
+    }, 320);
   });
 }
 
@@ -625,7 +660,7 @@ function answer(verdict) {
   setTimeout(() => {
     $('ask').hidden = true;
     $('askCard').classList.remove('out', 'in');
-  }, 320);
+  }, 250);
   resolve(verdict);
 }
 
@@ -642,23 +677,27 @@ function resetTile(num) {
     if (txt) txt.textContent = num;
     tile.classList.remove('spin', 'word');
     if (numEl) numEl.style.opacity = '';
-  }, 950);
+  }, 820);
 }
 
 /* ══════════════════════════════════════════════════════════
    dice
    ══════════════════════════════════════════════════════════ */
 let spinBonus = 0;
-async function animateDice(value) {
-  const el = $('dice');
-  spinBonus += 720;
-  el.style.transition = 'transform .3s ease-out';
-  el.style.transform = `rotateX(${spinBonus + 150}deg) rotateY(${spinBonus + 240}deg)`;
-  await sleep(300);
-  const [rx, ry] = DICE_ROT[value];
-  el.style.transition = 'transform .7s cubic-bezier(.22,1.25,.4,1)';
-  el.style.transform = `rotateX(${spinBonus + rx}deg) rotateY(${spinBonus + ry}deg)`;
-  await sleep(720);
+async function animateDice(values) {
+  const els = [$('dice'), $('diceB')].slice(0, values.length).filter(Boolean);
+  spinBonus += 360;
+  els.forEach((el) => {
+    el.style.transition = 'transform .22s ease-out';
+    el.style.transform = `rotateX(${spinBonus + 150}deg) rotateY(${spinBonus + 240}deg)`;
+  });
+  await sleep(220);
+  els.forEach((el, i) => {
+    const [rx, ry] = DICE_ROT[values[i]];
+    el.style.transition = 'transform .46s cubic-bezier(.22,1.25,.4,1)';
+    el.style.transform = `rotateX(${spinBonus + rx}deg) rotateY(${spinBonus + ry}deg)`;
+  });
+  await sleep(470);
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -669,19 +708,14 @@ function hopToken(p) {
   p.el.classList.remove('hop');
   void p.el.offsetWidth;
   p.el.classList.add('hop');
-  setTimeout(() => p.el && p.el.classList.remove('hop'), 260);
+  setTimeout(() => p.el && p.el.classList.remove('hop'), 200);
 }
 
+/* No exact roll needed: anything that reaches or passes 100 stops on 100. */
 function pathFor(from, steps) {
-  const target = from + steps;
+  const target = Math.min(100, from + steps);
   const out = [];
-  if (target <= 100) {
-    for (let n = from + 1; n <= target; n++) out.push(n);
-  } else {
-    const backTo = 200 - target;
-    for (let n = from + 1; n <= 100; n++) out.push(n);
-    for (let n = 99; n >= backTo; n--) out.push(n);
-  }
+  for (let n = from + 1; n <= target; n++) out.push(n);
   return out;
 }
 
@@ -691,9 +725,9 @@ async function moveSteps(p, steps) {
     p.pos = n;
     hopToken(p);
     placeTokens();
-    renderSidePlayers();
+    syncPos(p);
     sfx('step');
-    await sleep(170);   // long enough for each slide to land before the next
+    await sleep(105);   // long enough for each slide to land before the next
   }
   const tile = document.querySelector(`.tile[data-n="${p.pos}"]`);
   if (tile) {
@@ -714,9 +748,9 @@ async function backSteps(p, steps) {
     p.pos -= 1;
     hopToken(p);
     placeTokens();
-    renderSidePlayers();
+    syncPos(p);
     sfx('back');
-    await sleep(150);
+    await sleep(95);
   }
   placeTokens();
 }
@@ -779,7 +813,7 @@ async function snakeStrike(p, [head, tail]) {
   sfx('hiss');
   document.body.classList.add('bitten');
   setTimeout(() => document.body.classList.remove('bitten'), 540);
-  await sleep(560);
+      await sleep(420);
 
   document.body.classList.add('shake');
   sfx('bite');
@@ -787,7 +821,7 @@ async function snakeStrike(p, [head, tail]) {
     const r = p.el.getBoundingClientRect();
     floatPoints('BITE!', r.left + r.width / 2, r.top + 6, '#d43152');
   }
-  await sleep(500);
+  await sleep(360);
   document.body.classList.remove('shake');
 
   /* drag the racer down the body to the tail */
@@ -798,18 +832,18 @@ async function snakeStrike(p, [head, tail]) {
   $('boardArt').appendChild(ghost);
 
   sfx('hiss');
-  await travelPath(p, ghost, 950);
+  await travelPath(p, ghost, 720);
   ghost.remove();
 
   p.pos = tail;
   placeTokens();
-  renderSidePlayers();
+  syncPos(p);
 
   wrap.style.transition = 'opacity .3s';
   wrap.style.opacity = '0';
   setTimeout(() => wrap.remove(), 340);
   toast(`Snake bite! Down to ${tail}`);
-  await sleep(820);
+  await sleep(520);
 }
 
 async function climbLadder(p, foot, top) {
@@ -819,7 +853,7 @@ async function climbLadder(p, foot, top) {
   sfx('ladder');
   if (!p.el) return;
   p.el.style.transition = 'none';
-  await animate(880, (t) => {
+  await animate(640, (t) => {
     const wob = Math.sin(t * Math.PI * 5) * 0.09 * (1 - t);
     const x = a.x + dx * t + nx * wob;
     const y = a.y + dy * t + ny * wob;
@@ -828,10 +862,10 @@ async function climbLadder(p, foot, top) {
   p.el.style.transition = '';
   p.pos = top;
   placeTokens();
-  renderSidePlayers();
+  syncPos(p);
   sfx('pop');
   toast(`Ladder! Up to ${top}`);
-  await sleep(760);
+  await sleep(500);
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -886,7 +920,7 @@ async function usePower(targetIdx) {
     const r = target.el.getBoundingClientRect();
     floatPoints('-6', r.left + r.width / 2, r.top, '#e04363');
   }
-  await sleep(420);
+  await sleep(300);
 
   state.phase = 'roll';
   state.locked = false;
@@ -907,9 +941,10 @@ async function roll() {
   $('sideNote').textContent = 'Rolling…';
 
   const p = current();
-  const value = 1 + Math.floor(Math.random() * 6);
+  const dice = Array.from({ length: state.diceCount || 1 }, () => 1 + Math.floor(Math.random() * 6));
+  const value = dice.reduce((a, b) => a + b, 0);
 
-  if (value === 6) {
+  if (dice.includes(6)) {
     p.sixes = (p.sixes || 0) + 1;
     if (p.sixes >= 2 && !p.power) grantPower(p);
   } else {
@@ -917,9 +952,11 @@ async function roll() {
   }
 
   sfx('roll');
-  await animateDice(value);
-  $('sideNote').textContent = `${p.name} → ${value}`;
-  await sleep(180);
+  await animateDice(dice);
+  $('sideNote').textContent = dice.length > 1
+    ? `${p.name} → ${dice.join(' + ')} = ${value}`
+    : `${p.name} → ${value}`;
+  await sleep(80);
 
   await moveSteps(p, value);
 
@@ -934,7 +971,7 @@ async function askPhase(p) {
 
   const verdict = await askWord(p, num, word);
   resetTile(num);
-  await sleep(320);   // let the question card close before the board answers
+  await sleep(230);   // let the question card close before the board answers
 
   if (verdict === 'right') {
     p.score += 5;
@@ -945,7 +982,7 @@ async function askPhase(p) {
     const r = $('rollBtn').getBoundingClientRect();
     floatPoints('+5', r.left + r.width / 2, r.top - 8, '#0f9d6d');
     toast('Correct!');
-    await sleep(300);
+    await sleep(190);
 
     const ladder = LADDERS.find(([f]) => f === num);
     if (ladder) {
@@ -965,7 +1002,7 @@ async function askPhase(p) {
     document.body.classList.add('shake');
     setTimeout(() => document.body.classList.remove('shake'), 460);
     await backSteps(p, 6);
-    await sleep(280);
+    await sleep(190);
   }
 
   /* stepped onto a snake head with the dice: the snake bites.
@@ -1014,7 +1051,7 @@ async function finishPlayer(p) {
   renderWinners();
   renderSidePlayers();
   $('sideNote').textContent = `${p.name} finished!`;
-  await sleep(1600);
+  await sleep(1100);
 
   const need = Math.min(3, state.players.length);
   if (state.finishers.length >= need) { endGame(); return; }
@@ -1062,8 +1099,13 @@ function startGame() {
   state.phase = 'roll';
   state.locked = false;
   spinBonus = 0;
-  $('dice').style.transition = 'transform .6s cubic-bezier(.2, 1.2, .4, 1)';
-  $('dice').style.transform = '';
+  ['dice', 'diceB'].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.style.transition = 'transform .6s cubic-bezier(.2, 1.2, .4, 1)';
+    el.style.transform = '';
+  });
+  renderDiceMode();
   $('powerBar').hidden = true;
   document.querySelectorAll('.tile').forEach((t) => t.classList.remove('victory', 'word', 'spin'));
 
@@ -1099,6 +1141,7 @@ $('btnMenu').addEventListener('click', () => {
    ══════════════════════════════════════════════════════════ */
 $('rollBtn').addEventListener('click', roll);
 $('dice').addEventListener('click', roll);
+$('diceB').addEventListener('click', roll);
 
 /* keep the racers on their tiles when the window changes size */
 let resizeT = 0;
