@@ -400,6 +400,10 @@ let renderScale = 1;
 renderer.setPixelRatio(Math.min(DPR_CAP, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+/* The sun rides along with whoever is running, so a shadow map one frame old
+   is invisible — refreshing it every other frame halves the shadow pass. */
+renderer.shadowMap.autoUpdate = false;
+let shadowTick = 0;
 if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
 if ('toneMapping' in renderer) renderer.toneMapping = THREE.LinearToneMapping;
 renderer.toneMappingExposure = 1.06;
@@ -3082,6 +3086,9 @@ function tick(now){
     });
     fireflies.geometry.attributes.position.needsUpdate = true;
   }
+
+  shadowTick ^= 1;
+  renderer.shadowMap.needsUpdate = shadowTick === 0;
 
   renderer.render(scene, camera);
 }
