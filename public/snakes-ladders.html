@@ -203,8 +203,11 @@
     flex: 1 1 auto; min-width: 0; min-height: 0;
     display: flex; align-items: center; justify-content: center; container-type: size;
   }
+  /* a rectangle, not a square: the board claims the whole play area */
   .board-shell {
-    position: relative; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh);
+    position: relative;
+    width: min(100cqw, calc(100cqh * 1.42));
+    height: min(100cqh, calc(100cqw / 1.42));
     transform: perspective(2400px) rotateX(3deg);
     /* the shadow is a plain box-shadow: a filter here forces the whole
        board to re-rasterise whenever a racer moves */
@@ -302,7 +305,7 @@
   /* ══ player characters ═════════════════════════════════ */
   .tokens { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
   .hero {
-    position: absolute; left: 0; top: 0; width: 6.9cqw;
+    position: absolute; left: 0; top: 0; width: min(6.9cqw, 6.9cqh);
     /* racers move on the compositor: a transform never triggers layout
        or a repaint of the board underneath */
     transform: translate3d(0px, 0px, 0) translate(-50%, -84%);
