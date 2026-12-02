@@ -271,13 +271,14 @@
   }
 
   .board-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
-  .ladder-rail { stroke: #b97f37; stroke-width: .052; stroke-linecap: round; }
-  .ladder-rail-hi { stroke: #e9b667; stroke-width: .03; stroke-linecap: round; }
-  .ladder-rung { stroke: #f0c578; stroke-width: .034; opacity: .95; stroke-linecap: round; }
+  .ladder-rail { stroke: #b97f37; stroke-width: .034; stroke-linecap: round; }
+  .ladder-rail-hi { stroke: #e9b667; stroke-width: .019; stroke-linecap: round; }
+  .ladder-rung { stroke: #f0c578; stroke-width: .022; opacity: .95; stroke-linecap: round; }
+  .ladders { opacity: .93; }
   .snake-body { fill: none; stroke-linecap: round; }
-  .snake-ink { fill: none; stroke: rgba(38, 92, 68, .26); stroke-width: .245; stroke-linecap: round; }
-  .snake-skin { fill: none; stroke-width: .19; stroke-linecap: round; filter: drop-shadow(0 2px 2px rgba(40, 90, 65, .18)); }
-  .snake-shine { fill: none; stroke: rgba(255, 255, 255, .75); stroke-width: .036; stroke-linecap: round; stroke-dasharray: .13 .3; }
+  .snake-ink { fill: none; stroke: rgba(38, 92, 68, .22); stroke-width: .16; stroke-linecap: round; }
+  .snake-skin { fill: none; stroke-width: .125; stroke-linecap: round; filter: drop-shadow(0 1px 1px rgba(40, 90, 65, .16)); }
+  .snake-shine { fill: none; stroke: rgba(255, 255, 255, .78); stroke-width: .026; stroke-linecap: round; stroke-dasharray: .1 .26; }
   .snake-head { fill: #45a37f; }
   .snake-head-hi { fill: rgba(255, 255, 255, .45); }
   .snake-eye { fill: #fff; }
@@ -290,7 +291,12 @@
     font: 800 clamp(7px, 1.95cqw, 22px)/1 'Outfit', sans-serif;
     font-variant-numeric: tabular-nums; letter-spacing: -.3px;
     color: #7d6a45;
-    text-shadow: 0 0 3px rgba(255, 255, 255, .98), 0 0 8px rgba(255, 255, 255, .9), 0 0 14px rgba(255, 255, 255, .7);
+    /* a fat white halo, so a number stays readable even where a thin
+       snake or rail passes behind it */
+    text-shadow:
+      0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff,
+      0 1px 4px rgba(255, 255, 255, .95), 0 0 9px rgba(255, 255, 255, .95),
+      0 0 15px rgba(255, 255, 255, .8);
   }
 
   /* ══ player characters ═════════════════════════════════ */

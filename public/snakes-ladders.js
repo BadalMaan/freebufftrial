@@ -195,7 +195,7 @@ function snakeGeom(head, tail, i) {
   const dx = q.x - p.x, dy = q.y - p.y;
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len, ny = dx / len;
-  const amp = Math.min(1.25, len * 0.22) * (i % 2 ? 1 : -1);
+  const amp = Math.min(0.85, len * 0.16) * (i % 2 ? 1 : -1);
   const c1 = { x: p.x + dx * 0.3 + nx * amp, y: p.y + dy * 0.3 + ny * amp };
   const c2 = { x: p.x + dx * 0.72 - nx * amp * 0.9, y: p.y + dy * 0.72 - ny * amp * 0.9 };
   return { d: `M ${p.x} ${p.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${q.x} ${q.y}`, p, q, c1, c2 };
@@ -204,11 +204,11 @@ function snakeGeom(head, tail, i) {
 function ladderArt(foot, top) {
   const p = pointOf(foot), q = pointOf(top);
   const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len, ny = dx / len, w = 0.105;
+  const nx = -dy / len, ny = dx / len, w = 0.075;
   const a1 = { x: p.x + nx * w, y: p.y + ny * w }, a2 = { x: p.x - nx * w, y: p.y - ny * w };
   const b1 = { x: q.x + nx * w, y: q.y + ny * w }, b2 = { x: q.x - nx * w, y: q.y - ny * w };
   let rungs = '';
-  const n = Math.max(3, Math.round(len / 0.4));
+  const n = Math.max(3, Math.round(len / 0.33));
   for (let i = 0; i <= n; i++) {
     const k = i / n;
     const x1 = a1.x + (b1.x - a1.x) * k, y1 = a1.y + (b1.y - a1.y) * k;
@@ -227,13 +227,13 @@ function snakeHeadArt(p, q, i) {
   const a = Math.atan2(p.y - q.y, p.x - q.x) * 180 / Math.PI;
   const t = `translate(${p.x.toFixed(3)} ${p.y.toFixed(3)}) rotate(${a.toFixed(1)})`;
   return `<g transform="${t}">
-    <ellipse class="snake-head" rx=".225" ry=".175" fill="url(#snakeG${i % 3})"/>
-    <ellipse class="snake-head-hi" cx="-.02" cy="-.06" rx=".11" ry=".04"/>
-    <circle class="snake-eye" cx=".06" cy="-.085" r=".055"/>
-    <circle class="snake-eye" cx=".06" cy=".085" r=".055"/>
-    <circle class="snake-pupil" cx=".078" cy="-.085" r=".027"/>
-    <circle class="snake-pupil" cx=".078" cy=".085" r=".027"/>
-    <path class="snake-tongue" d="M .225 0 l .15 -.06 M .225 0 l .15 .06"/>
+    <ellipse class="snake-head" rx=".155" ry=".12" fill="url(#snakeG${i % 3})"/>
+    <ellipse class="snake-head-hi" cx="-.015" cy="-.04" rx=".075" ry=".028"/>
+    <circle class="snake-eye" cx=".042" cy="-.058" r=".038"/>
+    <circle class="snake-eye" cx=".042" cy=".058" r=".038"/>
+    <circle class="snake-pupil" cx=".054" cy="-.058" r=".019"/>
+    <circle class="snake-pupil" cx=".054" cy=".058" r=".019"/>
+    <path class="snake-tongue" d="M .155 0 l .1 -.04 M .155 0 l .1 .04"/>
   </g>`;
 }
 
@@ -353,11 +353,10 @@ function buildBoard() {
   let numHtml = '';
   for (let n = 1; n <= 100; n++) {
     const { col, row } = cellOf(n);
-    /* a snake head sits on the middle of its tile, so that number
-       moves to the corner where it stays readable */
-    const onHead = snakeHeads.has(n);
-    const x = onHead ? col + 0.26 : col + 0.5;
-    const y = onHead ? row + 0.26 : row + 0.5;
+    /* every number sits dead centre: the art shrinks around it instead of
+       the number being moved out of the way */
+    const x = col + 0.5;
+    const y = row + 0.5;
     numHtml += `<span data-n="${n}" style="left:${x * 10}%;top:${y * 10}%">${n}</span>`;
   }
   nums.innerHTML = numHtml;
