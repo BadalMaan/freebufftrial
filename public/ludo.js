@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let SPEED = 115;
+let SPEED = 240;
 /* short dramatic beats shrink when the board is played in fast-forward */
 const pause = (ms) => sleep(Math.min(ms, SPEED * 2));
 
@@ -545,7 +545,7 @@ async function jump(pi, ti, delta) {
   while (pl.tokens[ti] !== to) {
     pl.tokens[ti] += dir;
     placeToken(pi, ti);
-    await sleep(Math.max(55, SPEED * (dir < 0 ? 0.5 : 0.6)));
+    await sleep(Math.max(120, SPEED * (dir < 0 ? 0.5 : 0.6)));
   }
   el.classList.remove('run', 'pushed');
 }
@@ -580,7 +580,7 @@ async function moveToken(ti, steps) {
   for (let p = from + 1; p <= target; p++) {
     pl.tokens[ti] = p;
     placeToken(pi, ti);
-    await sleep(Math.max(68, SPEED * 0.9));
+    await sleep(Math.max(140, SPEED * 0.9));
   }
   el.classList.remove('run');
 

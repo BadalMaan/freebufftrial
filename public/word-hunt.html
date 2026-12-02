@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#f5f0ff" />
+<meta name="color-scheme" content="light" />
+<title>Word Hunt · Punjabi Word Search</title>
+<link rel="stylesheet" href="/word-warriors/fonts.css" />
+<style>
+/* ══════════════════════════════════════════════════════════════
+   WORD HUNT · Punjabi classroom word search
+   16 words · 8 hinted + 8 secret · 2–5 players
+   ══════════════════════════════════════════════════════════════ */
+:root{
+  --ink:#241a4d;
+  --ink-2:#4b3f7a;
+  --muted:#7b739c;
+  --paper:#fffdf8;
+  --line:#ebe2ff;
+  --violet:#7c4dff;
+  --cyan:#0ea5c4;
+  --gold:#f2a300;
+  --green:#10b981;
+  --red:#e11d48;
+  --ui:'Baloo 2','Noto Sans Gurmukhi',system-ui,sans-serif;
+  --gurmukhi:'Noto Sans Gurmukhi','Baloo 2',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;overflow:hidden;color:var(--ink);
+  font-family:var(--ui);
+  background:
+    radial-gradient(900px 620px at 8% -8%,#ffe7b6 0%,transparent 62%),
+    radial-gradient(820px 600px at 96% 2%,#d6f5ff 0%,transparent 58%),
+    radial-gradient(780px 560px at 52% 112%,#ffd9ef 0%,transparent 62%),
+    #f5f0ff;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;opacity:.5;z-index:0;
+  background-image:radial-gradient(rgba(124,77,255,.16) 1px,transparent 1px);
+  background-size:26px 26px;
+  -webkit-mask-image:radial-gradient(circle at 50% 40%,#000 0%,transparent 78%);
+  mask-image:radial-gradient(circle at 50% 40%,#000 0%,transparent 78%);
+}
+button{font-family:inherit}
+.bg-blobs{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.bg-blobs i{position:absolute;display:block;border-radius:50%;filter:blur(62px);opacity:.5;animation:blobFloat 17s ease-in-out infinite}
+.bg-blobs i:nth-child(1){width:420px;height:420px;left:-120px;top:-110px;background:#ffe3a3}
+.bg-blobs i:nth-child(2){width:380px;height:380px;right:-110px;top:8%;background:#bfefff;animation-delay:-5s}
+.bg-blobs i:nth-child(3){width:470px;height:470px;left:34%;bottom:-240px;background:#ffd0ea;animation-delay:-9s}
+@keyframes blobFloat{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(26px,-28px,0) scale(1.08)}}
+
+/* ── screens ─────────────────────────────────────────────── */
+.screen{display:none;position:relative;z-index:1}
+.screen.active{display:flex}
+
+/* ── start ───────────────────────────────────────────────── */
+#screenStart{
+  min-height:100dvh;align-items:center;justify-content:center;
+  padding:22px;overflow:auto;
+}
+.start-card{
+  width:min(660px,100%);position:relative;overflow:hidden;
+  background:rgba(255,255,255,.88);backdrop-filter:blur(16px);
+  border:1px solid var(--line);border-radius:32px;
+  padding:clamp(22px,3.2vw,40px);
+  box-shadow:0 34px 80px rgba(79,52,150,.2),inset 0 1px 0 #fff;
+  animation:cardIn .6s cubic-bezier(.2,.9,.3,1.15) both;
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+.start-card::before{
+  content:'';position:absolute;width:280px;height:280px;right:-110px;top:-120px;border-radius:50%;
+  background:radial-gradient(circle,#c7f0ff,transparent 68%);
+}
+.start-top{display:flex;gap:16px;align-items:flex-start;position:relative}
+.brand-mark{
+  width:56px;height:56px;flex:0 0 auto;border-radius:18px;display:grid;place-items:center;
+  font:800 19px/1 var(--ui);letter-spacing:.5px;color:#fff;
+  background:linear-gradient(150deg,#7c4dff,#0ea5c4);
+  box-shadow:0 12px 26px rgba(124,77,255,.34),inset 0 1px 0 rgba(255,255,255,.4);
+  transform:rotate(-4deg);
+}
+.kicker{margin:0;font:800 9px var(--ui);letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+.start-card h1{
+  margin:5px 0 2px;font:800 clamp(36px,5.2vw,56px)/1.02 var(--ui);
+  letter-spacing:-1.2px;text-transform:uppercase;
+}
+.start-card h1 span{
+  background:linear-gradient(115deg,#7c4dff 10%,#0ea5c4 90%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.tagline{margin:0;font:600 13px var(--ui);color:var(--ink-2)}
+.start-rules{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 4px}
+.start-rules span{
+  font:700 11px var(--ui);color:#5d4a9c;background:#f3edff;
+  border:1px solid #e6dbff;border-radius:999px;padding:6px 11px;
+}
+.setup{margin:12px 0 16px;background:rgba(247,243,255,.8);border:1px solid #efe7ff;border-radius:20px;padding:13px 14px}
+.setup-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.setup-head>span{font:800 12px var(--ui);color:var(--ink-2)}
+.pills{display:flex;gap:6px}
+.pill{
+  width:36px;height:36px;border-radius:12px;border:2px solid #e8dfff;background:#fff;
+  font:800 14px var(--ui);color:var(--ink-2);cursor:pointer;transition:transform .15s,background .2s,color .2s,border-color .2s;
+}
+.pill:hover{transform:translateY(-2px)}
+.pill.active{background:linear-gradient(150deg,#7c4dff,#0ea5c4);border-color:transparent;color:#fff;box-shadow:0 8px 18px rgba(124,77,255,.35)}
+.name-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.name-field{
+  display:flex;align-items:center;gap:9px;background:#fff;border:2px solid #eee6ff;
+  border-radius:14px;padding:6px 10px;transition:border-color .2s,box-shadow .2s;
+}
+.name-field:focus-within{border-color:var(--pc);box-shadow:0 0 0 4px rgba(124,77,255,.1)}
+.nf-badge{
+  width:25px;height:25px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;
+  background:var(--pc);color:#fff;font:800 12px var(--ui);
+}
+.name-field input{
+  border:0;outline:0;background:transparent;width:100%;min-width:0;
+  font:700 15px var(--ui);color:var(--ink);
+}
+.btn{
+  border:0;border-radius:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  gap:8px;font:800 14px var(--ui);padding:12px 18px;transition:transform .15s,box-shadow .2s,filter .2s;
+}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:scale(.98)}
+.btn.gold{
+  color:#4a2c00;background:linear-gradient(150deg,#ffd25e,#f2a300);
+  box-shadow:0 12px 26px rgba(242,163,0,.34),inset 0 1px 0 rgba(255,255,255,.5);
+}
+.btn.big{width:100%;font-size:17px;padding:15px 20px;border-radius:19px}
+.btn.ghost{background:rgba(255,255,255,.8);color:var(--ink-2);border:1px solid var(--line);box-shadow:none}
+.start-links{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-top:14px}
+.link{
+  border:0;background:none;cursor:pointer;font:700 12px var(--ui);
+  color:#6b5aa8;padding:4px;border-bottom:1px dashed transparent;transition:color .2s,border-color .2s;
+}
+.link:hover{color:var(--violet);border-color:var(--violet)}
+
+/* ── game shell ──────────────────────────────────────────── */
+#screenGame{
+  height:100dvh;flex-direction:column;gap:10px;
+  padding:12px clamp(12px,2vw,26px) 14px;
+  animation:screenIn .4s ease both;
+}
+@keyframes screenIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.topbar{display:flex;align-items:center;gap:14px;flex:0 0 auto;min-height:44px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand .brand-mark{width:40px;height:40px;border-radius:13px;font-size:14px;transform:rotate(-4deg)}
+.brand b{display:block;font:800 17px/1.1 var(--ui);letter-spacing:.4px;white-space:nowrap}
+.brand small{display:block;font:800 8px var(--ui);letter-spacing:1.7px;color:var(--muted)}
+.round-chip{
+  display:flex;flex-direction:column;line-height:1.1;padding:5px 12px;
+  background:rgba(255,255,255,.72);border:1px solid var(--line);border-radius:12px;
+  margin-left:auto;flex:0 0 auto;
+}
+.round-chip span{font:800 12px var(--ui);color:var(--ink)}
+.round-chip small{font:800 9px var(--ui);letter-spacing:.5px;color:var(--violet)}
+.top-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.icon{
+  width:38px;height:38px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(255,255,255,.82);color:var(--ink-2);cursor:pointer;
+  display:grid;place-items:center;font-size:16px;transition:transform .15s,background .2s,color .2s;
+}
+.icon:hover{transform:translateY(-2px);background:#fff;color:var(--violet)}
+.top-actions .btn{padding:9px 13px;font-size:12px;border-radius:12px}
+
+/* ── word ribbon ─────────────────────────────────────────── */
+.wordbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:12px;
+  background:rgba(255,255,255,.74);border:1px solid var(--line);border-radius:18px;
+  padding:7px 12px;box-shadow:0 6px 18px rgba(80,50,160,.06);
+}
+.wordbar-head{display:flex;flex-direction:column;line-height:1.05;min-width:58px;flex:0 0 auto}
+.wordbar-head span{font:800 8px var(--ui);letter-spacing:1.5px;color:var(--muted)}
+.wordbar-head b{font:800 16px var(--ui);color:var(--violet)}
+.word-list{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;padding:2px;flex:1;scrollbar-width:thin}
+.word-list::-webkit-scrollbar{height:5px}
+.word-list::-webkit-scrollbar-thumb{background:#d9cdff;border-radius:99px}
+.word-chip{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;
+  border:2px solid #e9e0ff;background:#fff;border-radius:999px;
+  padding:6px 13px;cursor:pointer;color:#3b2f6e;
+  font:700 15px var(--gurmukhi);
+  transition:transform .16s,border-color .2s,background .2s,color .2s,opacity .2s;
+  box-shadow:0 2px 0 #efe8ff;
+}
+.word-chip:hover{transform:translateY(-2px);border-color:#cbb8ff}
+.word-chip i{font-style:normal;font-size:12px;font-weight:800;opacity:0;transform:scale(.4);transition:opacity .2s,transform .25s}
+.word-chip.found{
+  color:#fff;background:var(--pc);border-color:transparent;
+  text-decoration:line-through;text-decoration-thickness:2px;opacity:.9;
+  box-shadow:0 4px 12px rgba(30,20,80,.18);
+}
+.word-chip.found i{opacity:1;transform:none}
+.word-chip.secret{border-style:dashed;border-color:#eec97a;background:#fffaf0}
+.word-chip.secret.found{background:var(--pc);border-style:solid;border-color:transparent}
+.secret-pill{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;
+  background:linear-gradient(140deg,#fff6e2,#ffe9c2);
+  border:1px solid #f3d79a;border-radius:999px;padding:5px 12px;
+  font:800 10px var(--ui);letter-spacing:.4px;color:#8a5a00;
+}
+.secret-pill b{font:800 13px var(--ui);color:#7a4a00}
+
+/* ── play area ───────────────────────────────────────────── */
+.play{
+  flex:1;min-height:0;display:flex;align-items:center;justify-content:center;
+  gap:clamp(10px,1.6vw,22px);
+}
+.board-wrap{
+  position:relative;height:100%;aspect-ratio:14/9;max-width:100%;min-height:0;
+  flex:0 1 auto;display:flex;align-items:center;justify-content:center;
+  padding:clamp(7px,.8vw,12px);border-radius:26px;
+  background:linear-gradient(160deg,#fffdf8 0%,#f8f2ff 100%);
+  border:1px solid #ede3ff;
+  box-shadow:0 24px 48px rgba(74,48,140,.15),inset 0 1px 0 #fff;
+}
+.board-glow{position:absolute;inset:0;border-radius:inherit;pointer-events:none;overflow:hidden}
+.board-glow::before{
+  content:'';position:absolute;width:60%;height:70%;left:-10%;top:-20%;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,214,102,.28),transparent 65%);
+}
+.board-glow::after{
+  content:'';position:absolute;width:56%;height:66%;right:-12%;bottom:-22%;border-radius:50%;
+  background:radial-gradient(circle,rgba(14,165,196,.22),transparent 65%);
+}
+.board{
+  position:relative;z-index:1;display:grid;width:100%;height:100%;
+  grid-template-columns:repeat(14,1fr);grid-template-rows:repeat(9,1fr);
+  gap:clamp(3px,.4vw,5px);
+}
+.cell{
+  position:relative;border:0;padding:0;min-width:0;min-height:0;overflow:hidden;
+  border-radius:clamp(6px,.75vw,11px);cursor:pointer;user-select:none;touch-action:none;
+  background:linear-gradient(180deg,#ffffff,#f5efff);
+  color:#2b2158;font-family:var(--gurmukhi);font-weight:700;
+  font-size:clamp(11px,1.45vw,24px);line-height:1;
+  display:grid;place-items:center;
+  box-shadow:0 2px 0 #e6dcff,inset 0 1px 0 #fff;
+  transition:transform .13s ease,box-shadow .18s ease,background .18s ease,color .18s ease;
+  animation:cellIn .5s cubic-bezier(.2,.9,.3,1.35) backwards;
+  animation-delay:calc(var(--i) * 8ms);
+}
+.cell:hover{transform:translateY(-2px) scale(1.035);box-shadow:0 8px 16px rgba(90,60,180,.16),inset 0 1px 0 #fff;z-index:1}
+.cell:focus-visible{outline:3px solid var(--violet);outline-offset:2px;z-index:4}
+.cell.sel{
+  background:linear-gradient(150deg,#7c4dff,#0ea5c4);color:#fff;transform:scale(1.07);z-index:3;
+  box-shadow:0 0 0 3px rgba(124,77,255,.22),0 12px 24px rgba(124,77,255,.36);
+}
+.cell.found{
+  background:var(--pc);color:#fff;z-index:2;
+  box-shadow:0 6px 16px rgba(20,10,60,.22),inset 0 1px 0 rgba(255,255,255,.3);
+  animation:foundPop .55s cubic-bezier(.2,1.4,.4,1) both;
+}
+.cell.found::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(115deg,transparent 26%,rgba(255,255,255,.62) 46%,transparent 66%);
+  transform:translateX(-130%);animation:shine .9s ease .12s both;
+}
+.cell.bad{background:linear-gradient(160deg,#fecdd3,#fb7185);color:#7f1d1d;animation:badShake .42s ease}
+.cell.bad::after{display:none}
+.board.shake{animation:boardShake .5s ease}
+@keyframes cellIn{from{opacity:0;transform:scale(.5) translateY(12px)}to{opacity:1;transform:none}}
+@keyframes foundPop{0%{transform:scale(.72) rotate(-7deg)}60%{transform:scale(1.1) rotate(2deg)}100%{transform:scale(1)}}
+@keyframes shine{from{transform:translateX(-130%)}to{transform:translateX(130%)}}
+@keyframes badShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
+@keyframes boardShake{10%,90%{transform:translateX(-3px)}30%,70%{transform:translateX(5px)}50%{transform:translateX(-7px)}}
+.stamp{
+  position:absolute;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none;
+  font:900 clamp(46px,6.2vw,100px)/1 var(--ui);letter-spacing:2px;color:#e11d48;
+  text-shadow:0 4px 0 #fff,0 12px 32px rgba(225,29,72,.35);
+  opacity:0;transform:scale(.6) rotate(-12deg);
+}
+.stamp.show{animation:stampIn .8s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes stampIn{
+  0%{opacity:0;transform:scale(1.9) rotate(-6deg)}
+  22%{opacity:1;transform:scale(.92) rotate(-13deg)}
+  70%{opacity:1;transform:scale(1) rotate(-12deg)}
+  100%{opacity:0;transform:scale(1.05) rotate(-12deg)}
+}
+.praise{
+  position:absolute;left:50%;top:50%;z-index:7;pointer-events:none;
+  transform:translate(-50%,-50%);opacity:0;
+  font:900 clamp(26px,3.4vw,50px)/1 var(--ui);color:#0f766e;
+  background:rgba(255,255,255,.94);padding:10px 26px;border-radius:999px;
+  box-shadow:0 18px 42px rgba(13,148,136,.3),0 0 0 1px rgba(16,185,129,.18);
+}
+.praise.show{animation:praisePop 1.05s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes praisePop{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.55)}
+  20%{opacity:1;transform:translate(-50%,-58%) scale(1.06)}
+  72%{opacity:1;transform:translate(-50%,-64%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-82%) scale(.95)}
+}
+.spark{position:absolute;width:9px;height:9px;border-radius:50%;z-index:5;pointer-events:none;box-shadow:0 0 8px rgba(255,255,255,.7)}
+
+/* ── right rail ──────────────────────────────────────────── */
+.rail{
+  width:clamp(210px,16vw,250px);height:100%;flex:0 0 auto;
+  display:flex;flex-direction:column;gap:8px;min-height:0;
+}
+.rail-title{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  font:800 9px var(--ui);letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;
+  padding:0 3px;
+}
+.rail-title small{font:700 10px var(--ui);letter-spacing:0;color:#9a92b8;text-transform:none}
+.player-rail{display:flex;flex-direction:column;gap:7px;min-height:0;overflow-y:auto;padding:2px;scrollbar-width:thin}
+.player-rail::-webkit-scrollbar{width:5px}
+.player-rail::-webkit-scrollbar-thumb{background:#d9cdff;border-radius:99px}
+.p-card{
+  position:relative;display:flex;align-items:center;gap:9px;width:100%;
+  padding:8px 10px;border-radius:16px;border:2px solid #ece4ff;
+  background:rgba(255,255,255,.86);cursor:pointer;text-align:left;
+  transition:transform .16s,box-shadow .2s,border-color .2s,background .2s;
+}
+.p-card:hover{transform:translateX(-2px);border-color:#d8c9ff}
+.p-card.active{
+  border-color:var(--pc);background:linear-gradient(115deg,var(--soft),#fff 72%);
+  box-shadow:0 10px 22px rgba(70,40,150,.13),0 0 0 4px rgba(124,77,255,.07);
+}
+.p-card.active::before{
+  content:'';position:absolute;left:-2px;top:50%;width:4px;height:54%;border-radius:4px;
+  background:var(--pc);transform:translateY(-50%);animation:pulseBar 1.7s ease-in-out infinite;
+}
+@keyframes pulseBar{0%,100%{transform:translateY(-50%) scaleY(.7);opacity:.6}50%{transform:translateY(-50%) scaleY(1);opacity:1}}
+.p-av{
+  width:34px;height:34px;flex:0 0 auto;border-radius:11px;display:grid;place-items:center;
+  background:var(--pc);color:#fff;font:800 15px var(--ui);
+  box-shadow:0 5px 12px rgba(20,10,60,.18);
+}
+.p-meta{display:flex;flex-direction:column;min-width:0;flex:1}
+.p-meta b{font:700 15px/1.2 var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-meta small{font:800 8px var(--ui);letter-spacing:.9px;color:var(--muted);text-transform:uppercase}
+.p-score{font:800 20px var(--ui);color:var(--pc);flex:0 0 auto}
+.p-card.bump .p-score{animation:scoreBump .48s cubic-bezier(.2,1.6,.4,1)}
+@keyframes scoreBump{0%{transform:scale(1)}45%{transform:scale(1.35)}100%{transform:scale(1)}}
+.float-pts{position:absolute;right:9px;top:1px;pointer-events:none;font:900 15px var(--ui);color:var(--pc);animation:floatPts .95s cubic-bezier(.2,.8,.3,1) forwards}
+@keyframes floatPts{0%{opacity:0;transform:translateY(6px) scale(.7)}25%{opacity:1;transform:translateY(-2px) scale(1.1)}100%{opacity:0;transform:translateY(-30px) scale(.95)}}
+.verdict{
+  flex:0 0 auto;display:flex;flex-direction:column;gap:4px;
+  background:rgba(255,255,255,.82);border:1px solid var(--line);
+  border-radius:16px;padding:9px 11px;
+}
+.v-badge{
+  align-self:flex-start;font:800 10px var(--ui);padding:3px 9px;border-radius:999px;
+  background:#f1ecff;color:#62549a;transition:background .2s,color .2s;
+}
+.v-badge.ok{background:#d1fae5;color:#047857}
+.v-badge.bad{background:#ffe4e6;color:#be123c}
+.v-badge.warn{background:#fef3c7;color:#92400e}
+.v-badge.secret{background:#fef3c7;color:#8a5a00}
+#vWord{font:800 17px/1.25 var(--gurmukhi);min-height:22px;word-break:break-word;color:var(--ink)}
+.clear-row{display:grid;grid-template-columns:1fr auto;gap:6px;flex:0 0 auto}
+.clear-btn{
+  border:1px solid #e6ddff;background:#fff;border-radius:11px;padding:7px 10px;
+  font:700 12px var(--ui);color:#5d4a9c;cursor:pointer;
+  transition:background .2s,color .2s,opacity .2s,transform .12s;
+}
+.clear-btn:hover:not(:disabled){background:#f7f2ff;color:var(--violet)}
+.clear-btn:active:not(:disabled){transform:scale(.97)}
+.clear-btn:disabled{opacity:.38;cursor:not-allowed}
+.judge-actions{display:grid;gap:7px;flex:0 0 auto}
+.judge{
+  border:0;border-radius:16px;padding:13px 8px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  font:800 17px var(--ui);color:#fff;
+  box-shadow:0 10px 20px rgba(20,10,60,.18);
+  transition:transform .14s,opacity .2s,filter .2s;
+}
+.judge small{font:800 11px var(--ui);opacity:.85}
+.judge.right{background:linear-gradient(150deg,#22c55e,#047857)}
+.judge.wrong{background:linear-gradient(150deg,#fb7185,#be123c)}
+.judge:hover:not(:disabled){transform:translateY(-2px)}
+.judge:active:not(:disabled){transform:scale(.97)}
+.judge:disabled{opacity:.36;cursor:not-allowed;box-shadow:none;filter:grayscale(.3)}
+.rail-hint{margin:0;font:600 10px/1.4 var(--ui);color:var(--muted);text-align:center;padding:0 4px}
+
+/* ── overlays ────────────────────────────────────────────── */
+.overlay{
+  position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;
+  background:rgba(35,20,70,.55);backdrop-filter:blur(7px);
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility .22s ease;
+}
+.overlay.show{opacity:1;visibility:visible;pointer-events:auto}
+.card{
+  width:min(560px,100%);max-height:88dvh;overflow:auto;
+  background:var(--paper);border-radius:26px;padding:22px;
+  border:1px solid #fff;box-shadow:0 30px 80px rgba(20,10,60,.4);
+  transform:translateY(16px) scale(.97);transition:transform .25s cubic-bezier(.2,.9,.3,1.15);
+}
+.overlay.show .card{transform:none}
+.card h3{margin:0;font:800 24px var(--ui);color:var(--ink)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.close{width:34px;height:34px;border-radius:11px;border:1px solid #eee5ff;background:#fff;cursor:pointer;color:var(--ink-2);font-size:16px}
+.muted{color:var(--muted);font:600 13px/1.5 var(--ui)}
+.how-list{margin:12px 0;padding-left:20px;display:flex;flex-direction:column;gap:9px}
+.how-list li{font:600 14px/1.55 var(--ui);color:#3d3268}
+.how-list b{color:var(--ink)}
+.how-note{
+  margin:8px 0 16px;padding:11px 13px;border-radius:14px;
+  background:#f6f1ff;border:1px dashed #d9caff;
+  font:600 12px/1.55 var(--ui);color:#5d4a9c;
+}
+.bank-add{display:flex;gap:8px;margin:12px 0 6px}
+.input{
+  flex:1;min-width:0;border:2px solid #ece4ff;border-radius:13px;padding:10px 13px;
+  font:700 15px var(--ui);color:var(--ink);background:#fff;outline:0;
+  transition:border-color .2s,box-shadow .2s;
+}
+.input:focus{border-color:var(--violet);box-shadow:0 0 0 4px rgba(124,77,255,.1)}
+.bank-msg{margin:2px 0 8px;min-height:18px;font:700 12px var(--ui)}
+.bank-msg.ok{color:#047857}
+.bank-msg.bad{color:#be123c}
+.bank-list{margin-top:10px;max-height:38dvh;overflow:auto;display:flex;flex-direction:column;gap:5px;padding-right:3px}
+.bank-row{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:11px;background:#faf7ff;border:1px solid #f0e8ff}
+.bank-row b{font:700 15px var(--gurmukhi);color:var(--ink)}
+.bank-row small{font:600 10px var(--ui);color:var(--muted);margin-left:auto}
+.bank-tag{font:700 8px var(--ui);letter-spacing:.8px;color:#a397c9;text-transform:uppercase}
+.bank-del{width:26px;height:26px;border-radius:8px;border:0;background:#ffe4e6;color:#be123c;cursor:pointer;font-size:12px;font-weight:800;flex:0 0 auto}
+.bank-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-top:14px}
+.mini-btn{
+  border:1px solid #ece4ff;background:#fff;border-radius:11px;padding:8px 12px;
+  font:700 12px var(--ui);color:#5d4a9c;cursor:pointer;
+}
+.mini-btn:hover{background:#f7f2ff}
+.win-card{text-align:center;width:min(520px,100%)}
+.win-card h3{font-size:28px;margin:4px 0 14px}
+.win-board{display:flex;flex-direction:column;gap:7px;margin-bottom:16px}
+.win-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:14px;background:#faf7ff;border:1px solid #efe7ff}
+.win-rank{font:800 18px var(--ui);width:30px;flex:0 0 auto}
+.win-name{flex:1;text-align:left;font:700 15px var(--ui);color:var(--ink)}
+.win-row strong{font:800 16px var(--ui);color:var(--pc)}
+.win-actions{display:flex;flex-direction:column;gap:8px}
+.win-actions .btn{width:100%}
+
+/* ── toast / confetti ────────────────────────────────────── */
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:45}
+#toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:60;
+  background:#241a4d;color:#fff;padding:10px 18px;border-radius:999px;
+  font:700 13px var(--ui);box-shadow:0 14px 34px rgba(20,10,60,.35);
+  opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:88vw;text-align:center;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ── responsive ──────────────────────────────────────────── */
+@media (max-width:980px){
+  body{overflow:auto}
+  #screenGame{height:auto;min-height:100dvh;gap:9px}
+  .play{flex-direction:column;align-items:stretch}
+  .board-wrap{height:auto;width:100%;aspect-ratio:14/9;flex:0 0 auto}
+  .rail{width:100%;height:auto;flex-direction:column;gap:8px}
+  .player-rail{flex-direction:row;flex-wrap:wrap;gap:6px;overflow:visible}
+  .p-card{flex:1 1 132px}
+  .judge-actions{grid-template-columns:1fr 1fr}
+  .rail-hint{padding-bottom:4px}
+  .brand small{display:none}
+}
+@media (max-width:620px){
+  .name-fields{grid-template-columns:1fr}
+  .brand b{font-size:15px}
+  .round-chip{padding:4px 8px}
+  .top-actions .btn span{display:none}
+  .icon{width:34px;height:34px;border-radius:10px;font-size:14px}
+  .wordbar{padding:6px 9px;gap:8px}
+  .word-chip{font-size:12px;padding:4px 10px}
+  .cell{font-size:clamp(10px,2.3vw,18px)}
+  .secret-pill{padding:4px 9px}
+}
+@media (max-height:700px) and (min-width:981px){
+  #screenGame{gap:7px;padding-top:8px;padding-bottom:8px}
+  .wordbar{padding:5px 10px}
+  .p-card{padding:6px 9px}
+  .judge{padding:10px}
+  .rail-hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+}
+</style>
+</head>
+<body>
+
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<!-- ══════════ START ══════════ -->
+<section class="screen active" id="screenStart">
+  <div class="start-card">
+    <div class="start-top">
+      <span class="brand-mark" aria-hidden="true">WH</span>
+      <div>
+        <p class="kicker">Global Punjabi Classes · Game Arena</p>
+        <h1>Word <span>Hunt</span></h1>
+        <p class="tagline">Find the hidden Punjabi words — 16 per board, 8 of them secret.</p>
+      </div>
+    </div>
+    <div class="start-rules">
+      <span>🔎 14 × 9 grid</span><span>👥 2–5 players</span><span>🕵️ 8 secret words</span><span>🎨 A colour per word</span>
+    </div>
+    <div class="setup">
+      <div class="setup-head">
+        <span>How many players?</span>
+        <div class="pills" id="countPills" role="group" aria-label="Number of players"></div>
+      </div>
+      <div class="name-fields" id="nameFields"></div>
+    </div>
+    <button class="btn gold big" id="btnStart">▶ START GAME</button>
+    <div class="start-links">
+      <button class="link" id="btnHow">How to play</button>
+      <button class="link" id="btnBankStart">🔒 Teacher words</button>
+      <button class="link" id="btnExitStart">← Back to dashboard</button>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ GAME ══════════ -->
+<section class="screen" id="screenGame">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">WH</span>
+      <div><b>WORD HUNT</b><small>PUNJABI WORD SEARCH</small></div>
+    </div>
+    <div class="round-chip">
+      <span id="roundNo">Game 1</span>
+      <small id="roundProgress">0 / 16 words</small>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost" id="btnNew" title="Shuffle a new board">🔀 <span>New game</span></button>
+      <button class="icon" id="btnBank" title="Teacher words">🔒</button>
+      <button class="icon" id="btnSound" title="Sound" aria-pressed="true">🔊</button>
+      <button class="icon" id="btnFull" title="Full screen">⛶</button>
+      <button class="icon" id="btnExit" title="Exit">✕</button>
+    </div>
+  </header>
+
+  <div class="wordbar">
+    <div class="wordbar-head"><span>HINTS</span><b id="wordCount">0/8</b></div>
+    <div class="word-list" id="wordList"></div>
+    <div class="secret-pill" title="Secret words have no hint">🕵️ SECRET <b id="secretCount">0/8</b></div>
+  </div>
+
+  <main class="play">
+    <div class="board-wrap">
+      <div class="board-glow" aria-hidden="true"></div>
+      <div class="board" id="board" role="grid" aria-label="Letter grid"></div>
+      <div class="stamp" id="stamp" aria-hidden="true">WRONG!</div>
+      <div class="praise" id="praise" aria-hidden="true">NICE!</div>
+    </div>
+
+    <aside class="rail">
+      <div class="rail-title">Players <small>Who found it?</small></div>
+      <div class="player-rail" id="playerRail"></div>
+      <div class="verdict" aria-live="polite">
+        <span class="v-badge" id="vBadge">No word selected</span>
+        <b id="vWord">—</b>
+      </div>
+      <div class="clear-row">
+        <button class="clear-btn" id="btnClear" disabled title="Remove the last letter">⌫ Clear one</button>
+        <button class="clear-btn" id="btnClearAll" disabled title="Remove the whole selection">Clear all</button>
+      </div>
+      <div class="judge-actions">
+        <button class="judge right" id="btnRight" disabled>✅ CORRECT <small>+10</small></button>
+        <button class="judge wrong" id="btnWrong" disabled>❌ WRONG</button>
+      </div>
+      <p class="rail-hint" id="railHint">Pick a player, then drag across the letters</p>
+    </aside>
+  </main>
+</section>
+
+<!-- ══════════ HOW TO PLAY ══════════ -->
+<div class="overlay" id="ovHow">
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+    <div class="card-head">
+      <h3 id="howTitle">How to play</h3>
+      <button class="close" id="howClose" aria-label="Close">✕</button>
+    </div>
+    <ol class="how-list">
+      <li>Find <b>16 Punjabi words</b> hidden in straight lines — across, down or diagonal.</li>
+      <li><b>8 words are hints</b> and are listed above the board. The other <b>8 are secret</b> — they have no hint and appear only once someone finds one.</li>
+      <li>Tap the player who found the word, then <b>drag across the letters</b> (or tap the first letter, then the last).</li>
+      <li><b>✅ CORRECT</b> gives +10 and colours the word forever. <b>❌ WRONG</b> plays a buzzer and gives no points.</li>
+      <li>Selected too many letters? <b>⌫ Clear one</b> removes the last letter; <b>Clear all</b> removes the whole selection.</li>
+      <li>Every found word gets its own colour, so crossing words stay easy to read.</li>
+      <li><b>🔀 New game</b> shuffles a fresh board with new words.</li>
+    </ol>
+    <div class="how-note">
+      <b>Teacher tip:</b> the 🔒 button opens the password-protected word list. Words you add are saved on this device and appear in later games (3–5 akshar so they fit the board).
+    </div>
+    <button class="btn gold" id="howOk" style="width:100%">GOT IT</button>
+  </div>
+</div>
+
+<!-- ══════════ TEACHER LOCK ══════════ -->
+<div class="overlay" id="ovLock">
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="lockTitle" style="width:min(420px,100%)">
+    <div class="card-head">
+      <h3 id="lockTitle">🔒 Teacher access</h3>
+      <button class="close" id="lockClose" aria-label="Close">✕</button>
+    </div>
+    <p class="muted">Enter the password to add, edit or remove words.</p>
+    <input class="input" id="adminPass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Teacher password" style="width:100%;margin-top:6px" />
+    <p class="bank-msg" id="adminMsg"></p>
+    <button class="btn gold" id="adminUnlock" style="width:100%">🔓 UNLOCK</button>
+  </div>
+</div>
+
+<!-- ══════════ TEACHER WORD BANK ══════════ -->
+<div class="overlay" id="ovBank">
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="bankTitle">
+    <div class="card-head">
+      <h3 id="bankTitle">Teacher words</h3>
+      <button class="close" id="bankClose" aria-label="Close">✕</button>
+    </div>
+    <p class="muted">Add your own words (3–5 akshar). They are saved on this device only.</p>
+    <div class="bank-add">
+      <input class="input" id="bankInput" placeholder="Type a Gurmukhi word (e.g. ਕਿਤਾਬ)" lang="pa" />
+      <button class="btn gold" id="bankAdd">+ ADD</button>
+    </div>
+    <p class="bank-msg" id="bankMsg"></p>
+    <input class="input" id="bankSearch" type="search" placeholder="Search words…" style="width:100%" />
+    <div class="bank-list" id="bankList"></div>
+    <div class="bank-foot">
+      <button class="mini-btn" id="bankReset">↺ Remove my words</button>
+      <span class="muted" id="bankCount"></span>
+      <button class="mini-btn" id="bankDone">DONE</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ ROUND COMPLETE ══════════ -->
+<div class="overlay" id="ovWin">
+  <div class="card win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <p class="kicker">Board complete</p>
+    <h3 id="winTitle">🎉 All words found!</h3>
+    <div class="win-board" id="winBoard"></div>
+    <div class="win-actions">
+      <button class="btn gold" id="btnNextRound">🔀 NEXT GAME</button>
+      <button class="btn ghost" id="btnNewPlayers">👥 CHANGE PLAYERS</button>
+      <button class="link" id="btnResetScores">Reset scores</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="word-hunt-engine.js"></script>
+<script src="word-hunt.js"></script>
+</body>
+</html>
