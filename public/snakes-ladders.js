@@ -379,9 +379,9 @@ function measureBoard() {
    board underneath is never laid out or repainted again. */
 function setHeroPos(p, x, y) {
   if (!p.el) return;
-  const px = (x / 10) * boardBox.w;
-  const py = (y / 10) * boardBox.h;
-  p.el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -84%)`;
+  const tf = `translate3d(${((x / 10) * boardBox.w).toFixed(1)}px, ${((y / 10) * boardBox.h).toFixed(1)}px, 0) translate(-50%, -84%)`;
+  if (p.el.style.transform === tf) return;   // nothing moved: no style write
+  p.el.style.transform = tf;
 }
 
 function placeTokens() {
@@ -693,7 +693,7 @@ async function moveSteps(p, steps) {
     placeTokens();
     renderSidePlayers();
     sfx('step');
-    await sleep(150);
+    await sleep(170);   // long enough for each slide to land before the next
   }
   const tile = document.querySelector(`.tile[data-n="${p.pos}"]`);
   if (tile) {
@@ -716,7 +716,7 @@ async function backSteps(p, steps) {
     placeTokens();
     renderSidePlayers();
     sfx('back');
-    await sleep(125);
+    await sleep(150);
   }
   placeTokens();
 }

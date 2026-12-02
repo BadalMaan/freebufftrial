@@ -394,7 +394,10 @@ const HERO_BY_ID = HERO_LIST.reduce((map, hero) => { map[hero.id] = hero; return
    SCENE
    ══════════════════════════════════════════════════════════════ */
 const canvas = $('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+/* MSAA is expensive, and on a high-DPI screen the extra pixels already keep
+   the edges clean — so only ask for multisampling on a 1× display. */
+const MSAA = (window.devicePixelRatio || 1) < 1.5;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: MSAA, powerPreference: 'high-performance', stencil: false });
 const DPR_CAP = 1.5;
 let renderScale = 1;
 renderer.setPixelRatio(Math.min(DPR_CAP, window.devicePixelRatio || 1));
@@ -438,7 +441,7 @@ scene.add(new THREE.HemisphereLight('#e6f7ff', '#a6cf74', 1.0));
 const sun = new THREE.DirectionalLight('#fff3d2', 2.95);
 sun.position.set(-14, 24, 12);
 sun.castShadow = true;
-const shadowSize = (navigator.hardwareConcurrency || 4) <= 4 ? 1024 : 2048;
+const shadowSize = (navigator.hardwareConcurrency || 4) <= 4 ? 1024 : 1536;
 sun.shadow.mapSize.set(shadowSize, shadowSize);
 sun.shadow.camera.left = -24;
 sun.shadow.camera.right = 24;
