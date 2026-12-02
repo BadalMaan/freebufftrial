@@ -1815,6 +1815,9 @@ function setFacing(p, dir){
 /* At the start of a turn the racer stops: if the path forks, the player picks
    the way; a single open path is followed automatically. */
 let dirPick = null;
+/* One-shot: set when the player answers a fork, so the run actually leaves the
+   junction before the bar can ask again at the same cell. */
+let pickedHere = false;
 
 /* The fork bar: three buttons docked along the bottom, maze left visible. */
 function openDirChoice(p, exits, resume, opening){
@@ -1858,6 +1861,7 @@ function pickDirection(which){
   if (!exits.includes(dir)) return;
   if (p.history.length === 1) p.startChosen = true;
   dirPick = null;
+  pickedHere = true;
   $('dirBar').classList.remove('show');
   state.choosing = false;
   setFacing(p, dir);
@@ -1895,15 +1899,23 @@ function advanceRun(p){
   // Steps used up: hand over, and ask the next path only when they set off.
   if (budget <= 0){ endTurn(); return; }
 
-  if (choiceNeeded(p, exits)){ openDirChoice(p, exits, true); return; }
+  // The lane they just picked is settled for this cell. Without this the bar
+  // re-opened on the same three-lane junction forever, and since choosing
+  // keeps the game busy, RUN and the turn buttons never came back.
+  const justChosen = pickedHere;
+  pickedHere = false;
+
+  if (!justChosen && choiceNeeded(p, exits)){ openDirChoice(p, exits, true); return; }
 
   const go = autoDir(p, exits);
   if (go !== p.dir) setFacing(p, go);
 
   const cells = forwardCells(p, budget);
   if (!cells.length){
-    // A friendly bend: take it and keep running.
-    advanceRun(p);
+    // Hedge dead ahead with nowhere to step: pass the turn on rather than
+    // recursing into this same frame, which overflowed the stack and left
+    // every button disabled with no way back.
+    endTurn();
     return;
   }
 
