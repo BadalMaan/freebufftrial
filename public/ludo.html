@@ -189,7 +189,7 @@
   /* ══ characters on the board ═══════════════════════════ */
   #tokens { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
   .tok {
-    position: absolute; left: 0; top: 0; width: calc(var(--cr) * 1.95);
+    position: absolute; left: 0; top: 0; width: calc(var(--cr) * 1.7);
     transform: translate3d(-999px, -999px, 0) translate(-50%, -78%);
     transition: transform .12s cubic-bezier(.25, .9, .3, 1);
     will-change: transform; pointer-events: none;
@@ -197,7 +197,7 @@
   .tok.snap { transition: none; }
   .tok svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; overflow: visible; }
   .tok-base {
-    position: absolute; left: 50%; bottom: 3%; width: calc(var(--cr) * 1.62); height: calc(var(--cr) * .54);
+    position: absolute; left: 50%; bottom: 3%; width: calc(var(--cr) * 1.42); height: calc(var(--cr) * .48);
     border-radius: 50%; transform: translateX(-50%);
     background: var(--pc);
     box-shadow: 0 0 0 calc(var(--cr) * .09) rgba(255, 255, 255, .92), 0 calc(var(--cr) * .12) calc(var(--cr) * .3) rgba(30, 70, 40, .22);
@@ -344,7 +344,6 @@
         <button class="mini-btn on" data-count="2">2</button>
         <button class="mini-btn" data-count="3">3</button>
         <button class="mini-btn" data-count="4">4</button>
-        <button class="mini-btn" data-count="5">5</button>
       </div>
       <div class="players-head"><span>Dice</span><span>1 or 2 dice</span></div>
       <div class="dice-mode" id="diceMode">

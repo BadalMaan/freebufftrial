@@ -92,23 +92,46 @@ function heroSVG(idx) {
 }
 
 /* ── board constants ──────────────────────────────────────── */
+/* red · green · yellow · blue — the four classic quadrants */
 const PALETTE = [
-  { c: '#f2607a', d: '#c33f57', tint: '#ffe6ec' },
-  { c: '#3b8fe0', d: '#2566ab', tint: '#e2eefc' },
-  { c: '#34b678', d: '#1d8a55', tint: '#e1f6e9' },
-  { c: '#9a6bff', d: '#6f3fd6', tint: '#ede4ff' },
-  { c: '#f2a93b', d: '#c07d12', tint: '#fff1d9' }
+  { c: '#e9433f', d: '#b32a27', tint: '#ffe3e2' },
+  { c: '#2fa457', d: '#1c7a3d', tint: '#e2f7e7' },
+  { c: '#e8c02f', d: '#b8930f', tint: '#fdf5d5' },
+  { c: '#3b9ee6', d: '#2172b3', tint: '#e2f1fd' }
 ];
 
-const N_CELLS = 48;
-const RING_END = 23;      // last ring position on a player's own route
-const LANE_STEPS = 5;
-const HOME_POS = RING_END + LANE_STEPS + 1;   // 29
+/* the classic 15 x 15 ludo map, clockwise, 52 track squares */
+const RING_CELLS = [
+  [1, 6], [2, 6], [3, 6], [4, 6], [5, 6],
+  [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [6, 0],
+  [7, 0],
+  [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5],
+  [9, 6], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6],
+  [14, 7],
+  [14, 8], [13, 8], [12, 8], [11, 8], [10, 8], [9, 8],
+  [8, 9], [8, 10], [8, 11], [8, 12], [8, 13], [8, 14],
+  [7, 14],
+  [6, 14], [6, 13], [6, 12], [6, 11], [6, 10], [6, 9],
+  [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
+  [0, 7],
+  [0, 6]
+];
 
-const GATES = [0, 1, 2, 3, 4].map((i) => Math.round(((i + 0.5) / 5) * N_CELLS) % N_CELLS);
-const STARTS = GATES.map((g) => (g + 25) % N_CELLS);
-const PUNISH = new Set([2, 12, 22, 32, 42].filter((i) => !STARTS.includes(i) && !GATES.includes(i)));
-const BOOST = new Set([7, 17, 27, 41, 46].filter((i) => !STARTS.includes(i) && !GATES.includes(i)));
+/* each colour owns the five squares that lead from the track into the centre */
+const HOME_LANES = [
+  [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
+  [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],
+  [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
+  [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]]
+];
+const YARDS = [{ col: 0, row: 0 }, { col: 9, row: 0 }, { col: 9, row: 9 }, { col: 0, row: 9 }];
+const STARTS = [0, 13, 26, 39];
+
+const RING_END = 50;                 // last track square on a player's own route
+const HOME_POS = RING_END + 6;       // 56 — 51 track squares + 5 home squares + centre
+const PUNISH = new Set([5, 18, 31, 44]);
+const BOOST = new Set([9, 22, 35, 48]);
+const STARS = new Set([8, 21, 34, 47]);
 
 const state = {
   players: [],
@@ -129,146 +152,106 @@ let forcedDice = null;   // set by the automated checks only
 function computeLayout() {
   const board = $('#board');
   const w = board.clientWidth, h = board.clientHeight;
-  if (w < 60 || h < 60) return null;
-  const minD = Math.min(w, h);
-  const inset = Math.max(12, minD * 0.05);
-  const a = w / 2 - inset, b = h / 2 - inset;
-  const rad = Math.max(10, Math.min(minD * 0.16, a * 0.82, b * 0.82));
-  const C = { x: w / 2, y: h / 2 };
-
-  const segs = [];
-  const addLine = (x1, y1, x2, y2) => segs.push({
-    len: Math.hypot(x2 - x1, y2 - y1),
-    at: (u) => ({ x: x1 + (x2 - x1) * u, y: y1 + (y2 - y1) * u })
-  });
-  const addArc = (cx, cy, a0, a1) => segs.push({
-    len: Math.abs(a1 - a0) * rad,
-    at: (u) => { const A = a0 + (a1 - a0) * u; return { x: cx + Math.cos(A) * rad, y: cy + Math.sin(A) * rad }; }
-  });
-
-  addLine(a, -b + rad, a, b - rad);
-  addArc(a - rad, b - rad, 0, Math.PI / 2);
-  addLine(a - rad, b, -a + rad, b);
-  addArc(-a + rad, b - rad, Math.PI / 2, Math.PI);
-  addLine(-a, b - rad, -a, -b + rad);
-  addArc(-a + rad, -b + rad, Math.PI, Math.PI * 1.5);
-  addLine(-a + rad, -b, a - rad, -b);
-  addArc(a - rad, -b + rad, Math.PI * 1.5, Math.PI * 2);
-
-  const total = segs.reduce((s, g) => s + g.len, 0);
-  const at = (u) => {
-    let d = (((u % 1) + 1) % 1) * total;
-    for (let i = 0; i < segs.length; i++) {
-      const g = segs[i];
-      if (d <= g.len || i === segs.length - 1) {
-        const t = g.len ? Math.max(0, Math.min(1, d / g.len)) : 0;
-        const pt = g.at(t);
-        return { x: C.x + pt.x, y: C.y + pt.y };
-      }
-      d -= g.len;
-    }
-    return { x: C.x, y: C.y };
-  };
-
-  const ring = [];
-  for (let i = 0; i < N_CELLS; i++) ring.push(at(i / N_CELLS));
-  const cr = Math.max(7, (total / N_CELLS) * 0.42);
-
-  const R = Math.min(minD * 0.19, Math.min(a, b) * 0.66);
-  const padR = R * 0.33;
-  const gates = GATES.map((g) => ring[g]);
-  const padC = gates.map((g) => {
-    const dx = g.x - C.x, dy = g.y - C.y, len = Math.hypot(dx, dy) || 1;
-    return { x: C.x + (dx / len) * R * 0.55, y: C.y + (dy / len) * R * 0.55 };
-  });
-  const laneT = [0.20, 0.36, 0.52, 0.68, 0.84];
-  const lanes = gates.map((g, i) => laneT.map((t) => ({ x: g.x + (padC[i].x - g.x) * t, y: g.y + (padC[i].y - g.y) * t })));
+  if (w < 80 || h < 80) return null;
+  const size = Math.min(w, h) - Math.max(8, Math.min(w, h) * 0.02);
+  const cell = size / 15;
+  const ox = (w - size) / 2, oy = (h - size) / 2;
+  const at = (col, row) => ({ x: ox + (col + 0.5) * cell, y: oy + (row + 0.5) * cell });
 
   const paths = STARTS.map((s, i) => {
     const p = [];
-    for (let k = 0; k < RING_END + 1; k++) p.push(ring[(s + k) % N_CELLS]);
-    lanes[i].forEach((pt) => p.push(pt));
-    p.push(padC[i]);
+    for (let k = 0; k <= RING_END; k++) p.push(at(...RING_CELLS[(s + k) % RING_CELLS.length]));
+    HOME_LANES[i].forEach((c) => p.push(at(c[0], c[1])));
+    p.push(at(7, 7));
     return p;
   });
 
-  return { w, h, cr, C, R, padR, ring, gates, padC, lanes, path: paths };
+  return { w, h, size, cell, ox, oy, at, path: paths, cr: cell * 0.5 };
 }
 
 function ringIndexOf(plIdx, p) {
-  return p >= 0 && p <= RING_END ? (STARTS[plIdx] + p) % N_CELLS : -1;
+  return p >= 0 && p <= RING_END ? (STARTS[plIdx] + p) % RING_CELLS.length : -1;
 }
 
 /* ══ board art ════════════════════════════════════════════ */
+function starPath(cx, cy, r) {
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 ? r * 0.44 : r;
+    const A = -Math.PI / 2 + (i * Math.PI) / 5;
+    pts.push(`${(cx + Math.cos(A) * rad).toFixed(2)},${(cy + Math.sin(A) * rad).toFixed(2)}`);
+  }
+  return `<polygon points="${pts.join(' ')}" fill="none" stroke="#c6c0ad" stroke-width="${Math.max(1, r * 0.2)}" stroke-linejoin="round"/>`;
+}
+
 function paintBoard() {
   if (!L) return;
-  const { w, h, cr, C, R, padR, ring, gates, padC, lanes } = L;
+  const { w, h, cell, ox, oy } = L;
+  const X = (c) => ox + c * cell;
+  const Y = (r) => oy + r * cell;
+  const mid = (c, r) => ({ x: X(c) + cell / 2, y: Y(r) + cell / 2 });
   const out = [];
 
-  out.push(`<defs>
-    <radialGradient id="stone" cx="45%" cy="32%" r="72%">
-      <stop offset="0%" stop-color="#fffef8"/><stop offset="68%" stop-color="#f8f2e0"/><stop offset="100%" stop-color="#e8dfc4"/>
-    </radialGradient>
-    <radialGradient id="hub" cx="50%" cy="28%" r="85%">
-      <stop offset="0%" stop-color="#f4ffdd"/><stop offset="58%" stop-color="#dcf5b6"/><stop offset="100%" stop-color="#bfe697"/>
-    </radialGradient>
-  </defs>`);
+  out.push(`<defs><filter id="boardShadow" x="-15%" y="-15%" width="130%" height="130%">
+    <feDropShadow dx="0" dy="${cell * 0.12}" stdDeviation="${cell * 0.16}" flood-color="#3d5a35" flood-opacity=".22"/>
+  </filter></defs>`);
 
-  /* lawn flowers */
-  const deco = [
-    [0.14, 0.24, '#ffd05c'], [0.28, 0.12, '#ff9ec3'], [0.44, 0.08, '#ffffff'], [0.62, 0.12, '#c9a7ff'],
-    [0.82, 0.2, '#ffd05c'], [0.9, 0.46, '#ff9ec3'], [0.86, 0.78, '#ffffff'], [0.7, 0.9, '#ffd05c'],
-    [0.5, 0.94, '#c9a7ff'], [0.3, 0.9, '#ff9ec3'], [0.14, 0.7, '#ffffff'], [0.08, 0.46, '#ffd05c'],
-    [0.2, 0.56, '#ff9ec3'], [0.78, 0.58, '#ffffff']
-  ];
-  deco.forEach(([x, y, c]) => {
-    const px = x * w, py = y * h, r = Math.max(2, cr * 0.16);
-    out.push(`<g opacity=".55"><circle cx="${px}" cy="${py}" r="${r}" fill="${c}"/><circle cx="${px}" cy="${py}" r="${r * 2.1}" fill="${c}" opacity=".22"/></g>`);
-  });
+  /* the white plate the whole map sits on */
+  out.push(`<rect x="${X(0) - cell * 0.16}" y="${Y(0) - cell * 0.16}" width="${cell * 15.32}" height="${cell * 15.32}" rx="${cell * 0.42}" fill="#fffdf6" filter="url(#boardShadow)"/>`);
 
-  /* centre garden */
-  out.push(`<circle cx="${C.x}" cy="${C.y}" r="${R}" fill="url(#hub)" stroke="#b6dd8b" stroke-width="${Math.max(1.6, cr * 0.1)}"/>`);
-  out.push(`<circle cx="${C.x}" cy="${C.y}" r="${R * 0.88}" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="${Math.max(1, cr * 0.07)}" stroke-dasharray="${cr * 0.32} ${cr * 0.36}"/>`);
-  for (let i = 0; i < 8; i++) {
-    const A = (i / 8) * Math.PI * 2 + 0.4;
-    const gx = C.x + Math.cos(A) * R * 0.74, gy = C.y + Math.sin(A) * R * 0.74;
-    out.push(`<circle cx="${gx}" cy="${gy}" r="${Math.max(1.6, cr * 0.11)}" fill="#8fc96a" opacity=".65"/>`);
-  }
+  const sq = (c, r, fill, stroke, extra) =>
+    `<rect x="${X(c)}" y="${Y(r)}" width="${cell}" height="${cell}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.7, cell * 0.03)}"/>${extra || ''}`;
 
-  /* lanes: a soft coloured garden path under the stepping stones */
-  state.players.forEach((pl, i) => {
-    const g = gates[i];
-    const p = padC[i];
-    out.push(`<path d="M${g.x} ${g.y} L${p.x} ${p.y}" fill="none" stroke="${PALETTE[i].c}" stroke-opacity=".16" stroke-width="${cr * 1.45}" stroke-linecap="round"/>`);
-  });
-
-  /* the ring of stepping stones */
-  for (let i = 0; i < N_CELLS; i++) {
-    const p = ring[i];
-    const gi = GATES.indexOf(i);
-    const si = STARTS.indexOf(i);
-    let fill = 'url(#stone)', stroke = '#dbd1b2', sw = Math.max(1, cr * 0.08), icon = '';
-    if (si >= 0) { fill = PALETTE[si].tint; stroke = PALETTE[si].c; sw = Math.max(1.8, cr * 0.15); }
-    if (gi >= 0) { fill = PALETTE[gi].c; stroke = '#ffffff'; sw = Math.max(1.8, cr * 0.15); }
-    if (PUNISH.has(i)) { fill = '#ffe3d3'; stroke = '#e79a68'; icon = '🌀'; }
-    if (BOOST.has(i)) { fill = '#dcf2ff'; stroke = '#6cb9dd'; icon = '🚀'; }
-    out.push(`<circle cx="${p.x}" cy="${p.y}" r="${cr}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`);
-    if (icon) {
-      out.push(`<text x="${p.x}" y="${p.y + cr * 0.04}" font-size="${cr * 1.1}" text-anchor="middle" dominant-baseline="central">${icon}</text>`);
-    }
-  }
-
-  /* home lanes */
-  state.players.forEach((pl, i) => {
-    lanes[i].forEach((pt) => {
-      out.push(`<circle cx="${pt.x}" cy="${pt.y}" r="${cr * 1.02}" fill="${PALETTE[i].tint}" stroke="${PALETTE[i].c}" stroke-width="${Math.max(1.1, cr * 0.1)}" stroke-opacity=".85"/>`);
-      out.push(`<circle cx="${pt.x}" cy="${pt.y}" r="${cr * 0.28}" fill="${PALETTE[i].c}" opacity=".35"/>`);
+  /* the four yards with their pegs */
+  YARDS.forEach((yd, i) => {
+    const pal = PALETTE[i];
+    const x = X(yd.col), y = Y(yd.row), s = cell * 6;
+    out.push(`<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${cell * 0.5}" fill="${pal.c}"/>`);
+    out.push(`<rect x="${x + cell * 0.8}" y="${y + cell * 0.8}" width="${s - cell * 1.6}" height="${s - cell * 1.6}" rx="${cell * 0.4}" fill="#fffdf7" stroke="${pal.d}" stroke-width="${cell * 0.05}" stroke-opacity=".35"/>`);
+    [[2.05, 2.05], [3.95, 2.05], [2.05, 3.95], [3.95, 3.95]].forEach((peg) => {
+      const px = x + peg[0] * cell, py = y + peg[1] * cell;
+      const r = cell * 0.42;
+      /* the classic pin-shaped pegs, like the printed board */
+      out.push(`<path d="M${px} ${py + r} C${px - r * 0.85} ${py + r * 0.15} ${px - r} ${py - r * 0.25} ${px - r} ${py - r * 0.4} A${r} ${r} 0 1 1 ${px + r} ${py - r * 0.4} C${px + r} ${py - r * 0.25} ${px + r * 0.85} ${py + r * 0.15} ${px} ${py + r} Z" fill="${pal.c}" stroke="${pal.d}" stroke-width="${cell * 0.06}"/>`);
+      out.push(`<circle cx="${px}" cy="${py - r * 0.42}" r="${r * 0.5}" fill="#fffdf7"/>`);
+      out.push(`<circle cx="${px}" cy="${py - r * 0.42}" r="${r * 0.22}" fill="${pal.c}"/>`);
     });
-    const pad = padC[i];
-    out.push(`<circle cx="${pad.x}" cy="${pad.y}" r="${padR}" fill="${PALETTE[i].c}" stroke="#ffffff" stroke-width="${Math.max(2, padR * 0.16)}"/>`);
-    out.push(`<circle cx="${pad.x}" cy="${pad.y}" r="${padR * 0.72}" fill="none" stroke="#ffffff" stroke-opacity=".62" stroke-width="${Math.max(1, padR * 0.08)}" stroke-dasharray="${padR * 0.24} ${padR * 0.22}"/>`);
-    out.push(`<text x="${pad.x}" y="${pad.y + padR * 0.04}" font-size="${padR * 0.82}" text-anchor="middle" dominant-baseline="central">🏡</text>`);
   });
+
+  /* the 52 track squares */
+  RING_CELLS.forEach((pos, i) => {
+    const c = pos[0], r = pos[1];
+    const owner = STARTS.indexOf(i);
+    let fill = '#fffdf7', stroke = '#dad4c4', extra = '';
+    if (STARS.has(i)) fill = '#f7f5ec';
+    if (owner >= 0) { fill = PALETTE[owner].c; stroke = PALETTE[owner].d; }
+    if (STARS.has(i)) { const p = mid(c, r); extra += starPath(p.x, p.y, cell * 0.32); }
+    if (PUNISH.has(i)) { const p = mid(c, r); fill = '#ffe7d8'; stroke = '#e2a37c'; extra += `<text x="${p.x}" y="${p.y}" font-size="${cell * 0.58}" text-anchor="middle" dominant-baseline="central">🌀</text>`; }
+    if (BOOST.has(i)) { const p = mid(c, r); fill = '#ddf1ff'; stroke = '#8dc3e2'; extra += `<text x="${p.x}" y="${p.y}" font-size="${cell * 0.58}" text-anchor="middle" dominant-baseline="central">🚀</text>`; }
+    out.push(sq(c, r, fill, stroke, extra));
+  });
+
+  /* arrows pointing into each colour's home lane */
+  [[0, 7, 0], [7, 0, 90], [14, 7, 180], [7, 14, 270]].forEach((arrow) => {
+    const p = mid(arrow[0], arrow[1]);
+    const s = cell * 0.26;
+    out.push(`<g transform="translate(${p.x} ${p.y}) rotate(${arrow[2]})">
+      <path d="M${-s} ${-s} L${s * 0.6} 0 L${-s} ${s}" fill="none" stroke="#8e8878" stroke-width="${cell * 0.08}" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>`);
+  });
+
+  /* the home columns */
+  HOME_LANES.forEach((lane, i) => {
+    lane.forEach((c) => out.push(sq(c[0], c[1], PALETTE[i].c, PALETTE[i].d)));
+  });
+
+  /* centre, split into the four coloured triangles */
+  const x0 = X(6), y0 = Y(6), s3 = cell * 3, mx = x0 + s3 / 2, my = y0 + s3 / 2;
+  out.push(`<polygon points="${x0},${y0} ${x0 + s3},${y0} ${mx},${my}" fill="${PALETTE[1].c}"/>`);
+  out.push(`<polygon points="${x0 + s3},${y0} ${x0 + s3},${y0 + s3} ${mx},${my}" fill="${PALETTE[2].c}"/>`);
+  out.push(`<polygon points="${x0 + s3},${y0 + s3} ${x0},${y0 + s3} ${mx},${my}" fill="${PALETTE[3].c}"/>`);
+  out.push(`<polygon points="${x0},${y0 + s3} ${x0},${y0} ${mx},${my}" fill="${PALETTE[0].c}"/>`);
+  out.push(`<rect x="${x0}" y="${y0}" width="${s3}" height="${s3}" fill="none" stroke="#c6c0ad" stroke-width="${Math.max(0.8, cell * 0.04)}"/>`);
 
   $('#art').setAttribute('viewBox', `0 0 ${w} ${h}`);
   $('#art').setAttribute('preserveAspectRatio', 'xMidYMid meet');
