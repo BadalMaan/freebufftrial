@@ -103,6 +103,10 @@
   }
   .icon-btn:hover { transform: translateY(-1px); box-shadow: var(--sh-m); }
 
+  /* the board owns the screen while a game is running */
+  body.playing .topbar { display: none; }
+  body.playing #garden .cloud, body.playing #garden .butterfly { opacity: .35; }
+
   /* ══ setup ═════════════════════════════════════════════ */
   #setup { align-items: center; justify-content: center; padding: 6px 16px 24px; overflow-y: auto; }
   .setup-card {
@@ -162,50 +166,52 @@
   .start-btn:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--green-dk), 0 10px 18px -12px rgba(28, 140, 92, .7); }
 
   /* ══ play ══════════════════════════════════════════════ */
-  #play { gap: 10px; padding: 0 10px 10px; align-items: stretch; }
+  #play { position: relative; gap: 8px; padding: 8px; align-items: stretch; }
+  body.playing #play { padding: 4px; gap: 4px; }
   .board-wrap { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
-  .board-shell { position: relative; width: 100%; height: 100%; }
+  .board-shell { position: relative; flex: 0 0 auto; }
   .board-frame {
-    position: absolute; inset: 0; border-radius: 26px; padding: 8px;
+    position: absolute; inset: 0; border-radius: 24px; padding: 8px;
     background: linear-gradient(158deg, #fdf0d4 0%, #f2d9ac 42%, #e5c187 74%, #f6e2bb 100%);
     box-shadow:
       inset 0 0 0 2px #fff, inset 0 0 0 5px rgba(196, 156, 96, .35),
       inset 0 -8px 18px rgba(150, 112, 55, .28), 0 2px 0 #d8b57e,
-      0 30px 46px -14px rgba(58, 92, 46, .42);
+      0 22px 38px -16px rgba(58, 92, 46, .38);
   }
   .board-inner {
-    position: relative; width: 100%; height: 100%; border-radius: 19px; overflow: hidden;
-    background:
-      radial-gradient(120% 110% at 50% 0%, #f6fce9 0%, #e4f6cd 46%, #cfeaae 100%);
-    box-shadow: inset 0 0 0 1px rgba(120, 160, 90, .35), inset 0 2px 20px rgba(120, 160, 90, .18);
-  }
-  .board-inner::after {
-    content: ''; position: absolute; inset: 0; pointer-events: none;
-    background: repeating-linear-gradient(96deg, rgba(255, 255, 255, .14) 0 3px, rgba(255, 255, 255, 0) 3px 46px);
-    mix-blend-mode: soft-light;
+    position: relative; width: 100%; height: 100%; border-radius: 17px; overflow: hidden;
+    background: #fffdf6;
+    box-shadow: inset 0 0 0 1px rgba(120, 160, 90, .3);
   }
   #art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
   /* ══ characters on the board ═══════════════════════════ */
   #tokens { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
   .tok {
-    position: absolute; left: 0; top: 0; width: calc(var(--cr) * 1.7);
+    position: absolute; left: 0; top: 0; width: calc(var(--cr) * 1.56);
     transform: translate3d(-999px, -999px, 0) translate(-50%, -78%);
-    transition: transform .12s cubic-bezier(.25, .9, .3, 1);
+    transition: transform .16s cubic-bezier(.3, .9, .35, 1);
     will-change: transform; pointer-events: none;
+    filter: drop-shadow(0 3px 4px rgba(30, 60, 35, .28));
   }
   .tok.snap { transition: none; }
   .tok svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; overflow: visible; }
   .tok-base {
-    position: absolute; left: 50%; bottom: 3%; width: calc(var(--cr) * 1.42); height: calc(var(--cr) * .48);
+    position: absolute; left: 50%; bottom: 2%; width: calc(var(--cr) * 1.3); height: calc(var(--cr) * .44);
     border-radius: 50%; transform: translateX(-50%);
     background: var(--pc);
-    box-shadow: 0 0 0 calc(var(--cr) * .09) rgba(255, 255, 255, .92), 0 calc(var(--cr) * .12) calc(var(--cr) * .3) rgba(30, 70, 40, .22);
+    box-shadow: 0 0 0 calc(var(--cr) * .09) rgba(255, 255, 255, .95), 0 calc(var(--cr) * .12) calc(var(--cr) * .3) rgba(30, 70, 40, .22);
   }
   .tok.can { pointer-events: auto; cursor: pointer; }
   .tok.can .tok-base { animation: seatPulse .9s ease-in-out infinite; }
   @keyframes seatPulse { 50% { box-shadow: 0 0 0 calc(var(--cr) * .16) rgba(255, 255, 255, 1), 0 0 0 calc(var(--cr) * .5) rgba(255, 236, 150, .55); } }
   .tok.lift { z-index: 5; }
+  .tok.foe { pointer-events: auto; cursor: crosshair; z-index: 6; }
+  .tok.foe .tok-base { background: #ff3f63; animation: foePulse .8s ease-in-out infinite; }
+  .tok.foe svg { filter: drop-shadow(0 0 6px rgba(255, 48, 86, .9)); }
+  @keyframes foePulse {
+    50% { box-shadow: 0 0 0 calc(var(--cr) * .18) #fff, 0 0 0 calc(var(--cr) * .58) rgba(255, 60, 100, .45); }
+  }
   .tok.hit svg { animation: hitSpin .55s ease-in-out; }
   @keyframes hitSpin {
     0% { filter: none; transform: none; }
@@ -222,10 +228,40 @@
   }
   .tok.home .tok-base { box-shadow: 0 0 0 calc(var(--cr) * .12) #fff, 0 0 0 calc(var(--cr) * .3) rgba(255, 226, 120, .9), 0 calc(var(--cr) * .14) calc(var(--cr) * .34) rgba(30, 70, 40, .3); }
 
+  /* running: legs swing and the body bounces instead of gliding */
+  .tok .lg { transform-box: fill-box; transform-origin: 50% 5%; }
+  .tok .ar { transform-box: fill-box; transform-origin: 50% 8%; }
+  .tok.run svg { animation: runBob .24s linear infinite; }
+  .tok.run .lg-a { animation: legSwing .24s linear infinite; }
+  .tok.run .lg-b { animation: legSwing .24s linear infinite reverse; }
+  .tok.run .ar-a { animation: armSwing .24s linear infinite reverse; }
+  .tok.run .ar-b { animation: armSwing .24s linear infinite; }
+  .tok.run .tok-base { opacity: .45; transform: translateX(-50%) scale(1.12); }
+  @keyframes legSwing { 0%, 100% { transform: rotate(-19deg); } 50% { transform: rotate(19deg); } }
+  @keyframes armSwing { 0%, 100% { transform: rotate(10deg); } 50% { transform: rotate(-10deg); } }
+  @keyframes runBob {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-7%) rotate(3deg); }
+  }
+
+  /* ══ superpower toast ══════════════════════════════════ */
+  .toast {
+    position: absolute; left: 50%; top: 12px; z-index: 9; pointer-events: none;
+    transform: translate(-50%, -14px); opacity: 0;
+    padding: 9px 18px; border-radius: 999px; white-space: nowrap;
+    font: 900 12.5px/1 'Outfit', sans-serif; letter-spacing: 1.6px; text-transform: uppercase;
+    background: linear-gradient(180deg, #f5ffe9, #dcf7c6); color: #1f6d3d;
+    box-shadow: 0 12px 26px -12px rgba(30, 70, 40, .7), inset 0 0 0 1px #fff;
+    transition: opacity .2s, transform .2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); animation: toastPop .42s cubic-bezier(.2, 1.5, .4, 1); }
+  .toast[data-kind="bad"] { background: linear-gradient(180deg, #fff0f0, #ffd7d7); color: #a3282c; }
+  @keyframes toastPop { 0% { transform: translate(-50%, 8px) scale(.86); } 100% { transform: translate(-50%, 0) scale(1); } }
+
   /* ══ side panel ════════════════════════════════════════ */
-  .panel { flex: 0 0 236px; display: flex; flex-direction: column; gap: 9px; min-height: 0; }
+  .panel { flex: 0 0 212px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
   .turn-card {
-    border-radius: 22px; padding: 12px 12px 14px; text-align: center;
+    border-radius: 20px; padding: 10px 10px 12px; text-align: center;
     background: linear-gradient(170deg, rgba(255, 255, 255, .98), rgba(250, 253, 244, .97));
     border: 1px solid #fff; box-shadow: var(--sh-m), inset 0 0 0 3px var(--tint, #eef7e4);
     position: relative; overflow: hidden;
@@ -234,46 +270,53 @@
     content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px;
     background: linear-gradient(90deg, var(--pc), var(--pc-d, var(--pc)));
   }
+  .tc-full {
+    position: absolute; right: 7px; top: 8px; width: 26px; height: 26px; border-radius: 9px;
+    border: 1px solid #eef4e4; background: rgba(255, 255, 255, .9); color: #6d8570;
+    display: grid; place-items: center; font-size: 12px; cursor: pointer; line-height: 1;
+    transition: transform .15s, box-shadow .15s, color .15s;
+  }
+  .tc-full:hover { transform: translateY(-1px); color: #2f7a4f; box-shadow: var(--sh-s); }
   .tc-label { font: 800 9px/1 'Outfit', sans-serif; letter-spacing: 2.2px; text-transform: uppercase; color: #9aae92; margin: 4px 0 8px; }
   .tc-avatar {
-    width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; display: grid; place-items: center;
+    width: 58px; height: 58px; margin: 0 auto 5px; border-radius: 50%; display: grid; place-items: center;
     background: radial-gradient(circle at 50% 30%, #fff, var(--tint, #eef7e4));
-    box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--pc), 0 10px 18px -10px rgba(40, 80, 50, .6);
-    padding: 6px 6px 0;
+    box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--pc), 0 10px 18px -10px rgba(40, 80, 50, .6);
+    padding: 5px 5px 0;
   }
   .tc-avatar svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 6px rgba(40, 80, 50, .25)); }
-  .tc-name { font: 900 19px/1.1 'Outfit', sans-serif; color: #24402e; margin-bottom: 10px; word-break: break-word; }
+  .tc-name { font: 900 17px/1.1 'Outfit', sans-serif; color: #24402e; margin-bottom: 8px; word-break: break-word; }
   .roll-btn {
-    width: 100%; cursor: pointer; border: 0; border-radius: 18px; padding: 12px 8px 11px;
+    width: 100%; cursor: pointer; border: 0; border-radius: 16px; padding: 10px 8px 9px;
     background: linear-gradient(180deg, var(--pc), var(--pc-d, var(--pc)));
     color: #fff; display: flex; flex-direction: column; align-items: center; gap: 1px;
     box-shadow: 0 5px 0 rgba(0, 0, 0, .22), 0 14px 22px -12px rgba(30, 70, 40, .8), inset 0 1px 0 rgba(255, 255, 255, .45);
     transition: transform .1s, box-shadow .1s, filter .15s;
   }
-  .roll-btn b { font: 900 30px/1 'Outfit', sans-serif; letter-spacing: 1px; text-shadow: 0 2px 0 rgba(0, 0, 0, .18); }
-  .roll-btn small { font: 800 10px/1 'Outfit', sans-serif; letter-spacing: 1.6px; text-transform: uppercase; opacity: .92; }
+  .roll-btn b { font: 900 27px/1 'Outfit', sans-serif; letter-spacing: 1px; text-shadow: 0 2px 0 rgba(0, 0, 0, .18); }
+  .roll-btn small { font: 800 9.5px/1 'Outfit', sans-serif; letter-spacing: 1.6px; text-transform: uppercase; opacity: .92; }
   .roll-btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, .22), 0 6px 12px -8px rgba(30, 70, 40, .7); }
   .roll-btn:disabled { cursor: default; filter: saturate(.55) brightness(.98); }
   .roll-btn.rolling b { animation: numFlip .12s linear infinite alternate; }
   @keyframes numFlip { from { transform: translateY(-3px) rotate(-6deg); } to { transform: translateY(3px) rotate(6deg); } }
 
   .players-box {
-    flex: 1 1 auto; min-height: 0; overflow-y: auto; border-radius: 20px; padding: 8px;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; border-radius: 18px; padding: 7px;
     background: linear-gradient(170deg, rgba(255, 255, 255, .96), rgba(250, 253, 244, .94));
     border: 1px solid #fff; box-shadow: var(--sh-s), inset 0 0 0 3px #f1f8e8;
-    display: flex; flex-direction: column; gap: 6px;
+    display: flex; flex-direction: column; gap: 5px;
   }
   .pl-row {
-    display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 13px;
+    display: flex; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 12px;
     background: #fff; border: 1px solid #eef5e5; transition: box-shadow .2s, transform .2s, background .2s;
   }
   .pl-row.turn { background: var(--tint); border-color: var(--pc); box-shadow: 0 0 0 2px var(--pc) inset; }
-  .pl-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--pc); flex: 0 0 auto; }
-  .pl-av { width: 24px; height: 28px; flex: 0 0 auto; }
+  .pl-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--pc); flex: 0 0 auto; }
+  .pl-av { width: 22px; height: 26px; flex: 0 0 auto; }
   .pl-av svg { width: 100%; height: 100%; display: block; }
-  .pl-name { flex: 1 1 auto; min-width: 0; font: 800 12.5px/1.1 'Outfit', sans-serif; color: #2c4636; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl-name { flex: 1 1 auto; min-width: 0; font: 800 12px/1.1 'Outfit', sans-serif; color: #2c4636; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pl-home { display: flex; gap: 2px; flex: 0 0 auto; }
-  .pl-home i { width: 9px; height: 9px; border-radius: 50%; background: #e7efdd; box-shadow: inset 0 0 0 1px #d2e0c4; }
+  .pl-home i { width: 8px; height: 8px; border-radius: 50%; background: #e7efdd; box-shadow: inset 0 0 0 1px #d2e0c4; }
   .pl-home i.done { background: var(--pc); box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px var(--pc); }
 
   /* ══ result ════════════════════════════════════════════ */
@@ -292,15 +335,16 @@
   .res-card button:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--green-dk); }
 
   @media (max-width: 900px) {
-    #play { flex-direction: column; padding: 0 8px 8px; }
-    .panel { flex: 0 0 auto; flex-direction: row; align-items: stretch; gap: 8px; }
-    .turn-card { flex: 0 0 150px; padding: 8px; }
-    .tc-avatar { width: 44px; height: 44px; }
-    .tc-name { font-size: 14px; margin-bottom: 6px; }
-    .roll-btn b { font-size: 22px; }
+    #play { flex-direction: column; padding: 6px; }
+    .panel { flex: 0 0 auto; flex-direction: row; align-items: stretch; gap: 7px; }
+    .turn-card { flex: 0 0 138px; padding: 7px; }
+    .tc-avatar { width: 40px; height: 40px; }
+    .tc-name { font-size: 13px; margin-bottom: 5px; }
+    .roll-btn b { font-size: 20px; }
     .players-box { flex: 1 1 auto; overflow-x: auto; }
     .game-title { margin-bottom: 12px; }
     .name-grid { grid-template-columns: 1fr; }
+    .toast { font-size: 10.5px; padding: 7px 12px; letter-spacing: 1px; }
   }
 </style>
 </head>
@@ -356,8 +400,8 @@
   </section>
 
   <section id="play" class="screen">
-    <div class="board-wrap">
-      <div class="board-shell">
+    <div class="board-wrap" id="boardWrap">
+      <div class="board-shell" id="boardShell">
         <div class="board-frame">
           <div class="board-inner" id="board">
             <svg id="art" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -368,6 +412,7 @@
     </div>
     <aside class="panel">
       <div class="turn-card" id="turnCard">
+        <button class="tc-full" id="btnFull2" aria-label="Full screen">⛶</button>
         <div class="tc-label">Now rolling</div>
         <div class="tc-avatar" id="turnAvatar"></div>
         <div class="tc-name" id="turnName">Player 1</div>
@@ -375,6 +420,7 @@
       </div>
       <div class="players-box" id="playersBox"></div>
     </aside>
+    <div class="toast" id="toast"><span id="toastTxt"></span></div>
   </section>
 </div>
 

@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════
    Ludo Garden — Global Punjabi Classes
-   2–5 players · 2 characters each · no safe cells ·
-   punisher stones throw you back, booster stones push you on
+   2–4 players · 2 characters each · classic 15 × 15 map
+   punisher / booster stones · superpower boxes · no safe cells
    ══════════════════════════════════════════════════════════ */
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -73,14 +73,22 @@ function heroSVG(idx) {
 
   return `<svg viewBox="0 0 44 58" aria-hidden="true">
     <ellipse cx="22" cy="54.6" rx="11.4" ry="3" fill="rgba(40,70,40,.26)"/>
-    <rect x="14.6" y="38.4" width="6.2" height="12.8" rx="3" fill="${h.pants}"/>
-    <rect x="23.2" y="38.4" width="6.2" height="12.8" rx="3" fill="${h.pants}"/>
-    <ellipse cx="17.6" cy="52" rx="4" ry="2.5" fill="${h.shoe}"/>
-    <ellipse cx="26.4" cy="52" rx="4" ry="2.5" fill="${h.shoe}"/>
-    <rect x="7.8" y="26.4" width="5.8" height="15" rx="2.9" fill="${h.cloth}" transform="rotate(9 10.7 26.4)"/>
-    <rect x="30.4" y="26.4" width="5.8" height="15" rx="2.9" fill="${h.cloth}" transform="rotate(-9 33.3 26.4)"/>
-    <circle cx="9.4" cy="42.6" r="2.9" fill="${h.skin}"/>
-    <circle cx="34.6" cy="42.6" r="2.9" fill="${h.skin}"/>
+    <g class="lg lg-a">
+      <rect x="14.6" y="38.4" width="6.2" height="12.8" rx="3" fill="${h.pants}"/>
+      <ellipse cx="17.6" cy="52" rx="4" ry="2.5" fill="${h.shoe}"/>
+    </g>
+    <g class="lg lg-b">
+      <rect x="23.2" y="38.4" width="6.2" height="12.8" rx="3" fill="${h.pants}"/>
+      <ellipse cx="26.4" cy="52" rx="4" ry="2.5" fill="${h.shoe}"/>
+    </g>
+    <g class="ar ar-a">
+      <rect x="7.8" y="26.4" width="5.8" height="15" rx="2.9" fill="${h.cloth}" transform="rotate(9 10.7 26.4)"/>
+      <circle cx="9.4" cy="42.6" r="2.9" fill="${h.skin}"/>
+    </g>
+    <g class="ar ar-b">
+      <rect x="30.4" y="26.4" width="5.8" height="15" rx="2.9" fill="${h.cloth}" transform="rotate(-9 33.3 26.4)"/>
+      <circle cx="34.6" cy="42.6" r="2.9" fill="${h.skin}"/>
+    </g>
     <path d="M13.4 26.6 q8.6 -3.2 17.2 0 l2.4 14 q-11 3.6 -22 0 z" fill="${h.cloth}"/>
     <path d="M22 24.6 q4.8 .4 8.6 2 l2.4 14 q-5.6 1.8 -11 2 z" fill="${h.dark}" opacity=".5"/>
     <path d="M15.6 28.4 q6.4 -2 12.8 0" stroke="#fff" stroke-width=".9" fill="none" opacity=".28"/>
@@ -131,16 +139,18 @@ const RING_END = 50;                 // last track square on a player's own rout
 const HOME_POS = RING_END + 6;       // 56 — 51 track squares + 5 home squares + centre
 const PUNISH = new Set([5, 18, 31, 44]);
 const BOOST = new Set([9, 22, 35, 48]);
-const STARS = new Set([8, 21, 34, 47]);
+const SUPER = new Set([8, 21, 34, 47]);   // superpower boxes
+const PUSH_STEPS = 6;
 
 const state = {
   players: [],
   turn: 0,
-  phase: 'idle',        // idle | roll | rolling | pick | moving | over
+  phase: 'idle',        // idle | roll | rolling | pick | moving | target | over
   diceCount: 1,
   sixStreak: 0,
   pending: 0,
   pendingSix: false,
+  targetExtra: false,
   started: false
 };
 
@@ -148,14 +158,32 @@ let L = null;
 let busy = false;
 let forcedDice = null;   // set by the automated checks only
 
+/* ══ toast ════════════════════════════════════════════════ */
+let toastTimer = 0;
+function toast(text, kind = 'good') {
+  const el = $('#toast');
+  if (!el) return;
+  $('#toastTxt').textContent = text;
+  el.dataset.kind = kind;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1700);
+}
+
 /* ══ geometry ═════════════════════════════════════════════ */
 function computeLayout() {
-  const board = $('#board');
-  const w = board.clientWidth, h = board.clientHeight;
-  if (w < 80 || h < 80) return null;
-  const size = Math.min(w, h) - Math.max(8, Math.min(w, h) * 0.02);
+  const wrap = $('#boardWrap'), shell = $('#boardShell');
+  if (!wrap || !shell) return null;
+  const aw = wrap.clientWidth, ah = wrap.clientHeight;
+  if (aw < 120 || ah < 120) return null;
+  const box = Math.floor(Math.min(aw, ah));
+  shell.style.width = `${box}px`;
+  shell.style.height = `${box}px`;
+  const size = box - 16;             // .board-frame keeps 8px of wooden edge
   const cell = size / 15;
-  const ox = (w - size) / 2, oy = (h - size) / 2;
+  const w = size, h = size, ox = 0, oy = 0;
   const at = (col, row) => ({ x: ox + (col + 0.5) * cell, y: oy + (row + 0.5) * cell });
 
   const paths = STARTS.map((s, i) => {
@@ -174,16 +202,6 @@ function ringIndexOf(plIdx, p) {
 }
 
 /* ══ board art ════════════════════════════════════════════ */
-function starPath(cx, cy, r) {
-  const pts = [];
-  for (let i = 0; i < 10; i++) {
-    const rad = i % 2 ? r * 0.44 : r;
-    const A = -Math.PI / 2 + (i * Math.PI) / 5;
-    pts.push(`${(cx + Math.cos(A) * rad).toFixed(2)},${(cy + Math.sin(A) * rad).toFixed(2)}`);
-  }
-  return `<polygon points="${pts.join(' ')}" fill="none" stroke="#c6c0ad" stroke-width="${Math.max(1, r * 0.2)}" stroke-linejoin="round"/>`;
-}
-
 function paintBoard() {
   if (!L) return;
   const { w, h, cell, ox, oy } = L;
@@ -192,29 +210,41 @@ function paintBoard() {
   const mid = (c, r) => ({ x: X(c) + cell / 2, y: Y(r) + cell / 2 });
   const out = [];
 
-  out.push(`<defs><filter id="boardShadow" x="-15%" y="-15%" width="130%" height="130%">
-    <feDropShadow dx="0" dy="${cell * 0.12}" stdDeviation="${cell * 0.16}" flood-color="#3d5a35" flood-opacity=".22"/>
-  </filter></defs>`);
+  out.push(`<defs>
+    <filter id="boardShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="${cell * 0.1}" stdDeviation="${cell * 0.18}" flood-color="#3d5a35" flood-opacity=".24"/>
+    </filter>
+    <filter id="supGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="0" stdDeviation="${cell * 0.1}" flood-color="#b98bea" flood-opacity=".75"/>
+    </filter>
+    <linearGradient id="supGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#ffd76e"/><stop offset="1" stop-color="#c79bf0"/>
+    </linearGradient>
+    <radialGradient id="centreGlow">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>`);
 
   /* the white plate the whole map sits on */
-  out.push(`<rect x="${X(0) - cell * 0.16}" y="${Y(0) - cell * 0.16}" width="${cell * 15.32}" height="${cell * 15.32}" rx="${cell * 0.42}" fill="#fffdf6" filter="url(#boardShadow)"/>`);
+  out.push(`<rect x="${X(0) - cell * 0.16}" y="${Y(0) - cell * 0.16}" width="${cell * 15.32}" height="${cell * 15.32}" rx="${cell * 0.36}" fill="#fffdf6" filter="url(#boardShadow)"/>`);
 
   const sq = (c, r, fill, stroke, extra) =>
-    `<rect x="${X(c)}" y="${Y(r)}" width="${cell}" height="${cell}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.7, cell * 0.03)}"/>${extra || ''}`;
+    `<rect x="${X(c)}" y="${Y(r)}" width="${cell}" height="${cell}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.7, cell * 0.028)}"/>${extra || ''}`;
 
-  /* the four yards with their pegs */
+  /* the four yards: a home plate with four glowing seats */
   YARDS.forEach((yd, i) => {
     const pal = PALETTE[i];
     const x = X(yd.col), y = Y(yd.row), s = cell * 6;
     out.push(`<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${cell * 0.5}" fill="${pal.c}"/>`);
-    out.push(`<rect x="${x + cell * 0.8}" y="${y + cell * 0.8}" width="${s - cell * 1.6}" height="${s - cell * 1.6}" rx="${cell * 0.4}" fill="#fffdf7" stroke="${pal.d}" stroke-width="${cell * 0.05}" stroke-opacity=".35"/>`);
-    [[2.05, 2.05], [3.95, 2.05], [2.05, 3.95], [3.95, 3.95]].forEach((peg) => {
-      const px = x + peg[0] * cell, py = y + peg[1] * cell;
-      const r = cell * 0.42;
-      /* the classic pin-shaped pegs, like the printed board */
-      out.push(`<path d="M${px} ${py + r} C${px - r * 0.85} ${py + r * 0.15} ${px - r} ${py - r * 0.25} ${px - r} ${py - r * 0.4} A${r} ${r} 0 1 1 ${px + r} ${py - r * 0.4} C${px + r} ${py - r * 0.25} ${px + r * 0.85} ${py + r * 0.15} ${px} ${py + r} Z" fill="${pal.c}" stroke="${pal.d}" stroke-width="${cell * 0.06}"/>`);
-      out.push(`<circle cx="${px}" cy="${py - r * 0.42}" r="${r * 0.5}" fill="#fffdf7"/>`);
-      out.push(`<circle cx="${px}" cy="${py - r * 0.42}" r="${r * 0.22}" fill="${pal.c}"/>`);
+    out.push(`<rect x="${x + cell * 0.45}" y="${y + cell * 0.45}" width="${s - cell * 0.9}" height="${s - cell * 0.9}" rx="${cell * 0.36}" fill="none" stroke="#fff" stroke-opacity=".24" stroke-width="${cell * 0.11}"/>`);
+    out.push(`<rect x="${x + cell * 0.85}" y="${y + cell * 0.85}" width="${s - cell * 1.7}" height="${s - cell * 1.7}" rx="${cell * 0.4}" fill="#fffdf7" stroke="${pal.d}" stroke-width="${cell * 0.05}" stroke-opacity=".3"/>`);
+    [[2.1, 2.1], [3.9, 2.1], [2.1, 3.9], [3.9, 3.9]].forEach((slot) => {
+      const px = x + slot[0] * cell, py = y + slot[1] * cell;
+      const rr = cell * 0.5;
+      out.push(`<circle cx="${px}" cy="${py}" r="${rr}" fill="${pal.tint}" stroke="${pal.d}" stroke-opacity=".42" stroke-width="${cell * 0.065}"/>`);
+      out.push(`<circle cx="${px}" cy="${py}" r="${rr * 0.7}" fill="${pal.c}" opacity=".2"/>`);
+      out.push(`<circle cx="${px}" cy="${py}" r="${rr * 0.3}" fill="${pal.c}" opacity=".62"/>`);
+      out.push(`<circle cx="${px - rr * 0.3}" cy="${py - rr * 0.36}" r="${rr * 0.16}" fill="#fff" opacity=".85"/>`);
     });
   });
 
@@ -222,12 +252,30 @@ function paintBoard() {
   RING_CELLS.forEach((pos, i) => {
     const c = pos[0], r = pos[1];
     const owner = STARTS.indexOf(i);
-    let fill = '#fffdf7', stroke = '#dad4c4', extra = '';
-    if (STARS.has(i)) fill = '#f7f5ec';
-    if (owner >= 0) { fill = PALETTE[owner].c; stroke = PALETTE[owner].d; }
-    if (STARS.has(i)) { const p = mid(c, r); extra += starPath(p.x, p.y, cell * 0.32); }
-    if (PUNISH.has(i)) { const p = mid(c, r); fill = '#ffe7d8'; stroke = '#e2a37c'; extra += `<text x="${p.x}" y="${p.y}" font-size="${cell * 0.58}" text-anchor="middle" dominant-baseline="central">🌀</text>`; }
-    if (BOOST.has(i)) { const p = mid(c, r); fill = '#ddf1ff'; stroke = '#8dc3e2'; extra += `<text x="${p.x}" y="${p.y}" font-size="${cell * 0.58}" text-anchor="middle" dominant-baseline="central">🚀</text>`; }
+    let fill = '#fffdf7', stroke = '#e4dece', extra = '';
+    if (owner >= 0) {
+      fill = PALETTE[owner].c;
+      stroke = PALETTE[owner].d;
+      const p = mid(c, r);
+      extra += `<circle cx="${p.x}" cy="${p.y}" r="${cell * 0.19}" fill="none" stroke="#fff" stroke-width="${cell * 0.06}" opacity=".8"/>`;
+    }
+    if (SUPER.has(i)) {
+      const p = mid(c, r);
+      fill = '#f8f2ff';
+      stroke = '#d7c2f2';
+      extra += `<rect x="${X(c) + cell * 0.08}" y="${Y(r) + cell * 0.08}" width="${cell * 0.84}" height="${cell * 0.84}" rx="${cell * 0.22}" fill="url(#supGrad)" stroke="#a678e0" stroke-width="${cell * 0.055}" filter="url(#supGlow)"/>`;
+      extra += `<text x="${p.x}" y="${p.y + cell * 0.02}" font-size="${cell * 0.5}" text-anchor="middle" dominant-baseline="central" fill="#5d3a86">⚡</text>`;
+    } else if (PUNISH.has(i)) {
+      const p = mid(c, r);
+      fill = '#ffe8db';
+      stroke = '#e5a880';
+      extra += `<text x="${p.x}" y="${p.y}" font-size="${cell * 0.55}" text-anchor="middle" dominant-baseline="central">🌀</text>`;
+    } else if (BOOST.has(i)) {
+      const p = mid(c, r);
+      fill = '#e1f3ff';
+      stroke = '#93c7e6';
+      extra += `<text x="${p.x}" y="${p.y}" font-size="${cell * 0.55}" text-anchor="middle" dominant-baseline="central">🚀</text>`;
+    }
     out.push(sq(c, r, fill, stroke, extra));
   });
 
@@ -236,13 +284,19 @@ function paintBoard() {
     const p = mid(arrow[0], arrow[1]);
     const s = cell * 0.26;
     out.push(`<g transform="translate(${p.x} ${p.y}) rotate(${arrow[2]})">
-      <path d="M${-s} ${-s} L${s * 0.6} 0 L${-s} ${s}" fill="none" stroke="#8e8878" stroke-width="${cell * 0.08}" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M${-s} ${-s} L${s * 0.6} 0 L${-s} ${s}" fill="none" stroke="#8e8878" stroke-width="${cell * 0.085}" stroke-linecap="round" stroke-linejoin="round"/>
     </g>`);
   });
 
-  /* the home columns */
+  /* the home columns, with faint chevrons running to the centre */
   HOME_LANES.forEach((lane, i) => {
-    lane.forEach((c) => out.push(sq(c[0], c[1], PALETTE[i].c, PALETTE[i].d)));
+    lane.forEach((c) => {
+      const p = mid(c[0], c[1]);
+      out.push(sq(c[0], c[1], PALETTE[i].c, PALETTE[i].d,
+        `<g transform="translate(${p.x} ${p.y}) rotate(${[0, 90, 180, 270][i]})" opacity=".6">
+          <path d="M${-cell * 0.15} ${-cell * 0.17} L${cell * 0.13} 0 L${-cell * 0.15} ${cell * 0.17}" fill="none" stroke="#fff" stroke-width="${cell * 0.07}" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>`));
+    });
   });
 
   /* centre, split into the four coloured triangles */
@@ -251,7 +305,11 @@ function paintBoard() {
   out.push(`<polygon points="${x0 + s3},${y0} ${x0 + s3},${y0 + s3} ${mx},${my}" fill="${PALETTE[2].c}"/>`);
   out.push(`<polygon points="${x0 + s3},${y0 + s3} ${x0},${y0 + s3} ${mx},${my}" fill="${PALETTE[3].c}"/>`);
   out.push(`<polygon points="${x0},${y0 + s3} ${x0},${y0} ${mx},${my}" fill="${PALETTE[0].c}"/>`);
+  out.push(`<circle cx="${mx}" cy="${my}" r="${cell * 1.1}" fill="url(#centreGlow)"/>`);
   out.push(`<rect x="${x0}" y="${y0}" width="${s3}" height="${s3}" fill="none" stroke="#c6c0ad" stroke-width="${Math.max(0.8, cell * 0.04)}"/>`);
+
+  /* crisp outer edge */
+  out.push(`<rect x="${X(0) - cell * 0.16}" y="${Y(0) - cell * 0.16}" width="${cell * 15.32}" height="${cell * 15.32}" rx="${cell * 0.36}" fill="none" stroke="#e7dfc9" stroke-width="${cell * 0.05}"/>`);
 
   $('#art').setAttribute('viewBox', `0 0 ${w} ${h}`);
   $('#art').setAttribute('preserveAspectRatio', 'xMidYMid meet');
@@ -287,8 +345,8 @@ function placeToken(pi, ti, snap) {
   const pos = L.path[pi][p];
   let dx = 0, dy = 0;
   if (pl.tokens[1 - ti] === p) {
-    dx = (ti === 0 ? -1 : 1) * L.cr * 0.5;
-    dy = (ti === 0 ? -1 : 1) * L.cr * 0.1;
+    dx = (ti === 0 ? -1 : 1) * L.cr * 0.58;
+    dy = (ti === 0 ? -1 : 1) * L.cr * 0.18;
   }
   if (snap) el.classList.add('snap');
   el.style.transform = `translate3d(${pos.x + dx}px, ${pos.y + dy}px, 0) translate(-50%, -78%)`;
@@ -322,6 +380,9 @@ function updateUI() {
   if (state.phase === 'roll') {
     $('#rollNum').textContent = 'ROLL';
     $('#rollSub').textContent = state.diceCount === 1 ? '1 die' : '2 dice';
+  } else if (state.phase === 'target') {
+    $('#rollNum').textContent = '⚡';
+    $('#rollSub').textContent = 'tap a foe';
   }
 
   $('#playersBox').innerHTML = state.players.map((p, i) => {
@@ -334,11 +395,26 @@ function updateUI() {
     </div>`;
   }).join('');
 
-  $$('.tok').forEach((el) => el.classList.remove('can'));
+  $$('.tok').forEach((el) => el.classList.remove('can', 'foe'));
   if (state.phase === 'pick') {
     pl.tokens.forEach((p, ti) => { if (p < HOME_POS) pl.els[ti].classList.add('can'); });
   }
+  if (state.phase === 'target') {
+    powerTargets(state.turn).forEach((t) => state.players[t.oi].els[t.ti].classList.add('foe'));
+  }
   state.players.forEach((p, i) => p.tokens.forEach((v, ti) => p.els[ti] && p.els[ti].classList.toggle('lift', i === state.turn)));
+}
+
+/* the opponents a push power can reach */
+function powerTargets(pi) {
+  const out = [];
+  state.players.forEach((op, oi) => {
+    if (oi === pi) return;
+    op.tokens.forEach((p, ti) => {
+      if (p > 0 && p <= RING_END) out.push({ oi, ti });
+    });
+  });
+  return out;
 }
 
 /* ══ dice ════════════════════════════════════════════════ */
@@ -367,15 +443,15 @@ async function roll() {
   const movable = pl.tokens.map((p, ti) => ({ p, ti })).filter((o) => o.p < HOME_POS);
 
   if (!movable.length) {
-    await pause(320);
-    await endTurn({ six, captured: false });
+    await pause(300);
+    await afterMove({ captured: false, power: null, home: false }, six);
     busy = false;
     return;
   }
   if (movable.length === 1 || movable[0].p === movable[1].p) {
-    await pause(240);
+    await pause(220);
     const res = await moveToken(movable[0].ti, total);
-    await endTurn({ six, captured: res.captured });
+    await afterMove(res, six);
     busy = false;
     return;
   }
@@ -387,6 +463,10 @@ async function roll() {
 }
 
 function onTokenClick(pi, ti) {
+  if (state.phase === 'target') {
+    if (pi !== state.turn) pickTarget(pi, ti);
+    return;
+  }
   if (pi !== state.turn || state.phase !== 'pick') return;
   pickToken(ti);
 }
@@ -397,20 +477,62 @@ async function pickToken(ti) {
   const total = state.pending, six = state.pendingSix;
   state.phase = 'moving';
   const res = await moveToken(ti, total);
-  await endTurn({ six, captured: res.captured });
+  await afterMove(res, six);
+  busy = false;
+}
+
+/* ══ powers ══════════════════════════════════════════════ */
+async function beginPower(power, extra) {
+  const pi = state.turn;
+  if (power === 'again') {
+    toast('Superpower ⚡ Extra roll!', 'good');
+    await pause(420);
+    state.phase = 'roll';
+    updateUI();
+    return;
+  }
+  if (!powerTargets(pi).length) {
+    toast('No target ⚡ Roll again', 'good');
+    await pause(420);
+    state.phase = 'roll';
+    updateUI();
+    return;
+  }
+  state.targetExtra = Boolean(extra);
+  state.phase = 'target';
+  toast(`Power ⚡ tap a foe to push back ${PUSH_STEPS}`, 'good');
+  updateUI();
+}
+
+async function pickTarget(oi, ti) {
+  if (busy || state.phase !== 'target') return;
+  busy = true;
+  const extra = state.targetExtra;
+  state.phase = 'moving';
+  updateUI();
+  const op = state.players[oi];
+  const el = op.els[ti];
+  el.classList.add('foe-hit');
+  toast(`Pushed ${op.name} back ${PUSH_STEPS}! 💥`, 'bad');
+  await jump(oi, ti, -PUSH_STEPS);
+  el.classList.remove('foe-hit');
+  await finishTurn(extra);
   busy = false;
 }
 
 async function jump(pi, ti, delta) {
   const pl = state.players[pi];
   const to = Math.max(0, Math.min(HOME_POS, pl.tokens[ti] + delta));
-  const dir = to > pl.tokens[ti] ? 1 : -1;
-  pl.els[ti].classList.add('lift');
+  const dir = Math.sign(to - pl.tokens[ti]);
+  if (!dir) return;
+  const el = pl.els[ti];
+  el.classList.add('lift', 'run');
   while (pl.tokens[ti] !== to) {
     pl.tokens[ti] += dir;
     placeToken(pi, ti);
-    await sleep(SPEED * 0.72);
+    await sleep(Math.max(55, SPEED * 0.6));
   }
+  el.classList.remove('run');
 }
 
 function captureAt(pi, ring) {
@@ -428,6 +550,7 @@ function captureAt(pi, ring) {
       }
     });
   });
+  if (hit) toast('Captured! 💥', 'good');
   return hit;
 }
 
@@ -436,61 +559,92 @@ async function moveToken(ti, steps) {
   const pi = state.turn, pl = state.players[pi];
   const from = pl.tokens[ti];
   const target = Math.min(HOME_POS, from + steps);
-  pl.els[ti].classList.add('lift');
+  const el = pl.els[ti];
+  el.classList.add('lift', 'run');
 
   for (let p = from + 1; p <= target; p++) {
     pl.tokens[ti] = p;
     placeToken(pi, ti);
-    await sleep(SPEED);
+    await sleep(Math.max(68, SPEED * 0.9));
   }
+  el.classList.remove('run');
 
-  let captured = false;
+  const res = { captured: false, power: null, home: false };
+
   if (pl.tokens[ti] <= RING_END) {
-    captured = captureAt(pi, ringIndexOf(pi, pl.tokens[ti]));
+    res.captured = captureAt(pi, ringIndexOf(pi, pl.tokens[ti]));
   }
 
-  /* punisher / booster stone under the character */
+  /* punisher / booster / superpower box under the character */
   if (pl.tokens[ti] <= RING_END) {
     const r = ringIndexOf(pi, pl.tokens[ti]);
-    const el = pl.els[ti];
+    const pop = () => { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); };
     if (PUNISH.has(r)) {
-      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
-      await pause(150);
-      await jump(pi, ti, -rnd(1, 6));
+      const back = rnd(1, 6);
+      pop();
+      toast(`Punisher 🌀 back ${back}`, 'bad');
+      await pause(180);
+      await jump(pi, ti, -back);
     } else if (BOOST.has(r)) {
-      el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
-      await pause(150);
-      await jump(pi, ti, rnd(5, 11));
+      const on = rnd(5, 11);
+      pop();
+      toast(`Booster 🚀 ahead ${on}`, 'good');
+      await pause(180);
+      await jump(pi, ti, on);
+    } else if (SUPER.has(r)) {
+      res.power = Math.random() < 0.5 ? 'push' : 'again';
+      pop();
+      toast(res.power === 'push' ? `Superpower ⚡ push back ${PUSH_STEPS}` : 'Superpower ⚡ extra roll', 'good');
+      await pause(320);
     }
     if (pl.tokens[ti] <= RING_END) {
-      captured = captureAt(pi, ringIndexOf(pi, pl.tokens[ti])) || captured;
+      res.captured = captureAt(pi, ringIndexOf(pi, pl.tokens[ti])) || res.captured;
     }
   }
 
-  if (pl.tokens[ti] === HOME_POS) pl.els[ti].classList.add('home');
+  if (pl.tokens[ti] === HOME_POS) { el.classList.add('home'); res.home = true; }
   updateUI();
-  return { captured };
+  return res;
 }
 
-async function endTurn({ six, captured }) {
-  await pause(180);
+/* applies turn rules, home powers, double-six powers and superpower boxes */
+async function afterMove(res, six) {
   const pi = state.turn, pl = state.players[pi];
+  if (!pl) return;
   if (pl.tokens.filter((p) => p === HOME_POS).length >= 2) { finish(pi); return; }
 
-  let extra = Boolean(six || captured);
+  let extra = Boolean(six || res.captured);
+  let streakPower = false;
   if (six) {
     state.sixStreak += 1;
-    if (state.sixStreak >= 3) { state.sixStreak = 0; extra = false; }
+    if (state.sixStreak >= 3) {
+      state.sixStreak = 0;
+      extra = false;
+      toast('Three sixes — turn lost', 'bad');
+      await pause(320);
+    } else if (state.sixStreak === 2) {
+      streakPower = true;
+    }
   } else {
     state.sixStreak = 0;
   }
 
-  if (extra) {
-    state.phase = 'roll';
-    updateUI();
-    return;
-  }
+  let power = res.power;
+  if (res.home) { toast('Home! ⚡ power earned', 'good'); power = 'push'; }
+  else if (streakPower) { toast('Double six! ⚡ power earned', 'good'); power = 'push'; }
+  if (power) { await beginPower(power, extra); return; }
+
+  await finishTurn(extra);
+}
+
+async function finishTurn(extra) {
+  await pause(170);
+  const pi = state.turn, pl = state.players[pi];
+  if (!pl) return;
+  if (pl.tokens.filter((p) => p === HOME_POS).length >= 2) { finish(pi); return; }
+  if (extra) { state.phase = 'roll'; updateUI(); return; }
   state.turn = (state.turn + 1) % state.players.length;
+  state.sixStreak = 0;
   state.phase = 'roll';
   updateUI();
 }
@@ -534,13 +688,16 @@ function startGame() {
   state.turn = 0;
   state.phase = 'roll';
   state.sixStreak = 0;
+  state.targetExtra = false;
   state.started = true;
   busy = false;
   $('#result').classList.remove('show');
   $('#setup').classList.remove('active');
   $('#play').classList.add('active');
+  document.body.classList.add('playing');
   buildTokens();
   layoutAll(true);
+  requestAnimationFrame(() => { if (state.started) layoutAll(true); });
   updateUI();
 }
 
@@ -548,6 +705,7 @@ function backToSetup() {
   state.players = [];
   state.phase = 'idle';
   state.started = false;
+  document.body.classList.remove('playing');
   $('#result').classList.remove('show');
   $('#play').classList.remove('active');
   $('#setup').classList.add('active');
@@ -573,13 +731,16 @@ $$('#diceMode .mini-btn').forEach((btn) => {
   });
 });
 
+function toggleFull() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  else document.exitFullscreen?.().catch(() => {});
+}
+
 $('#btnStart').addEventListener('click', startGame);
 $('#btnRoll').addEventListener('click', () => { if (state.phase === 'roll') roll(); });
 $('#btnAgain').addEventListener('click', backToSetup);
-$('#btnFull').addEventListener('click', () => {
-  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
-  else document.exitFullscreen?.().catch(() => {});
-});
+$('#btnFull').addEventListener('click', toggleFull);
+$('#btnFull2')?.addEventListener('click', toggleFull);
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && state.phase === 'roll') { e.preventDefault(); roll(); }
 });
@@ -590,6 +751,12 @@ const relayout = () => {
   rzTimer = setTimeout(() => { if (state.started && L) layoutAll(false); }, 120);
 };
 window.addEventListener('resize', relayout);
+
+/* the board re-measures itself whenever its slot changes size */
+if (window.ResizeObserver) {
+  const wrap = $('#boardWrap');
+  if (wrap) new ResizeObserver(() => { if (state.started && L) layoutAll(false); }).observe(wrap);
+}
 
 /* ── boot ───────────────────────────────────────────────── */
 try {
@@ -607,8 +774,13 @@ window.ludoInternals = {
   state,
   roll,
   pickToken,
+  pickTarget,
   startGame,
   layoutAll,
+  powerTargets,
+  afterMove,
+  finishTurn,
+  toast,
   setSpeed: (ms) => { SPEED = ms; },
   forceDice: (vals) => { forcedDice = vals; }
 };
