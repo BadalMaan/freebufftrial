@@ -11,241 +11,179 @@
 <link rel="modulepreload" href="/sky-bridge.js" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Gurmukhi:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Inter:wght@600;700;800;900&family=Noto+Sans+Gurmukhi:wght@700&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{height:100%}
   body{
-    margin:0;overflow:hidden;color:#0d2436;
+    margin:0;overflow:hidden;color:#0d2436;background:#8fd7ff;
     font-family:'Inter',system-ui,-apple-system,sans-serif;
-    background:#bfe6ff;
   }
   #app{position:fixed;inset:0;isolation:isolate}
   #scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+  .vig{position:absolute;inset:0;pointer-events:none;z-index:1;
+    background:radial-gradient(115% 95% at 50% 42%,rgba(0,0,0,0) 52%,rgba(9,44,86,.26) 100%)}
 
   /* ── HUD ───────────────────────────────────────────── */
   .hud{
-    position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
-    padding:clamp(8px,1.4vw,16px);pointer-events:none;
-    opacity:0;transform:translateY(-6px);transition:opacity .28s ease,transform .28s ease;
+    position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:space-between;
+    padding:clamp(8px,1.3vw,15px);pointer-events:none;
+    opacity:0;transition:opacity .3s ease;
   }
-  .hud.on{opacity:1;transform:none}
-  .hud-bar{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+  .hud.on{opacity:1}
+  .hud-bar{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
   .hud-btn{
-    pointer-events:auto;border:1px solid rgba(12,48,74,.14);background:rgba(255,255,255,.86);
-    color:#0d2c45;font:800 11px 'Inter',sans-serif;letter-spacing:.6px;
-    padding:9px 13px;border-radius:11px;cursor:pointer;backdrop-filter:blur(8px);
-    box-shadow:0 6px 18px rgba(14,52,84,.14);transition:.16s ease;
+    pointer-events:auto;border:0;cursor:pointer;color:#fff;
+    background:linear-gradient(#67cdff,#2f9fe6);border-radius:14px;padding:9px 14px 10px;
+    font:800 12px 'Baloo 2',sans-serif;letter-spacing:.4px;
+    box-shadow:0 4px 0 #1c78b6,0 9px 18px rgba(12,60,102,.28);
+    transition:transform .12s ease,box-shadow .12s ease;
   }
-  .hud-btn:hover{background:#fff;transform:translateY(-1px)}
+  .hud-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1c78b6,0 4px 10px rgba(12,60,102,.28)}
   .phase{
-    align-self:flex-start;pointer-events:none;
-    border-radius:11px;padding:9px 14px;
-    background:rgba(11,42,66,.78);color:#eaf8ff;
-    font:700 10px 'Chakra Petch',sans-serif;letter-spacing:1.7px;
-    box-shadow:0 8px 22px rgba(6,28,48,.25);backdrop-filter:blur(6px);
+    border-radius:14px;padding:9px 15px;color:#fff;
+    background:linear-gradient(#ff9d3c,#f9771f);
+    font:800 12px 'Baloo 2',sans-serif;letter-spacing:.7px;
+    box-shadow:0 4px 0 #c2540c,0 9px 18px rgba(150,60,0,.25);
   }
-  .players{display:flex;gap:7px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;max-width:68%}
+  .players{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;max-width:70%}
   .pcard{
-    display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:11px;
-    background:rgba(255,255,255,.86);border:1px solid rgba(12,48,74,.12);
-    box-shadow:0 5px 14px rgba(14,52,84,.12);backdrop-filter:blur(8px);
-    font-size:11px;font-weight:800;color:#12334c;transition:.18s ease;
+    display:flex;align-items:center;gap:5px;padding:5px 9px 6px;border-radius:12px;
+    background:rgba(255,255,255,.92);border:2px solid rgba(255,255,255,.9);
+    box-shadow:0 4px 0 rgba(120,170,210,.55);font-size:11px;font-weight:800;color:#123a58;
+    transition:.18s ease;
   }
-  .pcard .dot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.8) inset}
-  .pcard .hearts{display:flex;gap:1px;font-size:11px;line-height:1}
-  .pcard .hearts i{font-style:normal;color:#d5e2ec;transition:.2s}
-  .pcard .hearts i.on{color:#ff5468;text-shadow:0 1px 4px rgba(255,84,104,.5)}
-  .pcard.turn{background:#fffdf1;border-color:#f3bb42;box-shadow:0 0 0 2px #f8d479,0 8px 20px rgba(190,128,10,.24);transform:translateY(-2px)}
-  .pcard.out{opacity:.42;filter:grayscale(.7)}
-  .pcard.across .hearts{opacity:.55}
-  .pcard .tag{font-size:8px;letter-spacing:.7px;font-weight:900;color:#2c9a76}
+  .pcard .dot{width:9px;height:9px;border-radius:50%}
+  .pcard .hearts{display:flex;gap:1px;font-size:10.5px;line-height:1}
+  .pcard .hearts i{font-style:normal;color:#cddfeb}
+  .pcard .hearts i.on{color:#ff4d6a;text-shadow:0 1px 3px rgba(255,77,106,.45)}
+  .pcard.turn{background:#fffbe8;border-color:#ffd23d;box-shadow:0 4px 0 #e8a900,0 0 0 3px #ffe27a}
+  .pcard.turn b{color:#8a5a00}
+  .pcard.out{opacity:.4;filter:grayscale(.8)}
+  .pcard .tag{font-size:8px;letter-spacing:.6px;font-weight:900;color:#25a06b}
   .pcard.out .tag{color:#c0504d}
 
-  .mid{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;justify-content:center;min-height:0}
+  .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:8px}
   .banner{
-    pointer-events:none;opacity:0;transform:scale(.9) translateY(8px);
-    padding:11px 20px;border-radius:14px;text-align:center;
-    font:700 clamp(13px,2.1vw,18px)/1.25 'Chakra Petch',sans-serif;letter-spacing:.9px;
-    background:rgba(10,38,60,.86);color:#f2fbff;
-    box-shadow:0 14px 40px rgba(8,32,54,.35);backdrop-filter:blur(8px);
-    transition:opacity .2s ease,transform .24s cubic-bezier(.2,1.5,.5,1);
-    max-width:min(680px,92vw);
+    opacity:0;transform:scale(.86) translateY(10px);
+    padding:11px 22px 13px;border-radius:18px;text-align:center;color:#fff;
+    font:800 clamp(15px,2.3vw,21px)/1.2 'Baloo 2',sans-serif;letter-spacing:.5px;
+    background:linear-gradient(#4fc3f7,#1f8fd8);
+    box-shadow:0 6px 0 rgba(0,0,0,.18),0 16px 34px rgba(6,40,70,.32);
+    transition:opacity .18s ease,transform .22s cubic-bezier(.2,1.6,.5,1);
+    max-width:min(620px,92vw);text-shadow:0 2px 4px rgba(0,20,40,.28);
   }
   .banner.show{opacity:1;transform:none}
-  .banner.good{background:linear-gradient(120deg,#0f7d5b,#18a97a);box-shadow:0 14px 40px rgba(12,110,80,.4)}
-  .banner.bad{background:linear-gradient(120deg,#b3243a,#e0475f);box-shadow:0 14px 40px rgba(150,24,48,.4)}
-  .banner.info{background:linear-gradient(120deg,#1d5fa8,#2a8fd6);box-shadow:0 14px 40px rgba(18,72,130,.4)}
+  .banner.good{background:linear-gradient(#5ce08a,#22a862)}
+  .banner.bad{background:linear-gradient(#ff7188,#d92b49)}
+  .banner.info{background:linear-gradient(#5ec8ff,#1f8fd8)}
   .prompt{
-    pointer-events:none;margin:0 auto;padding:9px 16px;border-radius:12px;
-    background:rgba(255,255,255,.9);border:1px solid rgba(12,48,74,.12);
-    color:#123a58;font-size:clamp(11px,1.5vw,13px);font-weight:800;letter-spacing:.2px;
-    box-shadow:0 10px 26px rgba(14,52,84,.16);backdrop-filter:blur(8px);
-    text-align:center;max-width:min(680px,94vw);min-height:0;
-    transition:opacity .2s;opacity:0;
+    margin:0 auto;padding:10px 20px 12px;border-radius:16px;opacity:0;transition:opacity .2s;
+    background:rgba(255,255,255,.94);color:#0d3350;
+    font:800 clamp(13px,1.7vw,16px) 'Baloo 2',sans-serif;letter-spacing:.3px;
+    box-shadow:0 4px 0 rgba(140,185,220,.6),0 12px 26px rgba(14,52,84,.2);
+    text-align:center;
   }
   .prompt.on{opacity:1}
-  .prompt kbd{
-    display:inline-block;min-width:18px;padding:1px 5px;margin:0 1px;border-radius:5px;
-    background:#0d2c45;color:#fff;font:800 10px 'Inter',sans-serif;letter-spacing:0;
-  }
-  .prompt.warn{background:#fff4d6;border-color:#f0c55c;color:#7a4d02}
+  .prompt.warn{background:#fff4cf;color:#7a4d02;box-shadow:0 4px 0 #e8bd45}
 
   /* ── screens ───────────────────────────────────────── */
   .screen{
-    position:absolute;inset:0;display:none;place-items:center;
-    padding:16px;overflow-y:auto;
-    background:radial-gradient(120% 100% at 50% 0%,rgba(224,246,255,.72),rgba(180,224,250,.86) 60%,rgba(150,205,240,.92));
-    backdrop-filter:blur(3px);
+    position:absolute;inset:0;z-index:3;display:none;place-items:center;padding:14px;overflow-y:auto;
+    background:radial-gradient(120% 100% at 50% 0%,rgba(214,244,255,.55),rgba(150,214,250,.78) 65%,rgba(110,190,240,.9));
   }
   .screen.on{display:grid}
   .card{
-    width:min(680px,100%);margin:auto;
-    background:rgba(255,255,255,.95);
-    border:1px solid rgba(24,68,104,.14);border-radius:24px;
-    padding:clamp(16px,3vw,26px);
-    box-shadow:0 30px 70px rgba(12,52,88,.26),0 2px 0 rgba(255,255,255,.7) inset;
-    animation:cardIn .34s cubic-bezier(.2,1.3,.4,1) both;
+    width:min(520px,100%);margin:auto;padding:clamp(16px,3vw,24px);
+    background:rgba(255,255,255,.97);border-radius:28px;
+    border:4px solid #fff;
+    box-shadow:0 10px 0 rgba(110,175,220,.55),0 26px 60px rgba(10,60,100,.3);
+    animation:cardIn .3s cubic-bezier(.2,1.4,.4,1) both;
   }
-  @keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
-  .kicker{margin:0 0 4px;font-size:9.5px;font-weight:900;letter-spacing:2.4px;color:#2c8a9e;text-transform:uppercase}
-  h1{margin:0;font:700 clamp(28px,5vw,44px)/1 'Chakra Petch',sans-serif;letter-spacing:1px;color:#0c2f4a}
-  h2{margin:0;font:700 clamp(20px,3.4vw,28px)/1.1 'Chakra Petch',sans-serif;letter-spacing:.6px;color:#0c2f4a}
-  .sub{margin:8px 0 0;font-size:clamp(12px,1.6vw,13.5px);line-height:1.55;color:#4d6b83;font-weight:600}
-  .count-label{margin:16px 0 7px;font-size:9.5px;font-weight:900;letter-spacing:2px;color:#7b93a8}
-  .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  @keyframes cardIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+  .kicker{margin:0 0 2px;font-size:9px;font-weight:900;letter-spacing:2.2px;color:#2a9fd6;text-transform:uppercase}
+  h1{margin:0;font:800 clamp(30px,6vw,46px)/0.95 'Baloo 2',sans-serif;color:#123a58;letter-spacing:.5px}
+  .sub{margin:6px 0 0;font-size:12px;font-weight:700;color:#5c7d95}
+  .count-label{margin:14px 0 7px;font-size:9px;font-weight:900;letter-spacing:2px;color:#89a3b8}
+  .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .counts button{
-    padding:13px 4px;border-radius:13px;cursor:pointer;
-    border:2px solid #d9e8f3;background:#fff;color:#123a58;
-    font:700 16px 'Chakra Petch',sans-serif;letter-spacing:1px;
-    transition:.16s ease;
+    padding:12px 4px 13px;border:0;border-radius:16px;cursor:pointer;
+    background:#eef7fd;color:#2b5b7c;font:800 18px 'Baloo 2',sans-serif;
+    box-shadow:0 4px 0 #cfe6f4;transition:.14s ease;
   }
-  .counts button span{display:block;font:700 8.5px 'Inter',sans-serif;letter-spacing:1.2px;color:#8aa2b6;margin-top:2px}
-  .counts button:hover{border-color:#9ecfe8;transform:translateY(-1px)}
-  .counts button.sel{border-color:#1f8fd0;background:#eaf7ff;box-shadow:0 8px 20px rgba(31,143,208,.24)}
-  .counts button.sel span{color:#1f8fd0}
-  .roster{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 4px}
-  .roster .rc{
-    display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;
-    background:#f2f8fc;border:1px solid #e0edf6;font-size:11px;font-weight:800;color:#33556d;
-    transition:.18s ease;
-  }
-  .roster .rc .dot{width:10px;height:10px;border-radius:50%}
-  .roster .rc.off{opacity:.34}
+  .counts button span{display:block;font:800 8px 'Inter',sans-serif;letter-spacing:1px;color:#93aec2;margin-top:1px}
+  .counts button:active{transform:translateY(3px);box-shadow:0 1px 0 #cfe6f4}
+  .counts button.sel{background:linear-gradient(#ffe066,#ffc61a);color:#7a4c00;box-shadow:0 4px 0 #d99a00}
+  .counts button.sel span{color:#a06d00}
+  .roster{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+  .roster .rc{display:flex;align-items:center;gap:5px;padding:4px 9px 5px;border-radius:20px;background:#f2f9fe;font-size:10.5px;font-weight:800;color:#3d6480}
+  .roster .rc .dot{width:9px;height:9px;border-radius:50%}
+  .roster .rc.off{opacity:.3}
   .go{
-    width:100%;margin-top:16px;padding:15px;border:0;border-radius:15px;cursor:pointer;
-    background:linear-gradient(120deg,#1f8fd0,#28b5a0);color:#fff;
-    font:700 15px 'Chakra Petch',sans-serif;letter-spacing:1.6px;
-    box-shadow:0 10px 24px rgba(20,130,180,.34);
-    transition:.16s ease;
+    width:100%;margin-top:14px;padding:14px;border:0;border-radius:18px;cursor:pointer;color:#fff;
+    background:linear-gradient(#63e08b,#1fa85c);
+    font:800 19px 'Baloo 2',sans-serif;letter-spacing:.6px;
+    box-shadow:0 6px 0 #157e42,0 14px 26px rgba(20,120,70,.3);
+    text-shadow:0 2px 3px rgba(0,60,30,.3);transition:.14s ease;
   }
-  .go:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(20,130,180,.42)}
-  .go:active{transform:none}
-  .hint{margin:11px 0 0;font-size:10.5px;line-height:1.7;color:#8aa2b6;font-weight:700;text-align:center}
-  .hint kbd{display:inline-block;min-width:17px;padding:1px 5px;border-radius:5px;background:#e3eef7;color:#3c5f79;font:800 9.5px 'Inter',sans-serif}
-
-  /* ── path choice ───────────────────────────────────── */
-  .choose-card{pointer-events:auto}
-  .gates{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 6px}
-  .gate{
-    cursor:pointer;border:0;padding:0;border-radius:16px;overflow:hidden;
-    background:#eaf7ff;border:1px solid #cfe6f5;
-    display:flex;flex-direction:column;align-items:center;gap:2px;
-    color:#0d3a58;font:700 12px 'Chakra Petch',sans-serif;letter-spacing:1.4px;
-    padding-bottom:11px;
-    transition:.16s ease;
-  }
-  .gate .art{
-    width:100%;height:74px;display:grid;place-items:center;font-size:26px;
-    background:linear-gradient(180deg,#cfeaff,#f6fdff);
-    border-bottom:1px solid #d5e9f6;margin-bottom:7px;
-  }
-  .gate:hover{transform:translateY(-3px);border-color:#67c6ec;box-shadow:0 12px 26px rgba(24,120,170,.22)}
-  .gate:disabled{opacity:.45;cursor:default;transform:none}
-  .picks{display:flex;flex-direction:column;gap:6px;margin-top:14px}
-  .pickrow{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:800;color:#33556d}
-  .pickrow .chip{padding:3px 9px;border-radius:20px;color:#fff;font-size:10px;letter-spacing:.4px}
-  .pickrow.now{color:#0d2c45}
-  .pickrow.locked{color:#2c9a76}
+  .go:active{transform:translateY(4px);box-shadow:0 2px 0 #157e42,0 6px 14px rgba(20,120,70,.3)}
 
   /* ── result ────────────────────────────────────────── */
-  .result-card{text-align:center;width:min(520px,100%)}
-  .trophy{font-size:clamp(44px,9vw,64px);line-height:1;filter:drop-shadow(0 12px 20px rgba(220,160,20,.4));animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
-  @keyframes pop{from{transform:scale(.4) rotate(-14deg);opacity:0}to{transform:none;opacity:1}}
-  .res-sub{margin:6px 0 0;font-size:13px;font-weight:800;color:#4d6b83}
-  .res-rows{display:flex;flex-direction:column;gap:6px;margin:16px 0 4px;text-align:left}
-  .res-row{display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:11px;background:#f3f9fd;border:1px solid #e3eff7;font-size:11.5px;font-weight:800;color:#33556d}
-  .res-row b{margin-left:auto;font-weight:900;color:#0d2c45}
-  .res-row .dot{width:10px;height:10px;border-radius:50%}
-  .res-row.win{background:#fff8e2;border-color:#f2cf7e}
+  .result-card{text-align:center;width:min(420px,100%)}
+  .trophy{font-size:clamp(46px,10vw,64px);line-height:1;animation:pop .55s cubic-bezier(.2,1.7,.4,1) both}
+  @keyframes pop{from{transform:scale(.3) rotate(-16deg);opacity:0}to{transform:none;opacity:1}}
+  .res-sub{margin:2px 0 0;font-size:13px;font-weight:800;color:#5c7d95}
+  .res-rows{display:flex;flex-direction:column;gap:5px;margin:14px 0 2px;text-align:left}
+  .res-row{display:flex;align-items:center;gap:7px;padding:7px 11px;border-radius:12px;background:#f3f9fd;font-size:11.5px;font-weight:800;color:#3d6480}
+  .res-row b{margin-left:auto;font-weight:900;color:#123a58}
+  .res-row .dot{width:9px;height:9px;border-radius:50%}
+  .res-row.win{background:#fff8dd;box-shadow:inset 0 0 0 2px #ffd75e}
 
   @media (max-width:560px){
-    .players{gap:5px;max-width:100%;margin-left:0;order:3;flex-basis:100%;justify-content:flex-start}
-    .pcard{padding:5px 7px;font-size:10px;gap:4px}
-    .pcard .hearts{font-size:9.5px}
-    .hud-bar{gap:6px}
-    .phase{font-size:9px;letter-spacing:1.2px;padding:8px 10px}
-    .gate .art{height:56px;font-size:21px}
-    .card{border-radius:19px}
+    .players{gap:4px;max-width:100%;margin-left:0;order:3;flex-basis:100%;justify-content:flex-start}
+    .pcard{padding:4px 7px 5px;font-size:10px}
+    .pcard .hearts{font-size:9px}
+    .phase,.hud-btn{font-size:11px;padding:8px 11px 9px}
+    .card{right:0}
   }
   @media (max-height:520px){
-    .card{padding:12px 14px}
-    .roster{margin:7px 0 2px}
-    .count-label{margin:10px 0 6px}
-    .go{margin-top:10px;padding:12px}
-    .hint{display:none}
+    .card{padding:12px}
+    .go{margin-top:9px;padding:11px;font-size:17px}
   }
 </style>
 </head>
 <body>
 <div id="app">
   <canvas id="scene"></canvas>
+  <div class="vig"></div>
 
   <div class="hud" id="hud">
     <div class="hud-bar">
-      <button class="hud-btn" id="exit">← DASHBOARD</button>
+      <button class="hud-btn" id="exit">← BACK</button>
       <div class="phase" id="phase">BRIDGE</div>
       <div class="players" id="players"></div>
     </div>
-    <div class="mid">
-      <div class="banner" id="banner"></div>
-    </div>
+    <div class="mid"><div class="banner" id="banner"></div></div>
     <div class="prompt" id="prompt"></div>
   </div>
 
   <div class="screen on" id="home">
     <div class="card">
-      <p class="kicker">Global Punjabi Classes · 3D Sky Arena</p>
+      <p class="kicker">Global Punjabi Classes</p>
       <h1>SKY BRIDGE</h1>
-      <p class="sub">Square tiles float between two sky islands. Some hold, some fall. Three lives each — lose one and the turn passes to the next player. Cross the bridge, then pick one of three paths: only one leads home.</p>
-      <div class="count-label">HOW MANY PLAYERS?</div>
+      <p class="sub">Tap the safe tiles. 3 lives each.</p>
+      <div class="count-label">PLAYERS</div>
       <div class="counts" id="counts"></div>
       <div class="roster" id="roster"></div>
-      <button class="go" id="start">START THE RACE</button>
-      <p class="hint">Tap a tile to step on it, or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> · Up to 5 players on one screen.</p>
-    </div>
-  </div>
-
-  <div class="screen" id="choose">
-    <div class="card choose-card">
-      <p class="kicker">Phase 2 · Choose a path</p>
-      <h2 id="chooseWho">Pick a path</h2>
-      <p class="sub" id="chooseSub">All three paths look exactly the same. Only one of them reaches the home — nobody knows which.</p>
-      <div class="gates" id="gates">
-        <button class="gate" data-path="1"><span class="art">🌿</span>PATH 1</button>
-        <button class="gate" data-path="2"><span class="art">🌿</span>PATH 2</button>
-        <button class="gate" data-path="3"><span class="art">🌿</span>PATH 3</button>
-      </div>
-      <div class="picks" id="picks"></div>
+      <button class="go" id="start">LET'S GO!</button>
     </div>
   </div>
 
   <div class="screen" id="result">
     <div class="card result-card">
       <div class="trophy" id="resTrophy">🏆</div>
-      <p class="kicker" id="resKicker">Game over</p>
       <h1 id="resName">Pirate</h1>
-      <p class="res-sub" id="resSub">found the home path!</p>
+      <p class="res-sub" id="resSub">reached the home!</p>
       <div class="res-rows" id="resRows"></div>
       <button class="go" id="again">PLAY AGAIN</button>
     </div>
