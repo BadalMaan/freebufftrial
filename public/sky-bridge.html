@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Sky Bridge — Global Punjabi Classes</title>
+<script type="importmap">
+{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}
+</script>
+<link rel="modulepreload" href="/vendor/three.module.js" crossorigin />
+<link rel="modulepreload" href="/sky-bridge.js" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Gurmukhi:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;overflow:hidden;color:#0d2436;
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    background:#bfe6ff;
+  }
+  #app{position:fixed;inset:0;isolation:isolate}
+  #scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+
+  /* ── HUD ───────────────────────────────────────────── */
+  .hud{
+    position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+    padding:clamp(8px,1.4vw,16px);pointer-events:none;
+    opacity:0;transform:translateY(-6px);transition:opacity .28s ease,transform .28s ease;
+  }
+  .hud.on{opacity:1;transform:none}
+  .hud-bar{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+  .hud-btn{
+    pointer-events:auto;border:1px solid rgba(12,48,74,.14);background:rgba(255,255,255,.86);
+    color:#0d2c45;font:800 11px 'Inter',sans-serif;letter-spacing:.6px;
+    padding:9px 13px;border-radius:11px;cursor:pointer;backdrop-filter:blur(8px);
+    box-shadow:0 6px 18px rgba(14,52,84,.14);transition:.16s ease;
+  }
+  .hud-btn:hover{background:#fff;transform:translateY(-1px)}
+  .phase{
+    align-self:flex-start;pointer-events:none;
+    border-radius:11px;padding:9px 14px;
+    background:rgba(11,42,66,.78);color:#eaf8ff;
+    font:700 10px 'Chakra Petch',sans-serif;letter-spacing:1.7px;
+    box-shadow:0 8px 22px rgba(6,28,48,.25);backdrop-filter:blur(6px);
+  }
+  .players{display:flex;gap:7px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;max-width:68%}
+  .pcard{
+    display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:11px;
+    background:rgba(255,255,255,.86);border:1px solid rgba(12,48,74,.12);
+    box-shadow:0 5px 14px rgba(14,52,84,.12);backdrop-filter:blur(8px);
+    font-size:11px;font-weight:800;color:#12334c;transition:.18s ease;
+  }
+  .pcard .dot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.8) inset}
+  .pcard .hearts{display:flex;gap:1px;font-size:11px;line-height:1}
+  .pcard .hearts i{font-style:normal;color:#d5e2ec;transition:.2s}
+  .pcard .hearts i.on{color:#ff5468;text-shadow:0 1px 4px rgba(255,84,104,.5)}
+  .pcard.turn{background:#fffdf1;border-color:#f3bb42;box-shadow:0 0 0 2px #f8d479,0 8px 20px rgba(190,128,10,.24);transform:translateY(-2px)}
+  .pcard.out{opacity:.42;filter:grayscale(.7)}
+  .pcard.across .hearts{opacity:.55}
+  .pcard .tag{font-size:8px;letter-spacing:.7px;font-weight:900;color:#2c9a76}
+  .pcard.out .tag{color:#c0504d}
+
+  .mid{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;justify-content:center;min-height:0}
+  .banner{
+    pointer-events:none;opacity:0;transform:scale(.9) translateY(8px);
+    padding:11px 20px;border-radius:14px;text-align:center;
+    font:700 clamp(13px,2.1vw,18px)/1.25 'Chakra Petch',sans-serif;letter-spacing:.9px;
+    background:rgba(10,38,60,.86);color:#f2fbff;
+    box-shadow:0 14px 40px rgba(8,32,54,.35);backdrop-filter:blur(8px);
+    transition:opacity .2s ease,transform .24s cubic-bezier(.2,1.5,.5,1);
+    max-width:min(680px,92vw);
+  }
+  .banner.show{opacity:1;transform:none}
+  .banner.good{background:linear-gradient(120deg,#0f7d5b,#18a97a);box-shadow:0 14px 40px rgba(12,110,80,.4)}
+  .banner.bad{background:linear-gradient(120deg,#b3243a,#e0475f);box-shadow:0 14px 40px rgba(150,24,48,.4)}
+  .banner.info{background:linear-gradient(120deg,#1d5fa8,#2a8fd6);box-shadow:0 14px 40px rgba(18,72,130,.4)}
+  .prompt{
+    pointer-events:none;margin:0 auto;padding:9px 16px;border-radius:12px;
+    background:rgba(255,255,255,.9);border:1px solid rgba(12,48,74,.12);
+    color:#123a58;font-size:clamp(11px,1.5vw,13px);font-weight:800;letter-spacing:.2px;
+    box-shadow:0 10px 26px rgba(14,52,84,.16);backdrop-filter:blur(8px);
+    text-align:center;max-width:min(680px,94vw);min-height:0;
+    transition:opacity .2s;opacity:0;
+  }
+  .prompt.on{opacity:1}
+  .prompt kbd{
+    display:inline-block;min-width:18px;padding:1px 5px;margin:0 1px;border-radius:5px;
+    background:#0d2c45;color:#fff;font:800 10px 'Inter',sans-serif;letter-spacing:0;
+  }
+  .prompt.warn{background:#fff4d6;border-color:#f0c55c;color:#7a4d02}
+
+  /* ── screens ───────────────────────────────────────── */
+  .screen{
+    position:absolute;inset:0;display:none;place-items:center;
+    padding:16px;overflow-y:auto;
+    background:radial-gradient(120% 100% at 50% 0%,rgba(224,246,255,.72),rgba(180,224,250,.86) 60%,rgba(150,205,240,.92));
+    backdrop-filter:blur(3px);
+  }
+  .screen.on{display:grid}
+  .card{
+    width:min(680px,100%);margin:auto;
+    background:rgba(255,255,255,.95);
+    border:1px solid rgba(24,68,104,.14);border-radius:24px;
+    padding:clamp(16px,3vw,26px);
+    box-shadow:0 30px 70px rgba(12,52,88,.26),0 2px 0 rgba(255,255,255,.7) inset;
+    animation:cardIn .34s cubic-bezier(.2,1.3,.4,1) both;
+  }
+  @keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+  .kicker{margin:0 0 4px;font-size:9.5px;font-weight:900;letter-spacing:2.4px;color:#2c8a9e;text-transform:uppercase}
+  h1{margin:0;font:700 clamp(28px,5vw,44px)/1 'Chakra Petch',sans-serif;letter-spacing:1px;color:#0c2f4a}
+  h2{margin:0;font:700 clamp(20px,3.4vw,28px)/1.1 'Chakra Petch',sans-serif;letter-spacing:.6px;color:#0c2f4a}
+  .sub{margin:8px 0 0;font-size:clamp(12px,1.6vw,13.5px);line-height:1.55;color:#4d6b83;font-weight:600}
+  .count-label{margin:16px 0 7px;font-size:9.5px;font-weight:900;letter-spacing:2px;color:#7b93a8}
+  .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  .counts button{
+    padding:13px 4px;border-radius:13px;cursor:pointer;
+    border:2px solid #d9e8f3;background:#fff;color:#123a58;
+    font:700 16px 'Chakra Petch',sans-serif;letter-spacing:1px;
+    transition:.16s ease;
+  }
+  .counts button span{display:block;font:700 8.5px 'Inter',sans-serif;letter-spacing:1.2px;color:#8aa2b6;margin-top:2px}
+  .counts button:hover{border-color:#9ecfe8;transform:translateY(-1px)}
+  .counts button.sel{border-color:#1f8fd0;background:#eaf7ff;box-shadow:0 8px 20px rgba(31,143,208,.24)}
+  .counts button.sel span{color:#1f8fd0}
+  .roster{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 4px}
+  .roster .rc{
+    display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;
+    background:#f2f8fc;border:1px solid #e0edf6;font-size:11px;font-weight:800;color:#33556d;
+    transition:.18s ease;
+  }
+  .roster .rc .dot{width:10px;height:10px;border-radius:50%}
+  .roster .rc.off{opacity:.34}
+  .go{
+    width:100%;margin-top:16px;padding:15px;border:0;border-radius:15px;cursor:pointer;
+    background:linear-gradient(120deg,#1f8fd0,#28b5a0);color:#fff;
+    font:700 15px 'Chakra Petch',sans-serif;letter-spacing:1.6px;
+    box-shadow:0 10px 24px rgba(20,130,180,.34);
+    transition:.16s ease;
+  }
+  .go:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(20,130,180,.42)}
+  .go:active{transform:none}
+  .hint{margin:11px 0 0;font-size:10.5px;line-height:1.7;color:#8aa2b6;font-weight:700;text-align:center}
+  .hint kbd{display:inline-block;min-width:17px;padding:1px 5px;border-radius:5px;background:#e3eef7;color:#3c5f79;font:800 9.5px 'Inter',sans-serif}
+
+  /* ── path choice ───────────────────────────────────── */
+  .choose-card{pointer-events:auto}
+  .gates{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 6px}
+  .gate{
+    cursor:pointer;border:0;padding:0;border-radius:16px;overflow:hidden;
+    background:#eaf7ff;border:1px solid #cfe6f5;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    color:#0d3a58;font:700 12px 'Chakra Petch',sans-serif;letter-spacing:1.4px;
+    padding-bottom:11px;
+    transition:.16s ease;
+  }
+  .gate .art{
+    width:100%;height:74px;display:grid;place-items:center;font-size:26px;
+    background:linear-gradient(180deg,#cfeaff,#f6fdff);
+    border-bottom:1px solid #d5e9f6;margin-bottom:7px;
+  }
+  .gate:hover{transform:translateY(-3px);border-color:#67c6ec;box-shadow:0 12px 26px rgba(24,120,170,.22)}
+  .gate:disabled{opacity:.45;cursor:default;transform:none}
+  .picks{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+  .pickrow{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:800;color:#33556d}
+  .pickrow .chip{padding:3px 9px;border-radius:20px;color:#fff;font-size:10px;letter-spacing:.4px}
+  .pickrow.now{color:#0d2c45}
+  .pickrow.locked{color:#2c9a76}
+
+  /* ── result ────────────────────────────────────────── */
+  .result-card{text-align:center;width:min(520px,100%)}
+  .trophy{font-size:clamp(44px,9vw,64px);line-height:1;filter:drop-shadow(0 12px 20px rgba(220,160,20,.4));animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
+  @keyframes pop{from{transform:scale(.4) rotate(-14deg);opacity:0}to{transform:none;opacity:1}}
+  .res-sub{margin:6px 0 0;font-size:13px;font-weight:800;color:#4d6b83}
+  .res-rows{display:flex;flex-direction:column;gap:6px;margin:16px 0 4px;text-align:left}
+  .res-row{display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:11px;background:#f3f9fd;border:1px solid #e3eff7;font-size:11.5px;font-weight:800;color:#33556d}
+  .res-row b{margin-left:auto;font-weight:900;color:#0d2c45}
+  .res-row .dot{width:10px;height:10px;border-radius:50%}
+  .res-row.win{background:#fff8e2;border-color:#f2cf7e}
+
+  @media (max-width:560px){
+    .players{gap:5px;max-width:100%;margin-left:0;order:3;flex-basis:100%;justify-content:flex-start}
+    .pcard{padding:5px 7px;font-size:10px;gap:4px}
+    .pcard .hearts{font-size:9.5px}
+    .hud-bar{gap:6px}
+    .phase{font-size:9px;letter-spacing:1.2px;padding:8px 10px}
+    .gate .art{height:56px;font-size:21px}
+    .card{border-radius:19px}
+  }
+  @media (max-height:520px){
+    .card{padding:12px 14px}
+    .roster{margin:7px 0 2px}
+    .count-label{margin:10px 0 6px}
+    .go{margin-top:10px;padding:12px}
+    .hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+
+  <div class="hud" id="hud">
+    <div class="hud-bar">
+      <button class="hud-btn" id="exit">← DASHBOARD</button>
+      <div class="phase" id="phase">BRIDGE</div>
+      <div class="players" id="players"></div>
+    </div>
+    <div class="mid">
+      <div class="banner" id="banner"></div>
+    </div>
+    <div class="prompt" id="prompt"></div>
+  </div>
+
+  <div class="screen on" id="home">
+    <div class="card">
+      <p class="kicker">Global Punjabi Classes · 3D Sky Arena</p>
+      <h1>SKY BRIDGE</h1>
+      <p class="sub">Square tiles float between two sky islands. Some hold, some fall. Three lives each — lose one and the turn passes to the next player. Cross the bridge, then pick one of three paths: only one leads home.</p>
+      <div class="count-label">HOW MANY PLAYERS?</div>
+      <div class="counts" id="counts"></div>
+      <div class="roster" id="roster"></div>
+      <button class="go" id="start">START THE RACE</button>
+      <p class="hint">Tap a tile to step on it, or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> · Up to 5 players on one screen.</p>
+    </div>
+  </div>
+
+  <div class="screen" id="choose">
+    <div class="card choose-card">
+      <p class="kicker">Phase 2 · Choose a path</p>
+      <h2 id="chooseWho">Pick a path</h2>
+      <p class="sub" id="chooseSub">All three paths look exactly the same. Only one of them reaches the home — nobody knows which.</p>
+      <div class="gates" id="gates">
+        <button class="gate" data-path="1"><span class="art">🌿</span>PATH 1</button>
+        <button class="gate" data-path="2"><span class="art">🌿</span>PATH 2</button>
+        <button class="gate" data-path="3"><span class="art">🌿</span>PATH 3</button>
+      </div>
+      <div class="picks" id="picks"></div>
+    </div>
+  </div>
+
+  <div class="screen" id="result">
+    <div class="card result-card">
+      <div class="trophy" id="resTrophy">🏆</div>
+      <p class="kicker" id="resKicker">Game over</p>
+      <h1 id="resName">Pirate</h1>
+      <p class="res-sub" id="resSub">found the home path!</p>
+      <div class="res-rows" id="resRows"></div>
+      <button class="go" id="again">PLAY AGAIN</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="/sky-bridge.js"></script>
+</body>
+</html>

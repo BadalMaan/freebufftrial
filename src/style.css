@@ -1548,6 +1548,16 @@ body{background:var(--bg);color:var(--text)}
 .hide-shoot-poster.tow-photo{border-color:#f0a8a8;background:linear-gradient(118deg,#dbeafe 0 49%,#fee2e2 49% 100%)}
 .tow-art{position:absolute;inset:0;display:grid;place-items:center;font:800 27px/1.05 "Baloo 2",sans-serif;color:#7c2d12;letter-spacing:1px;text-shadow:0 5px 14px rgba(120,40,20,.25)}
 
+/* Sky Bridge poster (CSS art, no photo) */
+.hide-shoot-poster.sky-photo{border-color:#8fd0ee;background:linear-gradient(180deg,#7fcdf5 0%,#c4ebff 48%,#f6fcff 100%)}
+.sky-art{position:absolute;inset:0 0 76px;display:grid;grid-template-columns:repeat(3,24px);grid-auto-rows:24px;gap:6px;place-content:center;justify-content:center}
+.sky-art i{display:block;border-radius:5px;background:#fff;border:1px solid #a7d8ef;box-shadow:0 3px 0 #bfe4f5,0 8px 12px rgba(26,108,158,.18);animation:skyBob 2.6s ease-in-out infinite}
+.sky-art i:nth-child(2n){animation-delay:.45s}
+.sky-art i:nth-child(3n){animation-delay:.9s}
+.sky-art i.gone{opacity:.16;box-shadow:none;animation:none}
+@keyframes skyBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.hide-shoot-play.sky-play{background:#bdeaff;color:#0b3a58;box-shadow:0 3px 0 #6bb8de}
+
 /* Punjabi Word Hunt poster (CSS art, no photo) */
 .hide-shoot-poster.wh-photo{border-color:#8ed9ea;background:radial-gradient(120% 110% at 25% 0%,#fff8dc 0%,#e6fbff 55%,#efe4ff 100%)}
 .wh-art{position:absolute;inset:0;display:grid;place-items:center;font:800 33px/1.06 "Noto Sans Gurmukhi",sans-serif;color:#0e7490;letter-spacing:1px;text-shadow:0 6px 18px rgba(14,165,196,.28)}
