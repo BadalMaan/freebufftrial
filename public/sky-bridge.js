@@ -47,12 +47,13 @@ function roundRect(ctx, x, y, w, h, r){
 
 /* ── course layout ───────────────────────────────────────── */
 const COLS = 6;
-const LANE_X = [-3.2, 0, 3.2];
-const TILE_W = 3.0, TILE_H = 0.55, TILE_D = 3.0;
-const COL_Z = Array.from({ length: COLS }, (_, i) => -10.6 - i * 3.25);
+const LANE_STEP = 3.04;          /* tiles sit edge to edge, like stepping stones */
+const TILE_W = 2.98, TILE_H = 0.55, TILE_D = 2.98;
+const COL_Z = Array.from({ length: COLS }, (_, i) => -9.9 - i * 3.04);
 const START_R = 8.4;
-const FAR_Z = -41, FAR_R = 10.6;
-const START_ROW_Z = -3.2;
+const FAR_Z = -41, FAR_R = 13.0;
+const START_ROW_Z = -6.4;
+let LANE_X = [-LANE_STEP, 0, LANE_STEP];
 const CROSS_ROW_Z = -34.5;
 const LOOKOUT_Z = -37;
 const HOME_Z = -86, HOME_R = 11.5;
@@ -82,8 +83,8 @@ const HOME_LINKS = [
 ];
 
 /* ── candy bridge palette ────────────────────────────────── */
-const LANE_COLORS = ['#5ec8ff', '#8ce6a0', '#ff9fd2'];
-const LANE_TOPS = ['#a9ddff', '#b6f0c4', '#ffc2e0'];
+const LANE_COLORS = ['#5ec8ff', '#8ce6a0', '#ff9fd2', '#ffca5c', '#b79bff'];
+const LANE_TOPS = ['#a9ddff', '#b6f0c4', '#ffc2e0', '#ffe4a8', '#dcd0ff'];
 
 /* ── materials + geometry ────────────────────────────────── */
 const matCache = new Map();
@@ -413,7 +414,7 @@ const tileHits = [];
 function buildBridge(){
   for (let c = 0; c < COLS; c++){
     const row = [];
-    for (let l = 0; l < 3; l++){
+    for (let l = 0; l < LANE_X.length; l++){
       const group = new THREE.Group();
       group.position.set(LANE_X[l], 0, COL_Z[c]);
 
@@ -448,7 +449,7 @@ function buildBridge(){
 function shuffleBridge(){
   falling.length = 0;
   tiles.forEach((row, c) => {
-    const safeLane = Math.floor(Math.random() * 3);
+    const safeLane = Math.floor(Math.random() * LANE_X.length);
     row.forEach((t, l) => {
       t.safe = l === safeLane;
       t.fallen = false;
@@ -1142,11 +1143,14 @@ async function fallOffBridge(p, tile){
   renderCards();
 
   banner(p.lives > 0
-    ? `${p.name} fell! ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left`
-    : `${p.name} is out!`, 'bad', 1500);
+    ? `${p.name} fell — back to the start`
+    : `${p.name} is out!`, 'bad', 1600);
   await sleep(800);
 
   if (p.lives > 0){
+    /* a fall sends you right back to the start of the bridge */
+    p.step = 0;
+    p.lane = Math.floor(LANE_X.length / 2);
     const spot = spotFor(p, [p], 0);
     p.rig.root.rotation.set(0, 0, 0);
     p.rig.root.position.set(spot.x, 5.5, spot.z + 1.3);
@@ -1443,7 +1447,24 @@ function renderRoster(){
   ).join('');
 }
 
-function resetRound(){
+/* the bridge is as wide as the table: 3 lanes for 2–3 players, 4 for four, 5 for five */
+function rebuildBridge(lanes){
+  tiles.forEach((row) => row.forEach((t) => {
+    scene.remove(t.group);
+    t.mat.dispose();
+  }));
+  tiles.length = 0;
+  tileHits.length = 0;
+  falling.length = 0;
+
+  const n = clamp(Math.round(lanes), 3, 5);
+  LANE_X = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * LANE_STEP);
+  buildBridge();
+  shuffleBridge();
+}
+
+function resetRound(lanes){
+  if (lanes) rebuildBridge(lanes);
   shuffleBridge();
   gates.forEach((g) => { g.pickable = false; g.chosen = 0; });
   paths.forEach((path) => {
@@ -1465,7 +1486,7 @@ function startGame(){
     p.yaw = 0;
   });
 
-  resetRound();
+  resetRound(Math.max(3, state.count));
 
   hide('home');
   hide('result');
