@@ -154,16 +154,13 @@ const HERO_TALL = 1.46;                 // the astronaut — tallest racer on th
 const HEDGE_H = HERO_TALL * 0.95;       // walls stay just below the racers' heads, so everyone stays in view
 const RUN_SPEED = 4.6;       // world units per second
 
-/* The start plaza: one centre cell with three lanes leaving it — left, straight
-   and right — so the opening call of the race is a real fork, like the poster. */
-const START = { c: 3, r: 6, dir: 1 };
-/* Three gates, one in each corner the three opening lanes run toward. The
-   first racer to reach any of them wins, so every lane is a route to a win. */
-const GOALS = [
-  { c: SIZE - 2, r: 1 },
-  { c: SIZE - 2, r: SIZE - 2 },
-  { c: 1, r: 1 }
-];
+/* The line-up stands at the bottom middle, where three lanes leave it — left,
+   straight and right — so the opening call of the race is a real fork. All
+   three wander through the hedges and meet again at one gate in the top
+   middle, so every lane really is a route to a win. */
+const START = { c: (SIZE - 1) / 2, r: SIZE - 2, dir: 0 };
+const GOAL = { c: (SIZE - 1) / 2, r: 1 };
+const GOALS = [GOAL];
 
 function mulberry32(a){
   return function(){
@@ -204,13 +201,15 @@ function buildMaze(seed){
     stack.push({ c: pick.nc, r: pick.nr });
   }
 
-  // Open many dead ends so the map has loops — more than one way to the gate.
+  // No closed pockets: any lane that would end in a hedge gets one more way
+  // out, so the whole garden stays walkable and there is always another way on
+  // towards the gate instead of a single corridor you must retrace.
   for (let r = 1; r < SIZE - 1; r += 2){
     for (let c = 1; c < SIZE - 1; c += 2){
       if (grid[r][c] !== 0) continue;
       const exits = [[0, -1], [1, 0], [0, 1], [-1, 0]]
         .filter(([dc, dr]) => grid[r + dr] && grid[r + dr][c + dc] === 0);
-      if (exits.length !== 1 || rnd() < 0.9) continue;
+      if (exits.length !== 1) continue;
       const walls = [[0, -1], [1, 0], [0, 1], [-1, 0]]
         .map(([dc, dr]) => ({ c: c + dc, r: r + dr, nc: c + dc * 2, nr: r + dr * 2 }))
         .filter(w => w.nc > 0 && w.nc < SIZE - 1 && w.nr > 0 && w.nr < SIZE - 1 && grid[w.r][w.c] === 1);
@@ -219,54 +218,63 @@ function buildMaze(seed){
       grid[wall.r][wall.c] = 0;
     }
   }
-
-  // A few extra cross-links make long, open corridors.
-  const extra = 22 + Math.floor(rnd() * 10);
+  // And a handful of cross-links, so lanes loop round and every side of the
+  // garden can work its way to the gate.
+  const extra = 18 + Math.floor(rnd() * 10);
   for (let i = 0; i < extra; i++){
     const c = 1 + Math.floor(rnd() * (SIZE - 2));
     const r = 1 + Math.floor(rnd() * (SIZE - 2));
     if (grid[r][c] === 1 && ((c % 2 === 1) !== (r % 2 === 1))) grid[r][c] = 0;
   }
-  // The start always reads as a fork: one centre, three lanes, no fourth way.
+
   carveStartPlaza(grid);
-  // And every corner gate really has to be reachable from the line-up.
-  GOALS.forEach((g) => {
-    grid[g.r][g.c] = 0;
-    connectCell(grid, START, g);
-  });
+  carveGoalPlaza(grid);
+  // Each of the three opening lanes has to be able to reach the gate on its own,
+  // not by turning straight back through the plaza it just left.
+  startMouths().forEach((mouth) => connectLane(grid, mouth));
   return grid;
 }
 
-/* One centre cell with exactly three lanes leaving it — left, straight and
-   right — plus a little plaza so the racers fit side by side. The lanes are only
-   two cells long: past that the racetrack is the maze itself, so every new seed
-   really does lay out a different pattern instead of the same three corridors. */
+/* One centre cell at the bottom middle with exactly three lanes leaving it —
+   left, straight and right — so the opening call of the race is a real fork. */
 function carveStartPlaza(grid){
-  const inb = (c, r) => c > 0 && c < SIZE - 1 && r > 0 && r < SIZE - 1;
-  const openCell = (c, r) => { if (inb(c, r)) grid[r][c] = 0; };
+  const openCell = (c, r) => { if (grid[r] && grid[r][c] !== undefined) grid[r][c] = 0; };
   const { c, r, dir } = START;
-  const leftD = (dir + 3) % 4, rightD = (dir + 1) % 4;
-  const dc = DIRS[dir].dc, dr = DIRS[dir].dr;
-  const lc = DIRS[leftD].dc, lr = DIRS[leftD].dr;
-  const rc = DIRS[rightD].dc, rr = DIRS[rightD].dr;
-
-  // Centre, the three lane mouths, and the shoulders between them.
   openCell(c, r);
-  openCell(c + dc, r + dr);
-  openCell(c + lc, r + lr);
-  openCell(c + rc, r + rr);
-  openCell(c + dc + lc, r + dr + lr);
-  openCell(c + dc + rc, r + dr + rr);
-  [dir, leftD, rightD].forEach((d) => openCell(c + DIRS[d].dc * 2, r + DIRS[d].dr * 2));
+  [dir, (dir + 3) % 4, (dir + 1) % 4].forEach((d) => openCell(c + DIRS[d].dc, r + DIRS[d].dr));
+}
 
-  // Nothing behind the line-up, so only the three lanes leave the centre — but
-  // never wall the plaza shut if that cell is the only link to a whole wing.
-  const behind = { c: c - dc, r: r - dr };
-  if (inb(behind.c, behind.r)){
-    const before = reachableCount(grid, { c, r });
-    grid[behind.r][behind.c] = 1;
-    if (reachableCount(grid, { c, r }) < before) grid[behind.r][behind.c] = 0;
-  }
+/* The finish stands in the top middle, where three lanes come back together:
+   one from the left, one from below and one from the right. Every race has to
+   funnel through this gate, so all three opening paths meet at the same end. */
+function carveGoalPlaza(grid){
+  const openCell = (c, r) => { if (grid[r] && grid[r][c] !== undefined) grid[r][c] = 0; };
+  const { c, r } = GOAL;
+  openCell(c, r);
+  openCell(c - 1, r);
+  openCell(c + 1, r);
+  openCell(c, r + 1);
+}
+
+/* The three cells the opening lanes run into, in left / straight / right order. */
+function startMouths(){
+  const { c, r, dir } = START;
+  return [dir, (dir + 3) % 4, (dir + 1) % 4].map((d) => ({
+    c: c + DIRS[d].dc,
+    r: r + DIRS[d].dr
+  }));
+}
+
+/* Guarantee a lane can reach the gate with the start plaza treated as a hedge:
+   the fewest hedge gaps are opened until it gets through, then the plaza is
+   put back. So every opening call is a route of its own, never a U-turn. */
+function connectLane(grid, mouth){
+  const plaza = [{ c: START.c, r: START.r }, ...startMouths()]
+    .filter((k) => !(k.c === mouth.c && k.r === mouth.r));
+  const saved = plaza.map((k) => grid[k.r][k.c]);
+  plaza.forEach((k) => { grid[k.r][k.c] = 1; });
+  connectCell(grid, mouth, GOAL);
+  plaza.forEach((k, i) => { grid[k.r][k.c] = saved[i]; });
 }
 
 /* How many open cells can be walked to from a cell? */
@@ -804,9 +812,9 @@ function buildMazeMeshes(){
   if (!state.kids){
     const arrowTex = makeArrowTexture();
     [START.dir, (START.dir + 3) % 4, (START.dir + 1) % 4].forEach((d) => {
-      const at = cellPos(START.c + DIRS[d].dc, START.r + DIRS[d].dr);
-      const arrow = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.9, 1.75),
+              const at = cellPos(START.c + DIRS[d].dc, START.r + DIRS[d].dr);
+        const arrow = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.15, 2.1),
         new THREE.MeshBasicMaterial({ map: arrowTex, transparent: true, opacity: 0.8, depthWrite: false })
       );
       arrow.rotation.x = -Math.PI / 2;
@@ -1195,10 +1203,11 @@ function buildGateAt(g, index){
   const wood = new THREE.MeshStandardMaterial({ color: '#8a5a34', roughness: 0.8 });
 
   // Face the gate across the corridor the racers arrive from.
+  const fromBelow = isOpen(g.c, g.r + 1);
   const fromLeft = isOpen(g.c - 1, g.r);
   const gate = new THREE.Group();
   gate.position.set(goal.x, 0, goal.z);
-  gate.rotation.y = fromLeft ? Math.PI / 2 : 0;
+  gate.rotation.y = fromBelow ? 0 : (fromLeft ? Math.PI / 2 : 0);
   mazeGroup.add(gate);
 
   const postGeo = new THREE.CylinderGeometry(0.075, 0.095, 2.35, 10);
@@ -1282,7 +1291,7 @@ function buildGateAt(g, index){
   return glow;
 }
 
-/* Every gate stands in its own corner: three finishes, three ways to win. */
+/* One gate at the top middle: the three opening lanes all end at it. */
 function buildFinishGates(){
   finishGlow = [];
   (state.goals || []).forEach((g, i) => {
@@ -1719,7 +1728,13 @@ function startTurn(immediate){
     openDirChoice(p, exits, false, true);
     return;
   }
-  setHint(`<b>${escapeHTML(p.name)}</b> · tap RUN to answer & race`);
+  if (state.kids){
+    setHint(`<b>${escapeHTML(p.name)}</b> · tap RUN to answer & race`);
+  } else {
+    // The two steps were taken, so the next turn opens straight on its
+    // sentence: answer it and this racer gets the same two steps.
+    askQuestion();
+  }
   syncControls();
 }
 
@@ -1797,13 +1812,17 @@ function syncControls(){
 function exitDirs(p){
   const back = p.history.length > 1 ? p.history[p.history.length - 2] : null;
   const out = [];
+  let backDir = -1;
   for (let k = 0; k < 4; k++){
     const dc = DIRS[k].dc, dr = DIRS[k].dr;
     const c = p.c + dc, r = p.r + dr;
     if (!isOpen(c, r)) continue;
-    if (back && back.c === c && back.r === r) continue;
+    if (back && back.c === c && back.r === r){ backDir = k; continue; }
     out.push(k);
   }
+  // A hedge pocket is not a trap: the racer turns round and walks back out of
+  // it, spending the steps, rather than standing in it forever.
+  if (!out.length && !state.kids && backDir >= 0) out.push(backDir);
   return out;
 }
 
@@ -1867,9 +1886,10 @@ function pickDirection(which){
   setFacing(p, dir);
   updateMinimap();
   setHint(`<b>${escapeHTML(p.name)}</b> · ${which.toUpperCase()}`);
-  // A path call is steering, not standing still: the racer always runs a couple
-  // of steps down the lane they picked, so the tap visibly works.
-  state.moveBudget = Math.max(2, state.moveBudget || 0);
+  // A path call is steering, not a fresh turn: it spends the steps already
+  // left this turn, so a player can never keep choosing and walking forever.
+  // Only the opening call of the race, which came before any steps, seeds it.
+  if ((state.moveBudget || 0) <= 0) state.moveBudget = 2;
   advanceRun(p);
 }
 
@@ -1880,8 +1900,9 @@ function choiceNeeded(p, exits){
   if (state.kids) return false;
   // The opening call is already made: race out of the plaza the way they chose.
   if (p.startChosen && p.history.length === 1 && exits.includes(p.dir)) return false;
-  if (exits.length > 2) return true;
-  return exits.length === 2 && !exits.includes(p.dir);
+  // Every real fork asks, not just the crossroad ones: a T where the straight
+  // lane runs on still has a left or right worth choosing.
+  return exits.length >= 2;
 }
 
 function autoDir(p, exits){
@@ -2098,7 +2119,9 @@ function resolveQuestion(ok){
     cameraShake = Math.max(cameraShake, 0.5);
   }
 
-  state.moveBudget = 4;
+  // One sentence buys exactly two steps: say it, walk two tiles, and the next
+  // racer takes the line.
+  state.moveBudget = 2;
   state.busy = true;
   syncControls();
   advanceRun(p);
@@ -2757,7 +2780,7 @@ function buildPlayerCards(){
 function updateHUD(){
   // Ground covered, not distance-to-a-gate: with three gates the nearest one is
   // already close at the start line, which made the bars look done before the run.
-  const maxSteps = Math.round(SIZE * 1.6);
+  const maxSteps = Math.round(SIZE * 2.2);
   state.players.forEach((p, i) => {
     const card = cards[i];
     if (!card) return;
@@ -2829,13 +2852,16 @@ function updateMinimap(){
     const gx = g.c * S + S / 2, gy = g.r * S + S / 2;
     mmx.fillStyle = '#ffc651';
     mmx.beginPath(); mmx.arc(gx, gy, S * 0.48, 0, Math.PI * 2); mmx.fill();
-    mmx.fillStyle = '#fff8dc';
-    mmx.beginPath(); mmx.arc(gx, gy, S * 0.28, 0, Math.PI * 2); mmx.fill();
-    mmx.fillStyle = '#a8630f';
-    mmx.font = `800 ${Math.round(S * 0.5)}px Inter, sans-serif`;
-    mmx.textAlign = 'center';
-    mmx.textBaseline = 'middle';
-    mmx.fillText(String(gi + 1), gx, gy + S * 0.04);
+        mmx.fillStyle = '#fff8dc';
+    mmx.beginPath();
+    mmx.arc(gx, gy, S * 0.28, 0, Math.PI * 2); mmx.fill();
+    if ((state.goals || []).length > 1){
+      mmx.fillStyle = '#a8630f';
+      mmx.font = `800 ${Math.round(S * 0.5)}px Inter, sans-serif`;
+      mmx.textAlign = 'center';
+      mmx.textBaseline = 'middle';
+      mmx.fillText(String(gi + 1), gx, gy + S * 0.04);
+    }
   });
 
   state.players.forEach((p, i) => {
@@ -3028,15 +3054,17 @@ function tick(now){
         const cz = state.players.reduce((sum, p) => sum + p.root.position.z, 0) / state.players.length;
         const faceX = Math.sin(active.yaw), faceZ = Math.cos(active.yaw);
         if (opening){
-          // High and just behind the line-up: the hub and all three lanes show,
-          // and screen left/right match the LEFT / RIGHT buttons.
-          const back = 3.0 + intro * 0.4;
+          // The line-up stands on the bottom edge of the garden, so the way to
+          // show the hub and all three lanes at once is to look down on the
+          // fork from outside the hedge line — back and up over the border.
+          const back = 7.6 + camNarrow * 2.2 + intro * 0.6;
+          const wide = bound + 9;
           camGoal.set(
-            THREE.MathUtils.clamp(cx - faceX * back, -bound, bound),
-            6.4 + camNarrow * 0.7 + intro * 0.3,
-            THREE.MathUtils.clamp(cz - faceZ * back, -bound, bound)
+            THREE.MathUtils.clamp(cx - faceX * back, -wide, wide),
+            8.2 + camNarrow * 1.2 + intro * 0.4,
+            THREE.MathUtils.clamp(cz - faceZ * back, -wide, wide)
           );
-          lookGoal.set(cx + faceX * 2.4, 0.3, cz + faceZ * 2.4);
+          lookGoal.set(cx + faceX * 0.4, 0.1, cz + faceZ * 0.4);
         } else {
           const shot = 3.2 + intro * 0.5;
           camGoal.set(
