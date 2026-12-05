@@ -90,19 +90,6 @@ const WORD_WARRIORS: Game = {
   tag: 'Writing',
 }
 
-const SHOWCASE: Game[] = [
-  SUPERHERO,
-  SKY_BRIDGE,
-  HIDE_SHOOT,
-  LUDO,
-  SAY_IT,
-  HERO_MAZE,
-  TUG,
-  SNAKES,
-  WORD_HUNT,
-  WORD_WARRIORS,
-]
-
 const FUN_GAMES: Game[] = [SUPERHERO, SKY_BRIDGE, HIDE_SHOOT, LUDO]
 
 const SKILLS: Skill[] = [
@@ -663,27 +650,29 @@ export default function App() {
     )
   } else if (page === 'dashboard') {
     content = (
-      <>
-        <section className="gp-intro">
-          <h1>Global Playground</h1>
-          <p className="gp-intro-line">
-            A program by{' '}
-            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
-              Global Punjabi Classes
-            </a>{' '}
-            for easy learning for kids —{' '}
-            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
-              globalpunjabiclasses.com
-            </a>
-          </p>
-          <p className="gp-intro-owner">
-            Created &amp; Owned by{' '}
-            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
-              Global Punjabi Classes
-            </a>
-          </p>
-        </section>
-        <section className="gp-explore">
+      <section className="gp-intro">
+        <h1>
+          Global
+          <br />
+          Playground
+        </h1>
+        <p className="gp-intro-line">
+          A program by{' '}
+          <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
+            Global Punjabi Classes
+          </a>{' '}
+          for easy learning for kids —{' '}
+          <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
+            globalpunjabiclasses.com
+          </a>
+        </p>
+        <p className="gp-intro-owner">
+          Created &amp; Owned by{' '}
+          <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
+            Global Punjabi Classes
+          </a>
+        </p>
+        <div className="gp-explore">
           <h2>Explore</h2>
           <div className="gp-explore-grid">
             <button className="gp-explore-card gp-explore-card--games" onClick={() => go('games')}>
@@ -705,9 +694,8 @@ export default function App() {
               <b>Leaderboard</b>
             </button>
           </div>
-        </section>
-        <Showcase items={SHOWCASE} from="dashboard" onPlay={openGame} />
-      </>
+        </div>
+      </section>
     )
   } else if (page === 'games') {
     content = <Showcase items={FUN_GAMES} from="games" onPlay={openGame} />
