@@ -563,9 +563,6 @@ export default function App() {
   const skill = SKILLS.find(item => item.id === skillId) || SKILLS[0]
   const band = skill.bands.find(item => item.id === bandId) || skill.bands[0]
   const activeClassData = classList.find(item => item.id === activeClass) || classList[0]
-  const eduGames = new Set(SKILLS.flatMap(item => item.bands.flatMap(entry => entry.games.map(g => g.id)))).size
-  const playerCount = classList.reduce((total, klass) => total + klass.students.length, 0)
-  const topPlayer = globalRows[0]
 
   const go = (next: Page) => {
     setGame(null)
@@ -671,29 +668,21 @@ export default function App() {
             <span className="gp-hero-word">Global</span>
             <span className="gp-hero-word gp-hero-word--pop">Playground</span>
           </h1>
-          <p className="gp-hero-line">
-            A program by{' '}
-            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
-              Global Punjabi Classes
-            </a>{' '}
-            for easy learning for kids —{' '}
-            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
-              globalpunjabiclasses.com
-            </a>
-          </p>
           <div className="gp-marquee" aria-hidden="true">
             <div className="gp-marquee-track">
               {[0, 1].map(copy => (
                 <span className="gp-marquee-run" key={copy}>
-                  <b>Speak</b>
+                  <b>Fun</b>
                   <i>✦</i>
-                  <b>Read</b>
+                  <b>Speaking</b>
                   <i>✦</i>
-                  <b>Write</b>
+                  <b>Reading</b>
                   <i>✦</i>
-                  <b>Play</b>
+                  <b>Writing</b>
                   <i>✦</i>
-                  <b>Score</b>
+                  <b>Play and Learn</b>
+                  <i>✦</i>
+                  <b>Enjoy learning</b>
                   <i>✦</i>
                 </span>
               ))}
@@ -714,10 +703,7 @@ export default function App() {
               <br />
               Win.
             </span>
-            <span className="gp-tile-foot">
-              <span>
-                {FUN_GAMES.length} fun games · {eduGames} learning games
-              </span>
+            <span className="gp-tile-foot gp-tile-foot--end">
               <ArrowRight size={18} />
             </span>
           </button>
@@ -727,13 +713,7 @@ export default function App() {
               <Gamepad2 size={20} />
               <span className="gp-tile-kicker">Games</span>
             </span>
-            <span className="gp-tile-figure">
-              {String(FUN_GAMES.length).padStart(2, '0')}
-              <small>fun games</small>
-            </span>
-            <span className="gp-tile-feet">
-              Superhero · Bridge · Hide &amp; Shoot · Ludo
-            </span>
+            <span className="gp-tile-figure">Fun games</span>
           </button>
 
           <button type="button" className="gp-tile gp-tile--learn" onClick={() => go('education')} onPointerMove={sheen}>
@@ -741,28 +721,16 @@ export default function App() {
               <BookOpen size={20} />
               <span className="gp-tile-kicker">Education games</span>
             </span>
-            <span className="gp-tile-figure">
-              {String(SKILLS.length).padStart(2, '0')}
-              <small>skill paths</small>
-            </span>
-            <span className="gp-tile-feet">Speaking · Reading · Writing</span>
+            <span className="gp-tile-figure">Education games</span>
           </button>
 
-          <button type="button" className="gp-tile gp-tile--board" onClick={() => go('leaderboard')} onPointerMove={sheen}>
+          <button type="button" className="gp-tile gp-tile--board" onClick={() => go('education')} onPointerMove={sheen}>
             <span className="gp-tile-top">
-              <Trophy size={20} />
-              <span className="gp-tile-kicker">Leaderboard</span>
+              <Sparkles size={20} />
+              <span className="gp-tile-kicker">Play and learn</span>
             </span>
-            <span className="gp-tile-board">
-              <b>{topPlayer ? topPlayer.name : 'No scores yet'}</b>
-              <span>
-                {topPlayer
-                  ? `${topPlayer.points.toLocaleString()} points · leading the board`
-                  : 'Add a class, give points and climb the board'}
-              </span>
-            </span>
-            <span className="gp-tile-foot">
-              <span>{playerCount} {playerCount === 1 ? 'player' : 'players'} · {classList.length} {classList.length === 1 ? 'class' : 'classes'}</span>
+            <span className="gp-tile-slogan gp-tile-slogan--flow">Learn in a fun way</span>
+            <span className="gp-tile-foot gp-tile-foot--end">
               <ArrowRight size={18} />
             </span>
           </button>

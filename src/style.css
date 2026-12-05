@@ -292,15 +292,6 @@ img {
   animation: gp-fade 0.9s ease 0.08s backwards;
 }
 
-.gp-hero-line {
-  max-width: 56ch;
-  margin: 0;
-  font-size: clamp(0.98rem, 1.4vw, 1.12rem);
-  font-weight: 600;
-  line-height: 1.55;
-  color: var(--ink-soft);
-}
-
 .gp-home a,
 .gp-intro-owner a {
   color: var(--green-deep);
@@ -428,29 +419,15 @@ img {
 }
 
 .gp-tile-figure {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  font-size: clamp(2.2rem, 3.6vw, 3rem);
+  font-size: clamp(1.5rem, 2.4vw, 2.05rem);
   font-weight: 800;
   line-height: 1;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.04em;
 }
 
-.gp-tile-figure small {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  opacity: 0.82;
-}
-
-.gp-tile-feet {
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  line-height: 1.4;
-  opacity: 0.8;
+.gp-tile-slogan--flow {
+  line-height: 1;
+  letter-spacing: -0.035em;
 }
 
 .gp-tile-foot {
@@ -463,6 +440,10 @@ img {
   opacity: 0.92;
 }
 
+.gp-tile-foot--end {
+  justify-content: flex-end;
+}
+
 .gp-tile-foot svg {
   flex: 0 0 auto;
   transition: transform 0.3s ease;
@@ -470,24 +451,6 @@ img {
 
 .gp-tile:hover .gp-tile-foot svg {
   transform: translateX(4px);
-}
-
-.gp-tile-board {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.gp-tile-board b {
-  font-size: clamp(1.25rem, 1.9vw, 1.65rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.gp-tile-board span {
-  font-size: 0.8rem;
-  font-weight: 600;
-  opacity: 0.82;
 }
 
 .gp-tile--play {
@@ -529,9 +492,10 @@ img {
 
 .gp-intro-owner {
   margin: 0;
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--ink-soft);
+  font-size: clamp(1.1rem, 1.7vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--ink);
 }
 
 @keyframes gp-rise {
