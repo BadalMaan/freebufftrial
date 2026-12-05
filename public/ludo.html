@@ -196,19 +196,19 @@
   /* ══ characters on the board ═══════════════════════════ */
   #tokens { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
   .tok {
-    position: absolute; left: 0; top: 0; width: calc(var(--cr) * 1.56);
+    position: absolute; left: 0; top: 0; width: calc(var(--cr) * 1.72);
     transform: translate3d(-999px, -999px, 0) translate(-50%, -78%);
-    transition: transform .22s cubic-bezier(.3, .9, .35, 1);
+    transition: transform .24s cubic-bezier(.34, .8, .32, 1);
     will-change: transform; pointer-events: none;
-    filter: drop-shadow(0 3px 4px rgba(30, 60, 35, .28));
+    filter: drop-shadow(0 4px 5px rgba(30, 60, 35, .3));
   }
   .tok.snap { transition: none; }
   .tok svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; overflow: visible; }
   .tok-base {
     position: absolute; left: 50%; bottom: 2%; width: calc(var(--cr) * 1.3); height: calc(var(--cr) * .44);
     border-radius: 50%; transform: translateX(-50%);
-    background: var(--pc);
-    box-shadow: 0 0 0 calc(var(--cr) * .09) rgba(255, 255, 255, .95), 0 calc(var(--cr) * .12) calc(var(--cr) * .3) rgba(30, 70, 40, .22);
+    background: radial-gradient(circle at 34% 24%, var(--pc-hi, #fff) 0 7%, var(--pc) 54%, var(--pc-d, var(--pc)) 100%);
+    box-shadow: inset 0 calc(var(--cr) * .04) calc(var(--cr) * .12) rgba(255, 255, 255, .8), 0 0 0 calc(var(--cr) * .09) rgba(255, 255, 255, .95), 0 calc(var(--cr) * .12) calc(var(--cr) * .3) rgba(30, 70, 40, .22);
   }
   .tok.can { pointer-events: auto; cursor: pointer; }
   .tok.can .tok-base { animation: seatPulse .9s ease-in-out infinite; }
@@ -252,20 +252,132 @@
     100% { transform: scale(1) rotate(0deg); }
   }
 
-  /* running: legs swing and the body bounces instead of gliding */
+  /* walking: one visible hop per square, legs and arms swinging with it */
   .tok .lg { transform-box: fill-box; transform-origin: 50% 5%; }
   .tok .ar { transform-box: fill-box; transform-origin: 50% 8%; }
-  .tok.run svg { animation: runBob .24s linear infinite; }
-  .tok.run .lg-a { animation: legSwing .24s linear infinite; }
-  .tok.run .lg-b { animation: legSwing .24s linear infinite reverse; }
-  .tok.run .ar-a { animation: armSwing .24s linear infinite reverse; }
-  .tok.run .ar-b { animation: armSwing .24s linear infinite; }
-  .tok.run .tok-base { opacity: .45; transform: translateX(-50%) scale(1.12); }
-  @keyframes legSwing { 0%, 100% { transform: rotate(-19deg); } 50% { transform: rotate(19deg); } }
-  @keyframes armSwing { 0%, 100% { transform: rotate(10deg); } 50% { transform: rotate(-10deg); } }
-  @keyframes runBob {
-    0%, 100% { transform: translateY(0) rotate(-3deg); }
-    50% { transform: translateY(-7%) rotate(3deg); }
+  .tok.hop svg { animation: hopArc .32s cubic-bezier(.34, .72, .3, 1); }
+  .tok.hop .lg-a { animation: legSwing .32s ease-in-out; }
+  .tok.hop .lg-b { animation: legSwing .32s ease-in-out reverse; }
+  .tok.hop .ar-a { animation: armSwing .32s ease-in-out reverse; }
+  .tok.hop .ar-b { animation: armSwing .32s ease-in-out; }
+  .tok.hop .tok-base { animation: baseFade .32s ease; }
+  @keyframes legSwing { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(22deg); } }
+  @keyframes armSwing { 0%, 100% { transform: rotate(14deg); } 50% { transform: rotate(-14deg); } }
+  @keyframes hopArc {
+    0% { transform: translateY(0) scaleX(1.08) scaleY(.88); }
+    36% { transform: translateY(-26%) scaleX(.93) scaleY(1.09); }
+    70% { transform: translateY(-3%) scaleX(1.03) scaleY(.98); }
+    100% { transform: translateY(0) scaleX(1) scaleY(1); }
+  }
+  @keyframes baseFade { 0%, 100% { opacity: .16; } 55% { opacity: .5; } }
+  /* the turn card and dice answer the tap */
+  #turnCard.turn-flash { animation: tcFlash .52s cubic-bezier(.2, 1, .3, 1); }
+  @keyframes tcFlash {
+    0% { transform: scale(.97); box-shadow: 0 0 0 0 var(--pc); }
+    45% { transform: scale(1.02); box-shadow: 0 0 0 7px rgba(255, 255, 255, .0); }
+    100% { transform: scale(1); }
+  }
+  .roll-btn.pop { animation: dicePop .38s cubic-bezier(.2, 1.5, .4, 1); }
+  @keyframes dicePop {
+    0% { transform: scale(.9); }
+    55% { transform: scale(1.07); }
+    100% { transform: scale(1); }
+  }
+
+  /* ══ move effects: boosters, punishers, power pulls ════ */
+  #fx { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
+  .fx-ring {
+    position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 3px solid #ff4a63;
+    transform: translate(-50%, -50%); animation: fxRing .8s cubic-bezier(.16, .8, .3, 1) forwards;
+  }
+  @keyframes fxRing {
+    0% { width: 14px; height: 14px; opacity: .95; }
+    65% { opacity: .45; }
+    100% { width: 250px; height: 250px; opacity: 0; }
+  }
+  .fx-spark {
+    position: absolute; width: 8px; height: 8px; border-radius: 50%; transform: translate(-50%, -50%);
+    animation: fxSpark .78s cubic-bezier(.15, .75, .3, 1) forwards;
+  }
+  @keyframes fxSpark {
+    0% { transform: translate(-50%, -50%) scale(1.25); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.12); opacity: 0; }
+  }
+  .fx-text {
+    position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+    font: 900 21px/1 'Outfit', sans-serif; letter-spacing: .4px;
+    text-shadow: 0 2px 0 #fff, 0 3px 0 #fff, 0 10px 20px rgba(30, 60, 35, .4);
+    animation: fxText .98s cubic-bezier(.2, .9, .3, 1) forwards;
+  }
+  @keyframes fxText {
+    0% { opacity: 0; transform: translate(-50%, -35%) scale(.5); }
+    20% { opacity: 1; transform: translate(-50%, -100%) scale(1.18); }
+    55% { transform: translate(-50%, -130%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -195%) scale(.96); }
+  }
+  .fx-flame {
+    position: absolute; width: 26px; height: 26px; border-radius: 50%; transform: translate(-50%, -50%);
+    background: radial-gradient(circle, #fffce0 0 16%, #ffd351 38%, #ff8a35 58%, rgba(255, 110, 40, 0) 74%);
+    animation: fxFlame .52s ease-out forwards;
+  }
+  @keyframes fxFlame {
+    0% { opacity: .95; transform: translate(-50%, -50%) scale(.3); }
+    45% { opacity: .85; transform: translate(-50%, -50%) scale(1.3); }
+    100% { opacity: 0; transform: translate(-50%, -110%) scale(.25); }
+  }
+  .fx-puff {
+    position: absolute; width: 20px; height: 20px; border-radius: 50%; transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(255, 126, 148, .95) 0 28%, rgba(255, 92, 122, .38) 55%, rgba(255, 92, 122, 0) 72%);
+    animation: fxPuff .58s ease-out forwards;
+  }
+  @keyframes fxPuff {
+    0% { opacity: .9; transform: translate(-50%, -50%) scale(.45); }
+    100% { opacity: 0; transform: translate(-50%, -85%) scale(1.6); }
+  }
+  .fx-dust {
+    position: absolute; width: 18px; height: 11px; border-radius: 50%; transform: translate(-50%, -50%);
+    background: radial-gradient(circle, rgba(214, 198, 158, .95) 0 40%, rgba(214, 198, 158, 0) 72%);
+    animation: fxDust .46s ease-out forwards;
+  }
+  @keyframes fxDust {
+    0% { opacity: .85; transform: translate(-50%, -50%) scale(.5, .4); }
+    100% { opacity: 0; transform: translate(-50%, -95%) scale(1.7, 1); }
+  }
+  .fx-trail {
+    position: absolute; border-radius: 50%; transform: translate(-50%, -50%);
+    filter: blur(2px); animation: fxTrail .5s ease-out forwards;
+  }
+  @keyframes fxTrail {
+    0% { opacity: .6; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+  }
+  .fx-swirl {
+    position: absolute; width: 34px; height: 34px; border-radius: 50%; transform: translate(-50%, -50%);
+    border: 3px dashed #ff9a5c; animation: fxSwirl .8s cubic-bezier(.3, .7, .3, 1) forwards;
+  }
+  @keyframes fxSwirl {
+    0% { opacity: .95; transform: translate(-50%, -50%) rotate(0deg) scale(.5); }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(320deg) scale(2.5); }
+  }
+  #board.shake { animation: boardShake .44s cubic-bezier(.36, .07, .19, .97); }
+  @keyframes boardShake {
+    10%, 90% { transform: translate(-2px, 1px); }
+    30%, 70% { transform: translate(4px, -2px); }
+    50% { transform: translate(-3px, 2px); }
+  }
+
+  /* boosters rocket forward, pulled-back racers drag and wobble */
+  .tok.boost { z-index: 7; filter: drop-shadow(0 0 10px rgba(255, 186, 60, .95)); }
+  .tok.boost svg { animation: boostLean .22s ease-in-out infinite alternate; }
+  @keyframes boostLean {
+    from { transform: rotate(-10deg) translateY(-3%) scale(1.08); }
+    to { transform: rotate(7deg) translateY(2%) scale(1.03); }
+  }
+  .tok.yank { z-index: 7; filter: drop-shadow(0 0 9px rgba(255, 70, 100, .9)); }
+  .tok.yank svg { animation: yankLean .26s ease-in-out infinite alternate; }
+  @keyframes yankLean {
+    from { transform: rotate(14deg) translateX(-7%) scale(.96); }
+    to { transform: rotate(-12deg) translateX(7%) scale(1.03); }
   }
 
   /* ══ superpower toast ══════════════════════════════════ */
@@ -336,7 +448,7 @@
     background: #fff; border: 1px solid #eef5e5; transition: box-shadow .2s, transform .2s, background .2s;
   }
   .pl-row.turn { background: var(--tint); border-color: var(--pc); box-shadow: 0 0 0 2px var(--pc) inset; }
-  .pl-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--pc); flex: 0 0 auto; }
+  .pl-dot { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff 0 16%, var(--pc) 64%, var(--pc-d, var(--pc)) 100%); box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--pc); flex: 0 0 auto; }
   .pl-av { width: 22px; height: 26px; flex: 0 0 auto; }
   .pl-av svg { width: 100%; height: 100%; display: block; }
   .pl-name { flex: 1 1 auto; min-width: 0; font: 800 12px/1.1 'Outfit', sans-serif; color: #2c4636; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -414,11 +526,18 @@
         <button class="mini-btn on" data-count="2">2</button>
         <button class="mini-btn" data-count="3">3</button>
         <button class="mini-btn" data-count="4">4</button>
+        <button class="mini-btn" data-count="5">5</button>
       </div>
       <div class="players-head"><span>Dice</span><span>1 or 2 dice</span></div>
       <div class="dice-mode" id="diceMode">
         <button class="mini-btn on" data-dice="1">1 dice</button>
         <button class="mini-btn" data-dice="2">2 dice</button>
+      </div>
+      <div class="players-head"><span>Characters</span><span>per player</span></div>
+      <div class="dice-mode" id="gotiMode">
+        <button class="mini-btn on" data-goti="2">2</button>
+        <button class="mini-btn" data-goti="3">3</button>
+        <button class="mini-btn" data-goti="4">4</button>
       </div>
       <div class="name-grid" id="nameGrid"></div>
       <button class="start-btn" id="btnStart">Start game</button>
@@ -433,6 +552,7 @@
           <div class="board-inner" id="board">
             <svg id="art" xmlns="http://www.w3.org/2000/svg"></svg>
             <div id="tokens"></div>
+            <div id="fx"></div>
           </div>
         </div>
       </div>
