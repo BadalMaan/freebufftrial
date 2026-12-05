@@ -171,20 +171,19 @@ function Showcase({
   return (
     <div className="gp-showcase">
       {items.map((item, index) => (
-        <article className={`gp-show ${index % 2 === 1 ? 'is-flip' : ''}`} key={`${from}-${item.id}`}>
+        <article className="gp-show" key={`${from}-${item.id}`}>
           <button className="gp-show-media" onClick={() => onPlay(item, from)} aria-label={`Play ${item.title}`}>
-            <img src={item.img} alt={item.title} loading={index < 2 ? 'eager' : 'lazy'} decoding="async" />
+            <img src={item.img} alt={item.title} loading={index < 4 ? 'eager' : 'lazy'} decoding="async" />
             <span className="gp-show-shade" />
             <span className="gp-show-disc">
-              <Play size={26} fill="currentColor" />
+              <Play size={18} fill="currentColor" />
             </span>
           </button>
           <div className="gp-show-copy">
-            <span className="gp-show-count">{String(index + 1).padStart(2, '0')}</span>
             <span className="gp-show-tag">{item.tag}</span>
             <h2>{item.title}</h2>
             <button className="gp-show-play" onClick={() => onPlay(item, from)}>
-              Play now <Play size={15} fill="currentColor" />
+              Play <Play size={12} fill="currentColor" />
             </button>
           </div>
         </article>
@@ -650,20 +649,6 @@ export default function App() {
     setCodeError('')
   }
 
-  const gameCard = (item: Game, from: Page) => (
-    <button className="gp-card" key={`${from}-${item.id}`} onClick={() => openGame(item, from)}>
-      <span className="gp-card-photo">
-        <img src={item.img} alt={item.title} />
-      </span>
-      <span className="gp-card-bar">
-        <b>{item.title}</b>
-        <span className="gp-card-play">
-          <Play size={14} fill="currentColor" />
-        </span>
-      </span>
-    </button>
-  )
-
   let content
   if (game) {
     content = (
@@ -677,9 +662,55 @@ export default function App() {
       </div>
     )
   } else if (page === 'dashboard') {
-    content = <Showcase items={SHOWCASE} from="dashboard" onPlay={openGame} />
+    content = (
+      <>
+        <section className="gp-intro">
+          <h1>Global Playground</h1>
+          <p className="gp-intro-line">
+            A program by{' '}
+            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
+              Global Punjabi Classes
+            </a>{' '}
+            for easy learning for kids —{' '}
+            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
+              globalpunjabiclasses.com
+            </a>
+          </p>
+          <p className="gp-intro-owner">
+            Created &amp; Owned by{' '}
+            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
+              Global Punjabi Classes
+            </a>
+          </p>
+        </section>
+        <section className="gp-explore">
+          <h2>Explore</h2>
+          <div className="gp-explore-grid">
+            <button className="gp-explore-card gp-explore-card--games" onClick={() => go('games')}>
+              <span>
+                <Gamepad2 size={24} />
+              </span>
+              <b>Games</b>
+            </button>
+            <button className="gp-explore-card gp-explore-card--learn" onClick={() => go('education')}>
+              <span>
+                <BookOpen size={24} />
+              </span>
+              <b>Education games</b>
+            </button>
+            <button className="gp-explore-card gp-explore-card--board" onClick={() => go('leaderboard')}>
+              <span>
+                <Trophy size={24} />
+              </span>
+              <b>Leaderboard</b>
+            </button>
+          </div>
+        </section>
+        <Showcase items={SHOWCASE} from="dashboard" onPlay={openGame} />
+      </>
+    )
   } else if (page === 'games') {
-    content = <div className="gp-games">{FUN_GAMES.map(item => gameCard(item, 'games'))}</div>
+    content = <Showcase items={FUN_GAMES} from="games" onPlay={openGame} />
   } else if (page === 'education') {
     content = (
       <div className="gp-center">
