@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   Check,
   Gamepad2,
@@ -12,6 +13,7 @@ import {
   PenLine,
   Play,
   Plus,
+  Sparkles,
   Trash2,
   Trophy,
   Unlock,
@@ -121,6 +123,12 @@ const SKILLS: Skill[] = [
 
 function initials(name: string) {
   return name.slice(0, 2).toUpperCase()
+}
+
+function sheen(event: ReactPointerEvent<HTMLButtonElement>) {
+  const rect = event.currentTarget.getBoundingClientRect()
+  event.currentTarget.style.setProperty('--mx', `${Math.round(event.clientX - rect.left)}px`)
+  event.currentTarget.style.setProperty('--my', `${Math.round(event.clientY - rect.top)}px`)
 }
 
 function Board({ rows }: { rows: BoardRow[] }) {
@@ -555,6 +563,9 @@ export default function App() {
   const skill = SKILLS.find(item => item.id === skillId) || SKILLS[0]
   const band = skill.bands.find(item => item.id === bandId) || skill.bands[0]
   const activeClassData = classList.find(item => item.id === activeClass) || classList[0]
+  const eduGames = new Set(SKILLS.flatMap(item => item.bands.flatMap(entry => entry.games.map(g => g.id)))).size
+  const playerCount = classList.reduce((total, klass) => total + klass.students.length, 0)
+  const topPlayer = globalRows[0]
 
   const go = (next: Page) => {
     setGame(null)
@@ -650,51 +661,125 @@ export default function App() {
     )
   } else if (page === 'dashboard') {
     content = (
-      <section className="gp-intro">
-        <h1>
-          Global
-          <br />
-          Playground
-        </h1>
-        <p className="gp-intro-line">
-          A program by{' '}
-          <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
+      <section className="gp-home">
+        <header className="gp-hero">
+          <span className="gp-hero-badge">
+            <span className="gp-hero-dot" />
             Global Punjabi Classes
-          </a>{' '}
-          for easy learning for kids —{' '}
-          <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
-            globalpunjabiclasses.com
-          </a>
-        </p>
-        <p className="gp-intro-owner">
-          Created &amp; Owned by{' '}
-          <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
-            Global Punjabi Classes
-          </a>
-        </p>
-        <div className="gp-explore">
-          <h2>Explore</h2>
-          <div className="gp-explore-grid">
-            <button className="gp-explore-card gp-explore-card--games" onClick={() => go('games')}>
-              <span>
-                <Gamepad2 size={24} />
-              </span>
-              <b>Games</b>
-            </button>
-            <button className="gp-explore-card gp-explore-card--learn" onClick={() => go('education')}>
-              <span>
-                <BookOpen size={24} />
-              </span>
-              <b>Education games</b>
-            </button>
-            <button className="gp-explore-card gp-explore-card--board" onClick={() => go('leaderboard')}>
-              <span>
-                <Trophy size={24} />
-              </span>
-              <b>Leaderboard</b>
-            </button>
+          </span>
+          <h1 className="gp-hero-title">
+            <span className="gp-hero-word">Global</span>
+            <span className="gp-hero-word gp-hero-word--pop">Playground</span>
+          </h1>
+          <p className="gp-hero-line">
+            A program by{' '}
+            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
+              Global Punjabi Classes
+            </a>{' '}
+            for easy learning for kids —{' '}
+            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
+              globalpunjabiclasses.com
+            </a>
+          </p>
+          <div className="gp-marquee" aria-hidden="true">
+            <div className="gp-marquee-track">
+              {[0, 1].map(copy => (
+                <span className="gp-marquee-run" key={copy}>
+                  <b>Speak</b>
+                  <i>✦</i>
+                  <b>Read</b>
+                  <i>✦</i>
+                  <b>Write</b>
+                  <i>✦</i>
+                  <b>Play</b>
+                  <i>✦</i>
+                  <b>Score</b>
+                  <i>✦</i>
+                </span>
+              ))}
+            </div>
           </div>
+        </header>
+
+        <div className="gp-bento">
+          <button type="button" className="gp-tile gp-tile--play" onClick={() => go('games')} onPointerMove={sheen}>
+            <span className="gp-tile-top">
+              <span className="gp-tile-kicker">The playground is open</span>
+              <Sparkles size={18} />
+            </span>
+            <span className="gp-tile-slogan">
+              Play.
+              <br />
+              Learn.
+              <br />
+              Win.
+            </span>
+            <span className="gp-tile-foot">
+              <span>
+                {FUN_GAMES.length} fun games · {eduGames} learning games
+              </span>
+              <ArrowRight size={18} />
+            </span>
+          </button>
+
+          <button type="button" className="gp-tile gp-tile--games" onClick={() => go('games')} onPointerMove={sheen}>
+            <span className="gp-tile-top">
+              <Gamepad2 size={20} />
+              <span className="gp-tile-kicker">Games</span>
+            </span>
+            <span className="gp-tile-figure">
+              {String(FUN_GAMES.length).padStart(2, '0')}
+              <small>fun games</small>
+            </span>
+            <span className="gp-tile-feet">
+              Superhero · Bridge · Hide &amp; Shoot · Ludo
+            </span>
+          </button>
+
+          <button type="button" className="gp-tile gp-tile--learn" onClick={() => go('education')} onPointerMove={sheen}>
+            <span className="gp-tile-top">
+              <BookOpen size={20} />
+              <span className="gp-tile-kicker">Education games</span>
+            </span>
+            <span className="gp-tile-figure">
+              {String(SKILLS.length).padStart(2, '0')}
+              <small>skill paths</small>
+            </span>
+            <span className="gp-tile-feet">Speaking · Reading · Writing</span>
+          </button>
+
+          <button type="button" className="gp-tile gp-tile--board" onClick={() => go('leaderboard')} onPointerMove={sheen}>
+            <span className="gp-tile-top">
+              <Trophy size={20} />
+              <span className="gp-tile-kicker">Leaderboard</span>
+            </span>
+            <span className="gp-tile-board">
+              <b>{topPlayer ? topPlayer.name : 'No scores yet'}</b>
+              <span>
+                {topPlayer
+                  ? `${topPlayer.points.toLocaleString()} points · leading the board`
+                  : 'Add a class, give points and climb the board'}
+              </span>
+            </span>
+            <span className="gp-tile-foot">
+              <span>{playerCount} {playerCount === 1 ? 'player' : 'players'} · {classList.length} {classList.length === 1 ? 'class' : 'classes'}</span>
+              <ArrowRight size={18} />
+            </span>
+          </button>
         </div>
+
+        <footer className="gp-home-foot">
+          <p className="gp-intro-owner">
+            Created &amp; Owned by{' '}
+            <a href="https://globalpunjabiclasses.com" target="_blank" rel="noreferrer">
+              Global Punjabi Classes
+            </a>
+          </p>
+          <span className="gp-home-live">
+            <span className="gp-hero-dot" />
+            Playground live
+          </span>
+        </footer>
       </section>
     )
   } else if (page === 'games') {
