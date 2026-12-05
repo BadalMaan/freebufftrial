@@ -1,13 +1,20 @@
 /* ══════════════════════════════════════════════════════════════════════
-   SKY BRIDGE — a 3D course in the clouds, for 2–5 players.
+   SKY BRIDGE — every player owns a bridge. 2–5 players.
 
-   Round 1  Six rows of three tiles float between the islands. On your turn
-            the camera drops in behind you — tap a tile. Duds drop away and
-            cost a life, and the turn moves on to the next player.
-   Round 2  Everyone walks up and taps the trail they want. All three run
-            toward the same house in the middle of the sky; only one trail
-            actually reaches it. The others end over open air, and the
-            runners fall.
+   TURNS      Each player gets their own freshly shuffled bridge. When your
+              turn comes the boards re-deal into YOUR bridge, with the tiles
+              you already discovered still green and the duds still missing.
+              Fall and you keep every step you earned — you restart on your
+              last safe tile, and the turn moves on to the next player.
+
+   POWERS     Three hidden power tiles wait inside every bridge:
+              ⟲ push a rival back two steps   » skip a step for free
+              ★ hint (only two tiles stay)    ♥ one more life
+              ✦ knock a rival off their tile
+
+   EASY       Cross your bridge first and you win.
+   EXTRA      Cross, then tap the mystery crates on the far island, find the
+              plane and fly it home to Earth to win.
    ══════════════════════════════════════════════════════════════════════ */
 
 import * as THREE from 'three';
@@ -18,6 +25,16 @@ const $ = (sel) => document.querySelector(sel);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rand = (a, b) => a + Math.random() * (b - a);
+const rndInt = (n) => Math.floor(Math.random() * n);
+
+function shuffle(list){
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--){
+    const j = rndInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 function frame(){
   return new Promise((resolve) => {
@@ -45,18 +62,26 @@ function roundRect(ctx, x, y, w, h, r){
   ctx.closePath();
 }
 
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
 /* ── course layout ───────────────────────────────────────── */
 const COLS = 6;
-const LANE_STEP = 3.04;          /* tiles sit edge to edge, like stepping stones */
+const LANE_STEP = 3.04;
 const TILE_W = 2.98, TILE_H = 0.55, TILE_D = 2.98;
 const COL_Z = Array.from({ length: COLS }, (_, i) => -9.9 - i * 3.04);
 const START_R = 8.4;
 const FAR_Z = -41, FAR_R = 13.0;
 const START_ROW_Z = -6.4;
-let LANE_X = [-LANE_STEP, 0, LANE_STEP];
 const CROSS_ROW_Z = -34.5;
-const LOOKOUT_Z = -37;
+const CRATE_Z = -37.8;
+let LANE_X = [-LANE_STEP, 0, LANE_STEP];
+
 const HOME_Z = -86, HOME_R = 11.5;
+
+const EARTH_POS = new THREE.Vector3(-56, -44, -188);
+const EARTH_R = 42;
+const EARTH_LAND = EARTH_POS.clone().add(new THREE.Vector3(0.3, 0.9, 0.32).normalize().multiplyScalar(EARTH_R));
 
 const HEROES = [
   { key: 'pirate',    name: 'Pirate',    tint: '#2f8fe0' },
@@ -66,25 +91,23 @@ const HEROES = [
   { key: 'princess',  name: 'Princess',  tint: '#ff5fa2' }
 ];
 
-function farEdgeZ(x){ return FAR_Z - Math.sqrt(Math.max(0, FAR_R * FAR_R - x * x)) + 0.35; }
+const POWER_LIST = ['push', 'skip', 'hint', 'life', 'knock'];
+const POWER = {
+  push:  { icon: '⟲', label: 'Push back 2', color: '#ff8a4c', target: true,  blurb: 'a rival slides back two steps' },
+  skip:  { icon: '»',  label: 'Skip a step', color: '#3fa8f0', target: false, blurb: 'jump one row ahead for free' },
+  hint:  { icon: '★', label: 'Hint',        color: '#f5b400', target: false, blurb: 'only two tiles stay on this row' },
+  life:  { icon: '♥', label: 'Extra life',   color: '#ff5f7a', target: false, blurb: 'one more heart' },
+  knock: { icon: '✦', label: 'Knock down',   color: '#9a6ee6', target: true,  blurb: 'shake a rival off their tile' }
+};
 
-/* Three trails leave the choice platform and run toward the one house. */
-const TRAILS = [
-  [[-6.4, farEdgeZ(-6.4)], [-6.4, -57], [-11.4, -62], [-11.4, -67.5], [-8.2, -72]],
-  [[0, farEdgeZ(0)],       [0, -58.5],  [4.4, -63.5],  [4.4, -69.5],  [1.4, -72]],
-  [[6.4, farEdgeZ(6.4)],   [6.4, -57],  [11.4, -62],   [11.4, -67.5], [8.2, -72]]
-];
-
-/* Stone links from each trail end to the house (only the home one is built). */
-const HOME_LINKS = [
-  [[-8.2, -72], [-5.2, -75.5], [-2.2, -79], [0, -82.6]],
-  [[1.4, -72], [0.8, -76], [0.2, -80], [0, -82.6]],
-  [[8.2, -72], [5.2, -75.5], [2.2, -79], [0, -82.6]]
-];
-
-/* ── candy bridge palette ────────────────────────────────── */
 const LANE_COLORS = ['#5ec8ff', '#8ce6a0', '#ff9fd2', '#ffca5c', '#b79bff'];
 const LANE_TOPS = ['#a9ddff', '#b6f0c4', '#ffc2e0', '#ffe4a8', '#dcd0ff'];
+const LANE_GLOW = LANE_COLORS.map((c) => new THREE.Color(c));
+const LANE_TOP_GLOW = LANE_TOPS.map((c) => new THREE.Color(c));
+const COL_LIT = new THREE.Color('#ffce45');
+const COL_SAFE = new THREE.Color('#2bd07a');
+const COL_CAP_LIT = new THREE.Color('#ffe07a');
+const COL_CAP_SAFE = new THREE.Color('#a6ffc9');
 
 /* ── materials + geometry ────────────────────────────────── */
 const matCache = new Map();
@@ -103,7 +126,6 @@ function mat(color, { rough = 0.85, metal = 0, opacity = 1, emissive = null, emi
   return m;
 }
 
-/* Chunky rounded slab. */
 const slabCache = new Map();
 function slabGeo(w, h, d, r = 0.34){
   const key = [w, h, d, r].map((n) => Math.round(n * 100)).join('|');
@@ -237,30 +259,112 @@ function signTexture(text){
   return tex;
 }
 
-function numeralTexture(n){
+/* round badge with a glyph — used by the power tiles and the crates */
+const iconCache = new Map();
+function iconTexture(glyph, color){
+  const key = glyph + '|' + color;
+  if (iconCache.has(key)) return iconCache.get(key);
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 128;
   const x = c.getContext('2d');
-  x.fillStyle = '#57534a';
-  roundRect(x, 6, 6, 244, 244, 34);
+  x.beginPath();
+  x.arc(64, 64, 60, 0, Math.PI * 2);
+  x.fillStyle = 'rgba(255,255,255,.96)';
   x.fill();
-  x.strokeStyle = '#8d887c';
-  x.lineWidth = 12;
-  roundRect(x, 20, 20, 216, 216, 26);
-  x.stroke();
-  x.fillStyle = '#f3ead6';
-  x.font = '800 150px "Baloo 2", sans-serif';
+  x.beginPath();
+  x.arc(64, 64, 52, 0, Math.PI * 2);
+  x.fillStyle = color;
+  x.fill();
+  x.beginPath();
+  x.arc(64, 54, 44, 0, Math.PI * 2);
+  x.fillStyle = 'rgba(255,255,255,.18)';
+  x.fill();
+  x.fillStyle = '#ffffff';
+  x.font = '800 68px "Baloo 2", Inter, sans-serif';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  x.fillText(String(n), 128, 136);
+  x.fillText(glyph, 64, 68);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  iconCache.set(key, tex);
+  return tex;
+}
+
+function earthTexture(){
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 512;
+  const x = c.getContext('2d');
+  const sea = x.createLinearGradient(0, 0, 0, 512);
+  sea.addColorStop(0, '#1f5fa8');
+  sea.addColorStop(0.5, '#1668b8');
+  sea.addColorStop(1, '#124e8c');
+  x.fillStyle = sea;
+  x.fillRect(0, 0, 1024, 512);
+
+  /* soft ocean depth blotches */
+  for (let i = 0; i < 40; i++){
+    x.fillStyle = `rgba(12,60,120,${rand(0.06, 0.18)})`;
+    x.beginPath();
+    x.ellipse(Math.random() * 1024, Math.random() * 512, rand(40, 130), rand(25, 80), rand(0, 3), 0, Math.PI * 2);
+    x.fill();
+  }
+
+  /* continents */
+  const land = ['#4f9a4b', '#5fae57', '#78b95f', '#8c9a52'];
+  const blobs = [
+    [180, 170, 130, 78], [250, 250, 90, 66], [300, 150, 70, 50],
+    [560, 190, 110, 74], [620, 260, 80, 60], [700, 150, 90, 55],
+    [520, 330, 60, 40], [860, 300, 95, 62], [900, 380, 70, 45],
+    [120, 330, 75, 48], [420, 400, 80, 44]
+  ];
+  blobs.forEach(([cx, cy, rx, ry], i) => {
+    x.fillStyle = land[i % land.length];
+    x.beginPath();
+    for (let a = 0; a < Math.PI * 2; a += 0.24){
+      const wob = 0.78 + ((i * 7 + a * 3) % 1) * 0.4 + rand(-0.08, 0.12);
+      const px = cx + Math.cos(a) * rx * wob;
+      const py = cy + Math.sin(a) * ry * wob;
+      if (a === 0) x.moveTo(px, py);
+      else x.lineTo(px, py);
+    }
+    x.closePath();
+    x.fill();
+
+    for (let k = 0; k < 16; k++){
+      x.fillStyle = `rgba(${Math.floor(rand(90, 160))},${Math.floor(rand(140, 190))},${Math.floor(rand(70, 120))},${rand(0.15, 0.4)})`;
+      x.beginPath();
+      x.ellipse(cx + rand(-rx, rx) * 0.8, cy + rand(-ry, ry) * 0.8, rand(5, 20), rand(4, 14), 0, 0, Math.PI * 2);
+      x.fill();
+    }
+  });
+
+  /* polar caps */
+  x.fillStyle = 'rgba(245,251,255,.92)';
+  x.beginPath();
+  x.ellipse(512, 6, 640, 70, 0, 0, Math.PI * 2);
+  x.fill();
+  x.beginPath();
+  x.ellipse(512, 508, 700, 78, 0, 0, Math.PI * 2);
+  x.fill();
+
+  /* cloud bands */
+  for (let i = 0; i < 90; i++){
+    x.fillStyle = `rgba(255,255,255,${rand(0.16, 0.44)})`;
+    x.beginPath();
+    x.ellipse(Math.random() * 1024, 40 + Math.random() * 432, rand(18, 62), rand(6, 18), rand(-0.4, 0.4), 0, Math.PI * 2);
+    x.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
 const STONE_TEX = stoneTexture();
 const GRASS_TEX = grassTexture();
 const BLOB_TEX = blobTexture();
+const EARTH_TEX = earthTexture();
 
 /* ── renderer / scene ────────────────────────────────────── */
 const canvas = $('#scene');
@@ -275,13 +379,13 @@ if ('toneMapping' in renderer){
 }
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog('#cfe8f6', 95, 300);
+scene.fog = new THREE.Fog('#cfe8f6', 120, 400);
 
-const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 700);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 900);
 camera.position.set(0, 8, 14);
 
 const skyDome = new THREE.Mesh(
-  new THREE.SphereGeometry(340, 32, 20),
+  new THREE.SphereGeometry(420, 32, 20),
   new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -304,10 +408,10 @@ const skyDome = new THREE.Mesh(
 );
 scene.add(skyDome);
 
-scene.add(new THREE.HemisphereLight('#dff2ff', '#8fa878', 1.0));
+scene.add(new THREE.HemisphereLight('#dff2ff', '#8fa878', 0.88));
 scene.add(new THREE.AmbientLight('#fff3e2', 0.3));
 
-const sun = new THREE.DirectionalLight('#fff4d9', 2.15);
+const sun = new THREE.DirectionalLight('#fff4d9', 1.9);
 sun.position.set(34, 46, 26);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -318,7 +422,7 @@ sun.shadow.camera.bottom = -46;
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 190;
 sun.shadow.bias = -0.0008;
-sun.target.position.set(0, 0, -40);
+sun.target.position.set(0, 0, -30);
 scene.add(sun, sun.target);
 
 const rimLight = new THREE.DirectionalLight('#cfe8ff', 0.5);
@@ -406,15 +510,27 @@ function bush(x, z, s){
   return b;
 }
 
-/* ── the tile bridge ─────────────────────────────────────── */
+/* ── the tile bridge (a view of the active player's own deck) ── */
 const tiles = [];
-const falling = [];
 const tileHits = [];
+const falling = [];
 
-function buildBridge(){
+function buildBridge(laneCount){
+  tiles.forEach((row) => row.forEach((t) => {
+    scene.remove(t.group);
+    t.mat.dispose();
+    t.capMat.dispose();
+    t.badge.material.dispose();
+  }));
+  tiles.length = 0;
+  tileHits.length = 0;
+  falling.length = 0;
+
+  LANE_X = Array.from({ length: laneCount }, (_, i) => (i - (laneCount - 1) / 2) * LANE_STEP);
+
   for (let c = 0; c < COLS; c++){
     const row = [];
-    for (let l = 0; l < LANE_X.length; l++){
+    for (let l = 0; l < laneCount; l++){
       const group = new THREE.Group();
       group.position.set(LANE_X[l], 0, COL_Z[c]);
 
@@ -428,14 +544,24 @@ function buildBridge(){
       base.receiveShadow = true;
       group.add(base);
 
-      const cap = new THREE.Mesh(slabGeo(TILE_W - 0.9, 0.14, TILE_D - 0.9, 0.28), mat(LANE_TOPS[l], { rough: 0.35 }));
+      const capMat = new THREE.MeshStandardMaterial({ color: LANE_TOPS[l], roughness: 0.35 });
+      const cap = new THREE.Mesh(slabGeo(TILE_W - 0.9, 0.14, TILE_D - 0.9, 0.28), capMat);
       cap.position.y = -0.055;
       cap.receiveShadow = true;
       group.add(cap);
 
+      const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('★', '#3fa8f0'), transparent: true, depthWrite: false }));
+      badge.scale.set(1.05, 1.05, 1);
+      badge.position.set(0, 1.35, 0);
+      badge.visible = false;
+      group.add(badge);
+
       scene.add(group);
 
-      const data = { col: c, lane: l, group, base, cap, mat: baseMat, safe: false, fallen: false, reveal: false };
+      const data = {
+        col: c, lane: l, seq: c * laneCount + l, group, base, cap, capMat, mat: baseMat, badge,
+        safe: false, fallen: false, reveal: false, power: null
+      };
       base.userData.tile = data;
       cap.userData.tile = data;
       tileHits.push(base, cap);
@@ -446,103 +572,89 @@ function buildBridge(){
   }
 }
 
-function shuffleBridge(){
-  falling.length = 0;
-  tiles.forEach((row, c) => {
-    const safeLane = Math.floor(Math.random() * LANE_X.length);
-    row.forEach((t, l) => {
-      t.safe = l === safeLane;
-      t.fallen = false;
-      t.reveal = false;
-      t.group.visible = true;
-      t.group.position.set(LANE_X[l], 0, COL_Z[c]);
-      t.group.rotation.set(0, 0, 0);
-      t.group.scale.setScalar(1);
-      t.mat.color.set(LANE_COLORS[l]);
-      t.mat.emissive.set(LANE_COLORS[l]);
-      t.mat.emissiveIntensity = 0.1;
-    });
-  });
-}
-
-/* ── stone trails ────────────────────────────────────────── */
-const paths = [];
-const gates = [];
-
-function trailFloor(parent, a, b, width){
-  const horiz = Math.abs(b[0] - a[0]) > 0.01;
-  const len = horiz ? Math.abs(b[0] - a[0]) : Math.abs(b[1] - a[1]);
-  const n = Math.max(1, Math.round(len / 4.6));
-  const seg = len / n;
-  for (let k = 0; k < n; k++){
-    const f = (k + 0.5) / n;
-    const cx = a[0] + (b[0] - a[0]) * f;
-    const cz = a[1] + (b[1] - a[1]) * f;
-    const w = (horiz ? seg : width) + 0.12;
-    const d = (horiz ? width : seg) + 0.12;
-    const floor = new THREE.Mesh(slabGeo(w, 0.5, d, 0.22), mat('#d3ccbe', { rough: 0.9, map: STONE_TEX }));
-    floor.position.set(cx, -0.25, cz);
-    floor.receiveShadow = true;
-    floor.castShadow = true;
-    parent.add(floor);
+/* ── the deck of one player ──────────────────────────────── */
+function makeDeck(laneCount){
+  const safe = [];
+  const power = [];
+  const broken = [];
+  for (let c = 0; c < COLS; c++){
+    safe.push(rndInt(laneCount));
+    power.push(null);
+    broken.push(new Set());
   }
+  const rows = shuffle(Array.from({ length: COLS - 2 }, (_, i) => i + 1)).slice(0, 3);
+  const types = shuffle(POWER_LIST).slice(0, 3);
+  rows.forEach((r, i) => { power[r] = types[i]; });
+  return { safe, power, broken, taken: new Set(), lanes: laneCount };
 }
 
-function trailEdges(parent, a, b, width){
-  const horiz = Math.abs(b[0] - a[0]) > 0.01;
-  const len = horiz ? Math.abs(b[0] - a[0]) : Math.abs(b[1] - a[1]);
-  const n = Math.max(1, Math.round(len / 4.6));
-  const seg = len / n;
-  for (let k = 0; k < n; k++){
-    const f = (k + 0.5) / n;
-    const cx = a[0] + (b[0] - a[0]) * f;
-    const cz = a[1] + (b[1] - a[1]) * f;
-    const off = width / 2 + 0.32;
-    for (const side of [-1, 1]){
-      const curb = new THREE.Mesh(
-        new THREE.BoxGeometry(horiz ? seg + 0.2 : 0.62, 0.5, horiz ? 0.62 : seg + 0.2),
-        mat('#8f8779', { rough: 1 })
-      );
-      curb.position.set(cx + (horiz ? 0 : side * off), 0.22, cz + (horiz ? side * off : 0));
-      curb.castShadow = true;
-      curb.receiveShadow = true;
-      parent.add(curb);
+function paintBridge(p){
+  const deck = p.deck;
+  if (!deck) return;
+  tiles.forEach((row) => row.forEach((t) => {
+    const c = t.col, l = t.lane;
+    const isSafe = l === deck.safe[c];
+    const revealed = isSafe && c < p.step;
+    const hasPower = revealed && deck.power[c] && !deck.taken.has(c);
 
-      if (Math.random() < 0.75){
-        const gx = cx + (horiz ? rand(-seg / 2, seg / 2) : side * (off + rand(-0.1, 0.35)));
-        const gz = cz + (horiz ? side * (off + rand(-0.1, 0.35)) : rand(-seg / 2, seg / 2));
-        const tuft = new THREE.Mesh(rockGeo, mat('#5f9a53', { rough: 0.95 }));
-        tuft.position.set(gx, 0.44, gz);
-        tuft.scale.set(rand(0.3, 0.55), rand(0.18, 0.3), rand(0.3, 0.55));
-        parent.add(tuft);
-      }
+    t.safe = isSafe;
+    t.fallen = deck.broken[c].has(l);
+    t.reveal = revealed;
+    t.power = hasPower ? deck.power[c] : null;
+    t.group.visible = !t.fallen;
+    t.group.position.set(LANE_X[l], 0, COL_Z[c]);
+    t.group.rotation.set(0, 0, 0);
+    t.group.scale.setScalar(1);
+    t.mat.color.set(revealed ? '#49e58c' : LANE_COLORS[l]);
+    t.mat.emissive.set(revealed ? '#2bd07a' : LANE_COLORS[l]);
+    t.mat.emissiveIntensity = revealed ? 0.5 : 0.1;
+    t.badge.visible = !!hasPower;
+    if (hasPower){
+      const def = POWER[deck.power[c]];
+      t.badge.material.map = iconTexture(def.icon, def.color);
+      t.badge.material.needsUpdate = true;
     }
-  }
+  }));
 }
 
-function buildTrail(pts, width = 3.0){
-  const g = new THREE.Group();
-  for (let i = 0; i < pts.length - 1; i++){
-    trailFloor(g, pts[i], pts[i + 1], width);
-    trailEdges(g, pts[i], pts[i + 1], width);
+/* the boards fold away and re-deal as the next player's own bridge */
+async function dealBridge(p){
+  const list = tiles.flat();
+  let t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / 190);
+    list.forEach((t) => {
+      t.group.position.y = -3.4 * k * k;
+      t.group.scale.setScalar(Math.max(0.02, 1 - k));
+    });
+    await frame();
+    if (k >= 1) break;
   }
-  /* a few boulders and pines just off the edge */
-  pts.forEach(([x, z], i) => {
-    if (i === 0) return;
-    if (Math.random() < 0.8) g.add(boulder(x + rand(-3.6, 3.6), 0.1, z + rand(-2.5, 2.5), rand(0.5, 1.1)));
-    if (Math.random() < 0.35) g.add(pineTree(x + rand(-3.4, 3.4), z + rand(-2.5, 2.5), rand(0.55, 0.85)));
+
+  paintBridge(p);
+
+  t0 = performance.now();
+  while (true){
+    const el = (performance.now() - t0) / 1000;
+    let done = true;
+    list.forEach((t) => {
+      const local = clamp((el - t.seq * 0.02) / 0.34, 0, 1);
+      if (local < 1) done = false;
+      const e = easeOut(local);
+      t.group.position.y = -3.4 * (1 - e);
+      t.group.scale.setScalar(0.12 + 0.88 * e);
+    });
+    await frame();
+    if (done) break;
+  }
+
+  list.forEach((t) => {
+    t.group.position.y = 0;
+    t.group.scale.setScalar(1);
   });
-  /* rock hangers under the corners so the trail feels anchored */
-  pts.slice(1).forEach(([x, z]) => {
-    const r = new THREE.Mesh(new THREE.ConeGeometry(1.7, 5.4, 8), mat('#7e776c', { rough: 1 }));
-    r.rotation.x = Math.PI;
-    r.position.set(x, -3.05, z);
-    g.add(r);
-  });
-  return g;
 }
 
-/* ── the house in the middle ─────────────────────────────── */
+/* ── the house island, far behind (scenery) ──────────────── */
 function buildHouse(x, z){
   const g = new THREE.Group();
   g.position.set(x, 0, z);
@@ -558,9 +670,7 @@ function buildHouse(x, z){
   plinth.receiveShadow = true;
   g.add(plinth);
 
-  /* gable roof from two panels */
-  const panels = [-1, 1];
-  panels.forEach((side) => {
+  [-1, 1].forEach((side) => {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.3, 6.4), mat('#b0553c', { rough: 0.9 }));
     panel.position.set(side * 1.55, 4.15, 0);
     panel.rotation.z = -side * 0.46;
@@ -576,21 +686,7 @@ function buildHouse(x, z){
   ridge.castShadow = true;
   g.add(ridge);
 
-  /* gable ends */
-  [-1, 1].forEach((side) => {
-    const shape = new THREE.Shape();
-    shape.moveTo(-3.2, 3.45);
-    shape.lineTo(3.2, 3.45);
-    shape.lineTo(0, 5.0);
-    shape.lineTo(-3.2, 3.45);
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false });
-    const end = new THREE.Mesh(geo, mat('#e7d9c1', { rough: 0.9 }));
-    end.position.set(0, 0, side * 2.6);
-    g.add(end);
-  });
-
-  const doorMat = new THREE.MeshStandardMaterial({ color: '#7a5236', roughness: 0.85 });
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 0.24), doorMat);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 0.24), mat('#7a5236', { rough: 0.85 }));
   door.position.set(0, 1.2, 2.72);
   g.add(door);
   const doorGlow = new THREE.Mesh(
@@ -607,9 +703,6 @@ function buildHouse(x, z){
     );
     win.position.set(dx, 2.25, 2.72);
     g.add(win);
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.16, 0.3), mat('#8f8779', { rough: 1 }));
-    sill.position.set(dx, 1.72, 2.72);
-    g.add(sill);
   });
 
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.9, 0.85), mat('#8c8074', { rough: 1 }));
@@ -629,15 +722,12 @@ function buildHouse(x, z){
 
 function buildHome(){
   const g = new THREE.Group();
-  const isle = island(HOME_R, HOME_Z, '#84b85f');
-  g.add(isle);
-  const house = buildHouse(0, HOME_Z);
-  g.add(house);
+  g.add(island(HOME_R, HOME_Z, '#84b85f'));
+  g.add(buildHouse(0, HOME_Z));
 
   [[-6.4, 2.6, 1.15], [6.2, 3.2, 1.0], [-3.0, 5.6, 0.9], [4.8, 5.9, 0.85], [-7.6, -1.4, 0.95], [7.4, -1.2, 1.05]]
     .forEach(([x, z, s]) => g.add(pineTree(x, HOME_Z + z, s)));
 
-  /* lanterns either side of the door */
   [-1.9, 1.9].forEach((dx) => {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.5, 8), mat('#6b5136', { rough: 0.95 }));
     post.position.set(dx, 0.75, HOME_Z + 3.4);
@@ -652,132 +742,6 @@ function buildHome(){
 
   scene.add(g);
   return g;
-}
-
-/* ── the three trail gates ───────────────────────────────── */
-const torchMat = () => new THREE.MeshStandardMaterial({
-  color: '#ffd28a', emissive: new THREE.Color('#ff9d2e'), emissiveIntensity: 0.9, roughness: 0.5
-});
-
-function buildGate(index, pts){
-  const [gx, gz] = pts[0];
-  const g = new THREE.Group();
-  g.position.set(gx, 0, gz + 0.4);
-
-  const pad = new THREE.Mesh(slabGeo(4.0, 0.44, 3.4, 0.3), mat('#ded7c9', { rough: 0.92, map: STONE_TEX }));
-  pad.position.y = -0.2;
-  pad.receiveShadow = true;
-  pad.castShadow = true;
-  g.add(pad);
-
-  /* rough stone pillars, built from stacked blocks */
-  [-1.75, 1.75].forEach((dx) => {
-    for (let k = 0; k < 3; k++){
-      const blk = slab(rand(0.95, 1.15), 0.85, rand(0.95, 1.15), 0.16, '#dcd5c8', { rough: 0.95, map: STONE_TEX });
-      blk.position.set(dx + rand(-0.08, 0.08), 0.85 + k * 0.82, rand(-0.06, 0.06));
-      blk.rotation.y = rand(-0.09, 0.09);
-      g.add(blk);
-    }
-  });
-  const lintel = slab(4.6, 0.72, 1.0, 0.18, '#dcd5c8', { rough: 0.95, map: STONE_TEX });
-  lintel.position.set(0, 3.1, 0);
-  lintel.rotation.y = rand(-0.02, 0.02);
-  g.add(lintel);
-
-  /* torches */
-  const torches = [];
-  [-2.5, 2.5].forEach((dx) => {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.3, 8), mat('#6b5136', { rough: 0.95 }));
-    post.position.set(dx, 0.65, 0.5);
-    g.add(post);
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), torchMat());
-    flame.position.set(dx, 1.45, 0.5);
-    g.add(flame);
-    torches.push(flame.material);
-  });
-
-  const plaque = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.25, 1.25),
-    new THREE.MeshBasicMaterial({ map: numeralTexture(index), transparent: true })
-  );
-  plaque.position.set(0, 3.95, 0.2);
-  g.add(plaque);
-
-  scene.add(g);
-
-  const hit = [];
-  g.traverse((o) => { if (o.isMesh) { o.userData.gate = index; hit.push(o); } });
-
-  gates.push({ id: index, x: gx, z: gz + 0.4, group: g, hit, torches, pickable: false, chosen: 0 });
-}
-
-function buildTrails(){
-  TRAILS.forEach((pts, i) => {
-    const group = buildTrail(pts);
-    scene.add(group);
-
-    const lengths = [];
-    let acc = 0;
-    for (let k = 0; k < pts.length - 1; k++){
-      acc += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
-      lengths.push(acc);
-    }
-
-    paths.push({
-      id: i + 1,
-      pts,
-      lengths,
-      total: acc,
-      group,
-      link: null,
-      ptsFull: null,
-      lengthsFull: null,
-      totalFull: 0
-    });
-  });
-
-  TRAILS.forEach((pts, i) => buildGate(i + 1, pts));
-}
-
-/* a stone bridge from the trail end to the house — built only for the home path */
-function buildHomeLink(path){
-  if (path.link) return;
-  const extra = HOME_LINKS[path.id - 1];
-  const g = new THREE.Group();
-  for (let i = 0; i < extra.length - 1; i++){
-    trailFloor(g, extra[i], extra[i + 1], 2.6);
-  }
-  scene.add(g);
-  path.link = g;
-
-  const pts = [...path.pts, ...extra.slice(1)];
-  const lengths = [];
-  let acc = 0;
-  for (let k = 0; k < pts.length - 1; k++){
-    acc += Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
-    lengths.push(acc);
-  }
-  path.ptsFull = pts;
-  path.lengthsFull = lengths;
-  path.totalFull = acc;
-}
-
-function pointAt(pts, lengths, total, s){
-  const at = clamp(s, 0, total);
-  for (let i = 0; i < lengths.length; i++){
-    if (at <= lengths[i] + 0.0001){
-      const prev = i === 0 ? 0 : lengths[i - 1];
-      const f = (at - prev) / Math.max(0.0001, lengths[i] - prev);
-      const a = pts[i], b = pts[i + 1];
-      return {
-        x: a[0] + (b[0] - a[0]) * f,
-        z: a[1] + (b[1] - a[1]) * f,
-        yaw: Math.atan2(b[0] - a[0], b[1] - a[1])
-      };
-    }
-  }
-  const last = pts[pts.length - 1];
-  return { x: last[0], z: last[1], yaw: Math.PI };
 }
 
 /* ── sprites + player rigs ───────────────────────────────── */
@@ -843,8 +807,8 @@ function makePlayer(hero, order){
     lane: 1,
     across: false,
     alive: true,
-    chosen: false,
-    path: 0,
+    deck: null,
+    powers: [],
     target: new THREE.Vector3(0, 0, START_ROW_Z),
     moving: false,
     spin: false,
@@ -867,43 +831,28 @@ function clearPlayers(){
 
 /* ── state ───────────────────────────────────────────────── */
 const state = {
+  mode: 'easy',
   count: 3,
+  lanes: 3,
   phase: 'home',
   players: [],
   turn: 0,
   busy: false,
   activeCol: null,
-  homePath: 2,
-  queue: [],
-  chooser: 0,
   camMode: 'home',
-  follow: null
+  follow: null,
+  paintedFor: null,
+  hint: null,
+  planeCrate: 0,
+  cutscene: false
 };
 
 const activePlayer = () => state.players[state.turn] || null;
 
-/* ── layout ──────────────────────────────────────────────── */
-function spotFor(p, list, i){
-  const k = i - (list.length - 1) / 2;
-  if (p.across) return new THREE.Vector3(k * 1.95, 0, CROSS_ROW_Z);
-  if (p.step === 0) return new THREE.Vector3(k * 1.9, 0, START_ROW_Z);
-  return new THREE.Vector3(LANE_X[p.lane] + k * 0.62, 0, COL_Z[p.step - 1] + (k ? -0.16 * Math.abs(k) : 0));
-}
-
-function relayout(){
-  const groups = new Map();
-  state.players.forEach((p) => {
-    if (!p.alive) return;
-    const key = p.across ? 'far' : 'step' + p.step;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(p);
-  });
-  groups.forEach((list) => list.forEach((p, i) => p.target.copy(spotFor(p, list, i))));
-}
-
 /* ── UI ──────────────────────────────────────────────────── */
 const bannerEl = $('#banner');
 const promptEl = $('#prompt');
+const targetsEl = $('#targets');
 const hudEl = $('#hud');
 let bannerTimer = 0;
 let warnTimer = 0;
@@ -932,25 +881,58 @@ function warn(text){
   clearTimeout(warnTimer);
   warnTimer = setTimeout(() => {
     promptEl.classList.remove('warn');
-    if (state.phase === 'bridge') setPrompt('Tap a tile');
-    if (state.phase === 'pick') setPrompt('Tap a trail');
+    if (state.phase === 'bridge') setPrompt('Tap the glowing tile');
+    if (state.phase === 'search') setPrompt('Tap a mystery crate');
   }, 1300);
 }
 
 function setPhase(text){ $('#phase').textContent = text; }
 
 function hearts(n){
-  return [0, 1, 2].map((i) => `<i class="${i < n ? 'on' : ''}">♥</i>`).join('');
+  const total = Math.max(3, n);
+  return Array.from({ length: total }, () => '<i class="on">♥</i>').join('');
 }
 
 function renderCards(){
   $('#players').innerHTML = state.players.map((p, i) => {
-    const turn = state.phase === 'bridge' && i === state.turn && p.alive && !p.across;
-    const tag = !p.alive ? '<span class="tag">OUT</span>' : p.across ? '<span class="tag">SAFE</span>' : '';
-    return `<div class="pcard${turn ? ' turn' : ''}${p.alive ? '' : ' out'}">`
+    const on = state.turn === i && p.alive && state.phase !== 'home' && state.phase !== 'over';
+    const tag = !p.alive
+      ? '<span class="tag">OUT</span>'
+      : p.across
+        ? '<span class="tag">SAFE</span>'
+        : '';
+    const pw = p.powers.length ? `<span class="pwcount">✦${p.powers.length}</span>` : '';
+    return `<div class="pcard${on ? ' turn' : ''}${p.alive ? '' : ' out'}" data-pid="${p.id}">`
       + `<span class="dot" style="background:${p.tint}"></span><b>${p.name}</b>`
-      + `<span class="hearts">${hearts(p.lives)}</span>${tag}</div>`;
+      + `<span class="hearts">${hearts(p.lives)}</span>${pw}${tag}</div>`;
   }).join('');
+}
+
+function renderPowers(){
+  const box = $('#powers');
+  const p = activePlayer();
+  if (!p || !state.players.length){ box.innerHTML = ''; return; }
+  if (!p.powers.length){
+    box.innerHTML = '<span class="pw-empty">POWER TILES ARE HIDDEN IN THE BRIDGE</span>';
+    return;
+  }
+  const usable = p.alive && !state.busy && state.phase === 'bridge';
+  box.innerHTML = p.powers.map((type, i) => {
+    const def = POWER[type];
+    return `<button class="pw" data-i="${i}" style="--pw:${def.color}" ${usable ? '' : 'disabled'}>`
+      + `<span>${def.icon}</span>${def.label}</button>`;
+  }).join('');
+  box.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => tryUsePower(Number(b.dataset.i));
+  });
+}
+
+function flashCard(p){
+  const el = document.querySelector(`.pcard[data-pid="${p.id}"]`);
+  if (!el) return;
+  el.classList.remove('flash');
+  void el.offsetWidth;
+  el.classList.add('flash');
 }
 
 function setMarker(p){
@@ -965,20 +947,22 @@ const camLook = new THREE.Vector3();
 const camOffset = new THREE.Vector3();
 
 function updateCamera(dt, elapsed){
+  if (state.camMode === 'still') return;
+
   const aspect = camera.aspect;
   const fit = clamp(0.95 / Math.max(0.55, aspect), 1, 1.22);
   const p = state.follow ? state.follow.rig.root.position : null;
 
   if (state.camMode === 'home' || !p){
     const a = elapsed * 0.13;
-    camLook.set(0, 3.0, -34);
+    camLook.set(0, 3.0, -30);
     camOffset.set(Math.sin(a) * 15 + 10, 8.5 + Math.sin(a * 0.8) * 1.4, Math.cos(a) * 15 + 17);
-  } else if (state.camMode === 'pick'){
-    camLook.set(p.x * 0.3, 0.9, p.z - 6.0);
-    camOffset.set(0, 3.2, 11.0);
-  } else if (state.camMode === 'run'){
-    camLook.set(p.x, p.y + 1.4, p.z - 3.2);
-    camOffset.set(0, 1.2, 10.2);
+  } else if (state.camMode === 'bridge'){
+    camLook.set(p.x * 0.5, 0.5, p.z - 6.8);
+    camOffset.set(0, 6.8, 10.4);
+  } else if (state.camMode === 'search'){
+    camLook.set(p.x * 0.4, 1.2, p.z - 9.0);
+    camOffset.set(0, 7.4, 14.6);
   } else if (state.camMode === 'result'){
     camLook.set(p.x, p.y + 1.35, p.z - 1.2);
     camOffset.set(0, 1.3, 6.2);
@@ -1007,7 +991,6 @@ function snapCamera(){
 /* ── movement ────────────────────────────────────────────── */
 async function moveTo(p, dest, dur, arc = 0.4){
   p.moving = true;
-  p.yaw = Math.PI;
   const from = p.rig.root.position.clone();
   const t0 = performance.now();
   while (true){
@@ -1025,14 +1008,91 @@ async function moveTo(p, dest, dur, arc = 0.4){
   p.moving = false;
 }
 
-/* ── puffs of cloud where a runner disappears ────────────── */
+async function beamIn(p){
+  const root = p.rig.root;
+  const ring = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.15, 1.15, 6.5, 22, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#a9e6ff', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.position.set(root.position.x, 3.1, root.position.z);
+  scene.add(ring);
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / 400);
+    const e = easeOut(k);
+    root.scale.setScalar(0.3 + 0.7 * e);
+    ring.material.opacity = 0.55 * (1 - k);
+    ring.scale.set(1, 1 - k * 0.55, 1);
+    await frame();
+    if (k >= 1) break;
+  }
+  root.scale.setScalar(1);
+  scene.remove(ring);
+  ring.geometry.dispose();
+  ring.material.dispose();
+  sparkleBurst(root.position.x, 0.4, root.position.z, '#cdefff', 10);
+}
+
+async function vanish(p){
+  const root = p.rig.root;
+  if (!root.visible) return;
+  const from = root.position.clone();
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / 280);
+    root.scale.setScalar(Math.max(0.01, 1 - 0.85 * k));
+    root.position.y = from.y + k * 1.1;
+    await frame();
+    if (k >= 1) break;
+  }
+  root.visible = false;
+  root.scale.setScalar(1);
+  root.position.copy(from);
+  p.shadow.visible = false;
+  p.tag.visible = false;
+  p.marker.visible = false;
+}
+
+/* ── little effects: sparks, rings, smoke ────────────────── */
+const sparkGeo = new THREE.OctahedronGeometry(1, 0);
+const sparks = [];
+function sparkleBurst(x, y, z, color, count = 12, spread = 1.3){
+  for (let i = 0; i < count; i++){
+    const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false }));
+    m.position.set(x + rand(-0.55, 0.55), y + rand(0, 0.7), z + rand(-0.55, 0.55));
+    m.scale.setScalar(rand(0.06, 0.15));
+    scene.add(m);
+    sparks.push({
+      m,
+      vx: rand(-spread, spread),
+      vy: rand(1.4, 3.4),
+      vz: rand(-spread, spread),
+      spin: rand(-6, 6),
+      t: 0,
+      life: rand(0.5, 0.95)
+    });
+  }
+}
+
+const rings = [];
+function ringPulse(pos, color){
+  const m = new THREE.Mesh(
+    new THREE.RingGeometry(0.6, 0.88, 36),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(pos.x, 0.14, pos.z);
+  scene.add(m);
+  rings.push({ m, t: 0 });
+}
+
 const puffs = [];
-function makePuff(x, y, z){
+function makePuff(x, y, z, scale = 1){
   const g = new THREE.Group();
   const cloudMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false });
   for (let i = 0; i < 6; i++){
-    const s = new THREE.Mesh(new THREE.SphereGeometry(rand(0.35, 0.7), 10, 8), cloudMat.clone());
-    s.position.set(rand(-0.7, 0.7), rand(-0.3, 0.3), rand(-0.7, 0.7));
+    const s = new THREE.Mesh(new THREE.SphereGeometry(rand(0.35, 0.7) * scale, 10, 8), cloudMat.clone());
+    s.position.set(rand(-0.7, 0.7) * scale, rand(-0.3, 0.3) * scale, rand(-0.7, 0.7) * scale);
     g.add(s);
   }
   g.position.set(x, y, z);
@@ -1040,394 +1100,902 @@ function makePuff(x, y, z){
   puffs.push({ group: g, t: 0 });
 }
 
-/* ── round 1: the bridge ─────────────────────────────────── */
-function nextTurn(){
-  if (state.phase !== 'bridge') return;
+/* ── crates, plane and Earth ─────────────────────────────── */
+const crates = [];
+const crateHits = [];
+
+function buildCrates(){
+  [-3.6, 0, 3.6].forEach((x, i) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0.85, CRATE_Z);
+
+    const box = slab(1.8, 1.6, 1.8, 0.26, '#e3b072', { rough: 0.78 });
+    g.add(box);
+    [-0.62, 0.62].forEach((dz) => {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.18, 0.13), mat('#b9834a', { rough: 0.85 }));
+      band.position.set(0, 0.46, dz);
+      g.add(band);
+    });
+    const lid = slab(1.96, 0.22, 1.96, 0.24, '#f2c48a', { rough: 0.7 });
+    lid.position.y = 0.78;
+    g.add(lid);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.28, 1.52, 36),
+      new THREE.MeshBasicMaterial({ color: '#ffd75e', transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = -0.78;
+    g.add(ring);
+
+    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('?', '#ff9d2e'), transparent: true, depthWrite: false }));
+    badge.scale.set(0.95, 0.95, 1);
+    badge.position.set(0, 1.7, 0);
+    g.add(badge);
+
+    scene.add(g);
+    g.traverse((o) => { if (o.isMesh){ o.userData.crate = i; crateHits.push(o); } });
+    crates.push({ index: i, group: g, ring, badge, opened: false });
+  });
+}
+
+function buildPlanePad(){
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 0.16, 48), mat('#6f7a83', { rough: 0.95 }));
+  pad.position.set(0, 0.08, -41.5);
+  pad.receiveShadow = true;
+  scene.add(pad);
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(3.4, 3.75, 48),
+    new THREE.MeshBasicMaterial({ color: '#ffd75e', transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(0, 0.18, -41.5);
+  scene.add(ring);
+
+  /* windsock */
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.4, 8), mat('#d8d2c4', { rough: 0.9 }));
+  post.position.set(6.4, 1.7, -38.4);
+  scene.add(post);
+  const sock = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.7, 10, 1, true), mat('#ff7a45', { rough: 0.8 }));
+  sock.rotation.z = Math.PI / 2;
+  sock.position.set(7.4, 3.2, -38.4);
+  scene.add(sock);
+}
+
+function buildPlane(){
+  const g = new THREE.Group();
+  g.position.set(0, 0.62, -41.5);
+  g.visible = false;
+
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.72, 5.6, 16), mat('#f6f2e8', { rough: 0.5, metal: 0.1 }));
+  body.rotation.x = Math.PI / 2;
+  body.castShadow = true;
+  g.add(body);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.78, 1.5, 16), mat('#e8553f', { rough: 0.45 }));
+  nose.rotation.x = -Math.PI / 2;
+  nose.position.z = -3.3;
+  nose.castShadow = true;
+  g.add(nose);
+
+  const tailCone = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.1, 16), mat('#f6f2e8', { rough: 0.5 }));
+  tailCone.rotation.x = Math.PI / 2;
+  tailCone.position.z = 3.2;
+  g.add(tailCone);
+
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 1.1, 16), mat('#e8553f', { rough: 0.5 }));
+  stripe.rotation.x = Math.PI / 2;
+  stripe.position.z = -0.4;
+  g.add(stripe);
+
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.22, 1.9), mat('#f6f2e8', { rough: 0.55 }));
+  wing.position.set(0, 0.34, 0.15);
+  wing.castShadow = true;
+  g.add(wing);
+
+  [-1, 1].forEach((side) => {
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.2, 1.5), mat('#e8553f', { rough: 0.55 }));
+    tip.position.set(side * 4.7, 0.36, 0.35);
+    g.add(tip);
+  });
+
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.7, 1.5), mat('#e8553f', { rough: 0.55 }));
+  fin.position.set(0, 1.15, 2.5);
+  fin.castShadow = true;
+  g.add(fin);
+
+  const stabiliser = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.16, 0.95), mat('#f6f2e8', { rough: 0.55 }));
+  stabiliser.position.set(0, 0.62, 2.7);
+  g.add(stabiliser);
+
+  const cockpit = new THREE.Mesh(
+    new THREE.SphereGeometry(0.72, 14, 12),
+    new THREE.MeshStandardMaterial({ color: '#2b4c6f', roughness: 0.15, metalness: 0.4, emissive: new THREE.Color('#1d3550'), emissiveIntensity: 0.3 })
+  );
+  cockpit.scale.set(1, 0.8, 1.5);
+  cockpit.position.set(0, 0.52, -1.5);
+  g.add(cockpit);
+
+  const propGroup = new THREE.Group();
+  propGroup.position.z = -4.15;
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.3, 10), mat('#4a4f55', { rough: 0.5, metal: 0.5 }));
+  hub.rotation.x = Math.PI / 2;
+  propGroup.add(hub);
+  [0, 1].forEach((i) => {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 0.09), mat('#3b4046', { rough: 0.6 }));
+    blade.rotation.z = (i * Math.PI) / 2;
+    propGroup.add(blade);
+  });
+  g.add(propGroup);
+
+  [[-1.7, -0.9], [1.7, -0.9], [0, 2.2]].forEach(([x, z]) => {
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.55, 8), mat('#8a9098', { rough: 0.6 }));
+    strut.position.set(x, -0.62, z);
+    g.add(strut);
+    const wheel = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), mat('#2e3136', { rough: 0.85 }));
+    wheel.scale.set(1, 0.85, 1);
+    wheel.position.set(x, -0.92, z);
+    g.add(wheel);
+  });
+
+  const planeShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(9, 9),
+    new THREE.MeshBasicMaterial({ map: BLOB_TEX, transparent: true, opacity: 0.3, depthWrite: false, color: '#24405a' })
+  );
+  planeShadow.rotation.x = -Math.PI / 2;
+  planeShadow.position.y = -0.55;
+  g.add(planeShadow);
+
+  scene.add(g);
+  return { group: g, prop: propGroup };
+}
+
+function buildEarth(){
+  const g = new THREE.Group();
+  g.position.copy(EARTH_POS);
+  g.visible = false;
+
+  const globe = new THREE.Mesh(
+    new THREE.SphereGeometry(EARTH_R, 64, 44),
+    new THREE.MeshStandardMaterial({
+      map: EARTH_TEX, roughness: 0.9, metalness: 0.02,
+      emissive: new THREE.Color('#0d2c52'), emissiveIntensity: 0.35
+    })
+  );
+  globe.receiveShadow = false;
+  globe.rotation.set(0.32, 2.1, 0);
+  g.add(globe);
+
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(EARTH_R * 1.06, 48, 32),
+    new THREE.MeshBasicMaterial({ color: '#8fd7ff', transparent: true, opacity: 0.16, side: THREE.BackSide, depthWrite: false })
+  );
+  g.add(glow);
+
+  const halo = new THREE.Mesh(
+    new THREE.RingGeometry(EARTH_R * 1.02, EARTH_R * 1.18, 64),
+    new THREE.MeshBasicMaterial({ color: '#9fe4ff', transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+  );
+  halo.rotation.x = -Math.PI / 2;
+  g.add(halo);
+
+  /* a couple of cloud sprites floating over the globe */
+  for (let i = 0; i < 14; i++){
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: BLOB_TEX, color: '#ffffff', transparent: true, opacity: rand(0.35, 0.65), depthWrite: false
+    }));
+    const dir = new THREE.Vector3(rand(-1, 1), rand(-0.2, 1), rand(-1, 1)).normalize();
+    s.position.copy(dir.multiplyScalar(EARTH_R * 1.03));
+    s.scale.set(rand(12, 26), rand(6, 13), 1);
+    g.add(s);
+  }
+
+  scene.add(g);
+  return { group: g, globe };
+}
+
+/* ── deck helpers ────────────────────────────────────────── */
+function deckSpot(p){
+  if (!p.deck || p.step <= 0) return new THREE.Vector3(0, 0, START_ROW_Z);
+  const lane = p.deck.safe[p.step - 1];
+  return new THREE.Vector3(LANE_X[lane], 0, COL_Z[p.step - 1]);
+}
+
+function waitSpot(i, total){
+  const k = i - (total - 1) / 2;
+  return new THREE.Vector3(k * 1.9, 0, START_ROW_Z + 3.4);
+}
+
+/* ── turn flow ───────────────────────────────────────────── */
+async function beginTurn(){
+  const p = activePlayer();
+  if (!p){ return; }
+  state.busy = true;
+  state.hint = null;
+  renderPowers();
+  clearPrompt();
+  setMarker(p);
+  renderCards();
+
+  if (p.across){
+    await searchTurn(p);
+    return;
+  }
+
+  state.phase = 'bridge';
+  state.activeCol = p.step;
+  state.follow = p;
+  state.camMode = 'bridge';
+  setPhase('BRIDGE · ' + p.name);
+
+  if (state.paintedFor !== p){
+    await dealBridge(p);
+    state.paintedFor = p;
+  } else {
+    paintBridge(p);
+  }
+
+  const spot = deckSpot(p);
+  p.rig.root.position.set(spot.x, 0, spot.z);
+  p.target.copy(spot);
+  p.rig.root.rotation.set(0, 0, 0);
+  p.rig.root.visible = true;
+  p.shadow.visible = true;
+  p.yaw = 0;
+  setHeroMode(p.rig, 'idle');
+  snapCamera();
+  await beamIn(p);
+
+  state.busy = false;
+  renderPowers();
+  renderCards();
+  setPrompt('Tap the glowing tile');
+  banner(`${p.name}'s bridge`, 'info', 1100);
+}
+
+function endTurn(){
+  if (state.phase === 'over') return;
+  const current = activePlayer();
+  state.busy = false;
+  state.hint = null;
+  state.activeCol = null;
+  clearPrompt();
+  renderPowers();
+
+  if (current && current.alive && !current.across && current.rig.root.visible) vanish(current);
+
   const n = state.players.length;
-  for (let k = 0; k < n; k++){
+  for (let k = 1; k <= n; k++){
     const idx = (state.turn + k) % n;
     const p = state.players[idx];
-    if (p.alive && !p.across){
-      state.turn = idx;
-      state.activeCol = p.step;
-      state.follow = p;
-      state.camMode = 'bridge';
-      p.yaw = p.step === 0 ? 0 : Math.PI;
-      renderCards();
-      setMarker(p);
-      setPrompt('Tap a tile');
-      return;
-    }
+    if (!p.alive) continue;
+    state.turn = idx;
+    beginTurn();
+    return;
   }
-  state.activeCol = null;
-  state.busy = true;
-  state.phase = 'interlude';
-  setMarker(null);
-  clearPrompt();
-  banner('Bridge crossed!', 'good', 1400);
-  setTimeout(() => { if (state.phase === 'interlude') beginPick(); }, 1100);
+  showResult(null);
 }
 
 async function attempt(tile){
   if (state.phase !== 'bridge' || state.busy) return;
   const p = activePlayer();
   if (!p || !p.alive || p.across) return;
-  if (tile.fallen){ warn('That tile fell!'); return; }
+  if (tile.fallen){ warn('That tile already fell'); return; }
   if (tile.col !== p.step){ warn('Tap the glowing row'); return; }
 
   state.busy = true;
   clearPrompt();
+  renderPowers();
+
   p.lane = tile.lane;
-  p.target.set(LANE_X[tile.lane], 0, COL_Z[tile.col]);
-
   const dest = new THREE.Vector3(LANE_X[tile.lane], 0, COL_Z[tile.col]);
-  const dist = p.rig.root.position.distanceTo(dest);
   setHeroMode(p.rig, 'run');
-  tile.group.scale.set(1.03, 0.94, 1.03);
-  await moveTo(p, dest, 620 + dist * 18, 0.5 + dist * 0.06);
-  tile.group.scale.set(1, 1, 1);
+  await moveTo(p, dest, 540 + Math.abs(p.step - tile.col) * 120, 0.5);
 
-  if (tile.safe){
-    tile.reveal = true;
-    tile.mat.color.set('#49e58c');
-    tile.mat.emissive.set('#2bd07a');
-    tile.mat.emissiveIntensity = 0.55;
-    p.step = tile.col + 1;
-    setHeroMode(p.rig, 'idle');
+  if (tile.safe) await heroSafe(p, tile);
+  else await tileFalls(p, tile);
+}
 
-    if (p.step >= COLS){
-      await sleep(260);
-      p.across = true;
-      p.target.set(0, 0, -32.4);
-      setHeroMode(p.rig, 'run');
-      await moveTo(p, new THREE.Vector3(0, 0, -32.4), 950, 0.8);
-      setHeroMode(p.rig, 'cheer');
-      setTimeout(() => { if (p.rig) setHeroMode(p.rig, 'idle'); }, 1200);
-      banner(`${p.name} made it!`, 'good', 1500);
-      await sleep(700);
-    }
+async function heroSafe(p, tile){
+  p.step = tile.col + 1;
+  tile.reveal = true;
+  tile.mat.color.set('#49e58c');
+  tile.mat.emissive.set('#2bd07a');
+  tile.mat.emissiveIntensity = 0.8;
+  ringPulse(tile.group.position, '#8dffbe');
+  sparkleBurst(tile.group.position.x, 0.55, tile.group.position.z, '#b9ffd1', 8, 0.9);
+  setHeroMode(p.rig, 'cheer');
+  setTimeout(() => { if (p.rig) setHeroMode(p.rig, 'idle'); }, 520);
 
-    relayout();
-    p.yaw = Math.PI;
-    state.busy = false;
-    state.turn = (state.turn + 1) % state.players.length;
-    nextTurn();
+  const row = tile.col;
+  if (p.deck.power[row] && !p.deck.taken.has(row)){
+    await collectPower(p, row);
+  }
+
+  paintBridge(p);
+
+  if (p.step >= COLS){
+    await crossBridge(p);
     return;
   }
 
-  await fallOffBridge(p, tile);
+  await sleep(200);
+  endTurn();
 }
 
-async function fallOffBridge(p, tile){
+async function collectPower(p, row){
+  const type = p.deck.power[row];
+  const def = POWER[type];
+  p.deck.taken.add(row);
+
+  const tile = tiles[row].find((t) => t.lane === p.deck.safe[row]);
+  if (tile) tile.badge.visible = false;
+
+  banner(`Power! ${def.label}`, 'good', 1500);
+
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: iconTexture(def.icon, def.color), transparent: true, depthWrite: false
+  }));
+  sprite.scale.set(1.7, 1.7, 1);
+  sprite.position.set(p.rig.root.position.x, 1.6, p.rig.root.position.z);
+  scene.add(sprite);
+
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / 720);
+    sprite.position.y = 1.6 + k * 2.6;
+    sprite.material.opacity = 1 - k;
+    sprite.scale.setScalar(1.7 + k * 0.9);
+    await frame();
+    if (k >= 1) break;
+  }
+  scene.remove(sprite);
+  sprite.material.dispose();
+
+  p.powers.push(type);
+  if (p.powers.length > 4) p.powers.shift();
+  renderPowers();
+  renderCards();
+  flashCard(p);
+  await sleep(260);
+}
+
+async function tileFalls(p, tile){
   tile.fallen = true;
+  p.deck.broken[tile.col].add(tile.lane);
   falling.push({
     group: tile.group,
     vy: -1.2,
     spin: new THREE.Vector3(rand(-2.5, 2.5), rand(-2, 2), rand(-2.5, 2.5))
   });
+  makePuff(tile.group.position.x, 0.1, tile.group.position.z, 0.8);
+  sparkleBurst(tile.group.position.x, 0.35, tile.group.position.z, '#ffd0a1', 6, 0.8);
 
   p.spin = true;
   const from = p.rig.root.position.clone();
   const t0 = performance.now();
   while (true){
-    const t = Math.min(1, (performance.now() - t0) / 1000);
-    p.rig.root.position.set(from.x, from.y - t * t * 11, from.z + t * 0.9);
-    p.rig.root.rotation.z = t * 1.6;
+    const t = Math.min(1, (performance.now() - t0) / 950);
+    p.rig.root.position.set(from.x, from.y - t * t * 12, from.z + t * 0.9);
+    p.rig.root.rotation.z = t * 1.7;
     p.rig.root.rotation.x = t * 0.9;
     await frame();
     if (t >= 1) break;
   }
+  makePuff(from.x, -3.5, from.z, 1.1);
   p.rig.root.visible = false;
   p.spin = false;
   p.lives = Math.max(0, p.lives - 1);
   renderCards();
+  flashCard(p);
 
-  banner(p.lives > 0
-    ? `${p.name} fell — back to the start`
-    : `${p.name} is out!`, 'bad', 1600);
-  await sleep(800);
-
-  if (p.lives > 0){
-    /* a fall sends you right back to the start of the bridge */
-    p.step = 0;
-    p.lane = Math.floor(LANE_X.length / 2);
-    const spot = spotFor(p, [p], 0);
-    p.rig.root.rotation.set(0, 0, 0);
-    p.rig.root.position.set(spot.x, 5.5, spot.z + 1.3);
-    p.rig.root.visible = true;
-    p.yaw = 0;
-    setHeroMode(p.rig, 'idle');
-    await moveTo(p, new THREE.Vector3(spot.x, 0, spot.z), 620, 0);
-  } else {
+  if (p.lives <= 0){
     p.alive = false;
     p.shadow.visible = false;
+    p.tag.visible = false;
+    p.marker.visible = false;
+    banner(`${p.name} is out!`, 'bad', 1600);
+    await sleep(800);
+    endTurn();
+    return;
   }
 
-  relayout();
-  renderCards();
-  state.busy = false;
-  state.turn = (state.turn + 1) % state.players.length;
-  nextTurn();
-}
+  banner(`${p.name} fell — ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left`, 'bad', 1600);
+  await sleep(650);
 
-/* ── round 2: tap a trail ────────────────────────────────── */
-function beginPick(){
-  state.phase = 'pick';
-  state.busy = false;
-  state.homePath = 1 + Math.floor(Math.random() * 3);
-  gates.forEach((g) => { g.pickable = true; g.chosen = 0; });
-  state.queue = state.players.filter((p) => p.alive);
-  state.chooser = 0;
-
-  /* everyone waits at the sides of the platform, out of the camera's way */
-  const alive = state.players.filter((p) => p.alive);
-  alive.forEach((p, i) => {
-    const rank = Math.floor(i / 2);
-    const side = i % 2 === 0 ? -1 : 1;
-    const x = side * (7.2 + rank * 1.5);
-    const z = -35.4 - rank * 1.4;
-    p.across = true;
-    p.step = COLS;
-    p.target.set(x, 0, z);
-    p.rig.root.position.set(x, 0, z);
-    p.yaw = 0;
-    setHeroMode(p.rig, 'idle');
-  });
-
-  state.camMode = 'pick';
-  setPhase('CHOOSE A TRAIL');
-  if (!state.queue.length){ showResult(null); return; }
-  focusChooser();
-  snapCamera();
-}
-
-async function focusChooser(){
-  const p = state.queue[state.chooser];
-  if (!p){ startRun(); return; }
-  state.busy = true;
-  state.follow = p;
-  state.camMode = 'pick';
-  setMarker(p);
-  renderCards();
-  clearPrompt();
-
-  setHeroMode(p.rig, 'run');
-  await moveTo(p, new THREE.Vector3(0, 0, LOOKOUT_Z), 700, 0.15);
+  const spot = deckSpot(p);
+  p.rig.root.rotation.set(0, 0, 0);
+  p.rig.root.position.set(spot.x, 7, spot.z);
+  p.rig.root.visible = true;
+  p.shadow.visible = true;
+  p.spin = true;
+  await moveTo(p, spot, 520, 0);
+  p.spin = false;
+  p.rig.root.rotation.set(0, 0, 0);
   setHeroMode(p.rig, 'idle');
-  p.target.set(0, 0, LOOKOUT_Z);
+  await beamIn(p);
+  paintBridge(p);
+  await sleep(180);
+  endTurn();
+}
+
+async function crossBridge(p){
+  p.across = true;
+  p.step = COLS;
+  endPowerUI();
+  setHeroMode(p.rig, 'run');
+  const dest = new THREE.Vector3(0, 0, CROSS_ROW_Z + 1.6);
+  await moveTo(p, dest, 900, 0.95);
+  p.target.copy(dest);
   p.yaw = Math.PI;
+  setHeroMode(p.rig, 'cheer');
+  ringPulse(dest, '#ffd75e');
+  sparkleBurst(dest.x, 0.8, dest.z, '#ffe9a8', 18, 1.6);
+  banner(`${p.name} crossed the bridge!`, 'good', 1700);
+  renderCards();
 
-  state.busy = false;
-  banner(`${p.name} — tap a trail`, 'info', 1400);
-  setPrompt('Tap a trail');
-  snapCamera();
+  if (state.mode === 'easy'){
+    await sleep(1400);
+    showResult(p);
+    return;
+  }
+
+  revealEarth();
+  await sleep(900);
+  endTurn();
 }
 
-async function chooseTrail(id){
-  if (state.phase !== 'pick' || state.busy) return;
-  const p = state.queue[state.chooser];
-  if (!p || p.chosen) return;
-  const gate = gates[id - 1];
-  if (!gate || !gate.pickable) return;
+function endPowerUI(){
+  targetsEl.classList.remove('on');
+  targetsEl.innerHTML = '';
+}
 
+/* ── powers ──────────────────────────────────────────────── */
+function tryUsePower(index){
+  const p = activePlayer();
+  if (!p || !p.alive || state.busy || state.phase !== 'bridge') return;
+  const type = p.powers[index];
+  if (!type) return;
+  const def = POWER[type];
+
+  if (def.target){
+    const others = state.players.filter((q) => q.alive && q !== p && !q.across);
+    if (!others.length){ warn('Nobody to use it on'); return; }
+    openTargets(def, type, index, others);
+    return;
+  }
+  usePower(index, type, null);
+}
+
+function openTargets(def, type, index, others){
+  targetsEl.innerHTML = `<div class="tcard"><b>${def.icon} ${def.label}</b><span>${def.blurb}</span>`
+    + `<div class="trow">${others.map((q) => `<button data-id="${q.id}"><span class="dot" style="background:${q.tint}"></span>${q.name}</button>`).join('')}</div>`
+    + '<button class="tcancel">Cancel</button></div>';
+  targetsEl.classList.add('on');
+  targetsEl.querySelectorAll('.trow button').forEach((b) => {
+    b.onclick = () => {
+      const target = state.players.find((q) => q.id === Number(b.dataset.id));
+      endPowerUI();
+      usePower(index, type, target);
+    };
+  });
+  const cancel = targetsEl.querySelector('.tcancel');
+  if (cancel) cancel.onclick = () => endPowerUI();
+}
+
+function usePower(index, type, target){
+  const p = activePlayer();
+  if (!p) return;
+  const type2 = p.powers[index];
+  if (!type2) return;
+  p.powers.splice(index, 1);
+  renderPowers();
+  renderCards();
+  runPower(p, type2, target);
+}
+
+async function runPower(p, type, target){
+  state.busy = true;
+  renderPowers();
+  clearPrompt();
+
+  if (type === 'life'){
+    p.lives = Math.min(5, p.lives + 1);
+    flashCard(p);
+    renderCards();
+    sparkleBurst(p.rig.root.position.x, 0.9, p.rig.root.position.z, '#ff9fb2', 14, 1.1);
+    banner('+1 life', 'good', 1300);
+    await sleep(750);
+  } else if (type === 'hint'){
+    hintRow(p);
+    banner('Only two tiles left', 'info', 1300);
+    await sleep(600);
+  } else if (type === 'skip'){
+    await skipStep(p);
+    return;
+  } else if (type === 'push' && target){
+    await pushPlayer(p, target);
+  } else if (type === 'knock' && target){
+    await knockPlayer(p, target);
+  }
+
+  state.busy = false;
+  renderPowers();
+  renderCards();
+  if (state.phase === 'bridge') setPrompt('Tap the glowing tile');
+}
+
+function hintRow(p){
+  const row = p.step;
+  if (row >= COLS) return;
+  const lanes = LANE_X.length;
+  const safe = p.deck.safe[row];
+  const decoys = shuffle(Array.from({ length: lanes }, (_, i) => i).filter((l) => l !== safe));
+  const keep = new Set([safe, decoys[0]]);
+  tiles[row].forEach((t) => {
+    if (t.fallen || keep.has(t.lane)) return;
+    makePuff(t.group.position.x, 0.4, t.group.position.z, 0.7);
+    t.group.visible = false;
+  });
+  state.hint = { player: p.id, row };
+}
+
+async function skipStep(p){
+  if (p.step >= COLS){ endTurn(); return; }
+  const col = p.step;
+  const lane = p.deck.safe[col];
+  const dest = new THREE.Vector3(LANE_X[lane], 0, COL_Z[col]);
+  setHeroMode(p.rig, 'run');
+  await moveTo(p, dest, 640, 1.5);
+  p.lane = lane;
+  p.step = col + 1;
+  const tile = tiles[col].find((t) => t.lane === lane);
+  if (tile){
+    tile.reveal = true;
+    tile.mat.color.set('#49e58c');
+    tile.mat.emissive.set('#2bd07a');
+  }
+  ringPulse(dest, '#9fe4ff');
+  sparkleBurst(dest.x, 0.6, dest.z, '#d6f4ff', 10, 1.1);
+  banner('Skipped a step!', 'good', 1200);
+  paintBridge(p);
+  await sleep(320);
+
+  if (p.step >= COLS){
+    await crossBridge(p);
+    return;
+  }
+  await sleep(120);
+  endTurn();
+}
+
+async function pushPlayer(actor, target){
+  const from = target.step > 0 ? deckSpot(target) : new THREE.Vector3(0, 0, START_ROW_Z);
+  target.rig.root.visible = true;
+  target.shadow.visible = true;
+  target.rig.root.position.copy(from);
+  target.rig.root.rotation.set(0, 0, 0);
+  setHeroMode(target.rig, 'idle');
+  await sleep(180);
+
+  target.step = Math.max(0, target.step - 2);
+  const to = target.step > 0 ? deckSpot(target) : new THREE.Vector3(0, 0, START_ROW_Z);
+  banner(`${target.name} pushed back 2`, 'bad', 1500);
+  setHeroMode(target.rig, 'run');
+  await moveTo(target, to, 720, 1.2);
+  target.target.copy(to);
+  makePuff(to.x, 0.3, to.z, 0.8);
+  ringPulse(to, '#ff9d6a');
+  setHeroMode(target.rig, 'idle');
+  if (state.paintedFor === target) paintBridge(target);
+  await sleep(320);
+  await vanish(target);
+}
+
+async function knockPlayer(actor, target){
+  const from = target.step > 0 ? deckSpot(target) : new THREE.Vector3(0, 0, START_ROW_Z);
+  target.rig.root.visible = true;
+  target.shadow.visible = true;
+  target.rig.root.position.copy(from);
+  target.rig.root.rotation.set(0, 0, 0);
+  setHeroMode(target.rig, 'idle');
+  await sleep(180);
+
+  banner(`${target.name} knocked down!`, 'bad', 1500);
+  target.spin = true;
+  const start = target.rig.root.position.clone();
+  const t0 = performance.now();
+  while (true){
+    const t = Math.min(1, (performance.now() - t0) / 850);
+    target.rig.root.position.set(start.x, start.y - t * t * 11, start.z + t * 0.8);
+    target.rig.root.rotation.z = t * 1.8;
+    target.rig.root.rotation.x = t * 0.9;
+    await frame();
+    if (t >= 1) break;
+  }
+  makePuff(start.x, -3, start.z, 1);
+  target.rig.root.visible = false;
+  target.spin = false;
+  target.lives = Math.max(0, target.lives - 1);
+  renderCards();
+  flashCard(target);
+
+  if (target.lives <= 0){
+    target.alive = false;
+    target.shadow.visible = false;
+    target.tag.visible = false;
+    banner(`${target.name} is out!`, 'bad', 1500);
+    await sleep(600);
+    return;
+  }
+
+  target.rig.root.rotation.set(0, 0, 0);
+  target.rig.root.position.set(from.x, 7, from.z);
+  target.rig.root.visible = true;
+  target.shadow.visible = true;
+  target.spin = true;
+  await moveTo(target, from, 480, 0);
+  target.spin = false;
+  target.rig.root.rotation.set(0, 0, 0);
+  setHeroMode(target.rig, 'idle');
+  await beamIn(target);
+  await sleep(260);
+  await vanish(target);
+}
+
+/* ── extra mode: find the plane, fly home ────────────────── */
+async function searchTurn(p){
+  state.phase = 'search';
+  state.activeCol = null;
+  state.follow = p;
+  state.camMode = 'search';
+  setPhase('FIND THE PLANE');
+
+  const spot = new THREE.Vector3((p.order - (state.players.length - 1) / 2) * 1.2, 0, CROSS_ROW_Z + 2.0);
+  p.rig.root.position.copy(spot);
+  p.target.copy(spot);
+  p.rig.root.rotation.set(0, 0, 0);
+  p.rig.root.visible = true;
+  p.shadow.visible = true;
+  p.yaw = Math.PI;
+  setHeroMode(p.rig, 'idle');
+  snapCamera();
+  await beamIn(p);
+
+  state.busy = false;
+  renderPowers();
+  renderCards();
+  setPrompt('Tap a mystery crate');
+  banner(`${p.name} — find the plane`, 'info', 1600);
+}
+
+async function openCrate(p, crate){
+  if (state.phase !== 'search' || state.busy || !p || !p.across) return;
+  if (crate.opened) return;
   state.busy = true;
   clearPrompt();
-  p.path = id;
-  p.chosen = true;
-  const slot = gate.chosen++;
+  renderPowers();
 
-  setHeroMode(p.rig, 'run');
-  await moveTo(p, new THREE.Vector3(gate.x * 0.62, 0, gate.z + 3.0 + slot * 1.2), 950, 0.45);
-  setHeroMode(p.rig, 'idle');
-  p.target.copy(p.rig.root.position);
+  const baseY = crate.group.position.y;
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / 420);
+    crate.group.rotation.z = Math.sin(k * 34) * 0.1 * (1 - k);
+    crate.group.position.y = baseY + Math.abs(Math.sin(k * 22)) * 0.18 * (1 - k);
+    await frame();
+    if (k >= 1) break;
+  }
+  crate.group.rotation.z = 0;
+  crate.group.position.y = baseY;
+  crate.opened = true;
 
-  state.busy = false;
-  state.chooser++;
-  if (state.chooser < state.queue.length) focusChooser();
-  else startRun();
-}
-
-/* ── round 2: the run ────────────────────────────────────── */
-async function startRun(){
-  state.phase = 'run';
-  state.busy = false;
-  gates.forEach((g) => { g.pickable = false; });
-  setMarker(null);
-  clearPrompt();
-  setPhase('RUN HOME');
-  banner('Run!', 'good', 800);
-  buildHomeLink(paths[state.homePath - 1]);
-  await sleep(600);
-
-  for (const id of [1, 2, 3]){
-    const done = await runTrail(id);
-    if (done) return;
+  if (crate.index === state.planeCrate){
+    crate.group.visible = false;
+    await findPlane(p, crate);
+    return;
   }
 
-  const rest = state.players.filter((p) => p.alive);
-  if (!rest.length){ showResult(null); return; }
-  banner('Everyone races the home trail!', 'info', 1600);
-  await sleep(1000);
-  await runTrail(state.homePath, rest, true);
+  makePuff(crate.group.position.x, baseY, crate.group.position.z, 1.4);
+  sparkleBurst(crate.group.position.x, baseY + 0.6, crate.group.position.z, '#ffffff', 12, 1.3);
+  crate.group.visible = false;
+  banner('Just clouds…', 'bad', 1300);
+  await sleep(750);
+  state.busy = false;
+  endTurn();
 }
 
-async function runTrail(id, group, isFinal){
-  const home = id === state.homePath;
-  const runners = group || state.players.filter((p) => p.alive && p.path === id);
-  const path = paths[id - 1];
-  const pts = home ? path.ptsFull : path.pts;
-  const lengths = home ? path.lengthsFull : path.lengths;
-  const total = home ? path.totalFull : path.total;
+async function findPlane(p, crate){
+  state.phase = 'plane';
+  setPhase('A PLANE!');
+  banner('A plane! ✈', 'good', 1800);
 
-  if (!runners.length){
-    banner(`Trail ${id} — empty`, 'info', 900);
-    await sleep(500);
-    return false;
+  plane.group.visible = true;
+  plane.group.position.set(0, 0.62, -41.5);
+  plane.group.scale.setScalar(0.02);
+
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / 700);
+    const e = 1 + 0.9 * Math.sin(Math.PI * k);
+    plane.group.scale.setScalar(0.02 + k * e * 0.98);
+    if (k >= 1) break;
+    await frame();
   }
-
-  runners.forEach((p, i) => {
-    p.rig.root.visible = true;
-    p.shadow.visible = true;
-    p.rig.root.rotation.set(0, Math.PI, 0);
-    p.rig.root.position.set(pts[0][0] + (i - (runners.length - 1) / 2) * 0.5, 0, pts[0][1] + 1.6 + i * 1.0);
-    p.yaw = Math.PI;
-    setHeroMode(p.rig, 'run');
-  });
-
-  state.phase = 'run';
-  state.camMode = 'run';
-  state.follow = runners[0];
-  snapCamera();
-  banner(`Trail ${id}`, 'info', 800);
+  plane.group.scale.setScalar(1);
+  sparkleBurst(0, 1, -41.5, '#ffe9a8', 22, 2.4);
+  ringPulse(new THREE.Vector3(0, 0, -41.5), '#ffd75e');
   await sleep(450);
 
-  const race = runners.map((p, i) => ({ p, s: -1.7 * (i + 1), v: 4.3 + i * 0.15 }));
-  let winner = null;
-  let prev = performance.now();
-
-  while (true){
-    const now = performance.now();
-    const dt = Math.min(0.05, (now - prev) / 1000);
-    prev = now;
-    let running = false;
-
-    race.forEach((r) => {
-      if (r.s >= total) return;
-      running = true;
-      r.s += r.v * dt;
-      if (r.s >= 0){
-        const pos = pointAt(pts, lengths, total, r.s);
-        r.p.rig.root.position.set(pos.x, 0, pos.z);
-        r.p.yaw = pos.yaw;
-      }
-      if (r.s >= total && !winner) winner = r.p;
-    });
-
-    const leader = race.find((r) => r.s < total);
-    state.follow = leader ? leader.p : (winner || runners[0]);
-    await frame();
-    if (!running) break;
-  }
-
-  if (home){
-    const champ = winner || runners[0];
-    champ.yaw = 0;
-    setHeroMode(champ.rig, 'cheer');
-    state.follow = champ;
-    state.camMode = 'result';
-    banner(`${champ.name} wins!`, 'good', 2200);
-    await sleep(900);
-    showResult(champ);
-    return true;
-  }
-
-  /* the trail stops over open air — everyone on it goes over the edge */
-  banner('Dead end!', 'bad', 1700);
-  for (let i = 0; i < runners.length; i++){
-    setHeroMode(runners[i].rig, 'run');
-    dropIntoClouds(runners[i]);
-    await sleep(240);
-  }
-  await sleep(1500);
-
-  runners.forEach((p) => {
-    p.rig.root.rotation.set(0, 0, 0);
-    p.rig.root.position.set(0, 0, CROSS_ROW_Z + 1.2);
-    p.target.set(0, 0, CROSS_ROW_Z + 1.2);
-    p.yaw = 0;
-    p.rig.root.visible = false;
-    p.shadow.visible = false;
-  });
-  state.camMode = 'pick';
-  state.follow = state.players.find((p) => p.alive) || null;
-  return false;
-}
-
-/* a runner steps off the end of the trail and drops, tumbling */
-async function dropIntoClouds(p){
-  p.spin = true;
-  let vy = 0.6;
-  let prev = performance.now();
-  const startY = p.rig.root.position.y;
-
-  while (true){
-    const now = performance.now();
-    const dt = Math.min(0.05, (now - prev) / 1000);
-    prev = now;
-
-    vy -= 17 * dt;
-    p.rig.root.position.y += vy * dt;
-    p.rig.root.position.z -= 0.9 * dt;
-    p.rig.root.rotation.x += dt * 3.2;
-    p.rig.root.rotation.z += dt * 2.1;
-
-    await frame();
-    if (startY - p.rig.root.position.y < 12) continue;
-    break;
-  }
-
-  const at = p.rig.root.position;
-  makePuff(at.x, -3.5, at.z);
+  setHeroMode(p.rig, 'run');
+  await moveTo(p, new THREE.Vector3(3.2, 0, -39.4), 900, 0.4);
   p.rig.root.visible = false;
   p.shadow.visible = false;
-  p.spin = false;
+  p.tag.visible = false;
+  p.marker.visible = false;
+
+  await flyHome(p);
+  state.cutscene = false;
+  showResult(p);
+}
+
+function planeCurve(){
+  return new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.62, -41.5),
+    new THREE.Vector3(0, 2.4, -47),
+    new THREE.Vector3(0.5, 8, -56),
+    new THREE.Vector3(0, 15, -70),
+    new THREE.Vector3(-6, 18, -88),
+    new THREE.Vector3(-16, 13, -112),
+    new THREE.Vector3(-24, 6, -132),
+    EARTH_LAND.clone()
+  ]);
+}
+
+async function flyHome(p){
+  state.cutscene = true;
+  state.camMode = 'still';
+
+  const curve = planeCurve();
+
+  const spinT0 = performance.now();
+  while (performance.now() - spinT0 < 480){
+    plane.prop.rotation.z += 0.9;
+    await frame();
+  }
+
+  makePuff(0, 0.4, -41.5, 1.6);
+  const t0 = performance.now();
+  const dur = 5600;
+
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / dur);
+    const e = easeInOut(k);
+    const at = curve.getPoint(e);
+    const ahead = curve.getPoint(Math.min(1, e + 0.015));
+    plane.group.position.copy(at);
+    plane.group.position.y += Math.sin(k * Math.PI) * 2.2;
+    plane.group.rotation.y = Math.atan2(ahead.x - at.x, ahead.z - at.z) + Math.PI;
+    const bank = clamp((ahead.x - at.x) * 4, -0.5, 0.5);
+    plane.group.rotation.z = -bank;
+    plane.prop.rotation.z += 1.6;
+
+    const dir = ahead.clone().sub(at);
+    if (dir.lengthSq() < 0.0001) dir.set(0, -0.2, -1);
+    dir.normalize();
+    const follow = at.clone().sub(dir.clone().multiplyScalar(15)).add(new THREE.Vector3(0, 6.2, 0));
+    camera.position.lerp(follow, 0.14);
+    lookCur.lerp(at.clone().add(dir.clone().multiplyScalar(5)), 0.18);
+    camera.lookAt(lookCur);
+
+    await frame();
+    if (k >= 1) break;
+  }
+
+  plane.group.position.copy(EARTH_LAND);
+  makePuff(EARTH_LAND.x, EARTH_LAND.y + 0.5, EARTH_LAND.z, 2);
+
+  /* a slow orbit around the plane on the planet */
+  const t1 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t1) / 2600);
+    const a = -0.6 + k * 1.2;
+    const radius = 15 - k * 2;
+    camera.position.set(
+      EARTH_LAND.x + Math.sin(a) * radius,
+      EARTH_LAND.y + 4.6,
+      EARTH_LAND.z + Math.cos(a) * radius
+    );
+    lookCur.lerp(EARTH_LAND, 0.12);
+    camera.lookAt(lookCur);
+    plane.prop.rotation.z += 0.6;
+    if (k >= 1) break;
+    await frame();
+  }
+
+  sparkleBurst(EARTH_LAND.x, EARTH_LAND.y + 2, EARTH_LAND.z, '#ffe9a8', 20, 2.2);
+  banner('Home on Earth!', 'good', 2000);
+  await sleep(700);
+  void p;
+}
+
+function revealEarth(){
+  if (earth.group.visible) return;
+  earth.group.visible = true;
+  const targetY = EARTH_POS.y;
+  const t0 = performance.now();
+  (async () => {
+    while (true){
+      const k = Math.min(1, (performance.now() - t0) / 2600);
+      const e = easeOut(k);
+      earth.group.position.y = targetY - 70 * (1 - e);
+      earth.group.scale.setScalar(0.82 + 0.18 * e);
+      if (k >= 1) break;
+      await frame();
+    }
+  })();
 }
 
 /* ── result ──────────────────────────────────────────────── */
 function showResult(winner){
   state.phase = 'over';
   state.activeCol = null;
+  state.busy = true;
+  state.cutscene = false;
   clearPrompt();
   setMarker(null);
+  endPowerUI();
   setPhase('GAME OVER');
+  renderPowers();
 
   if (winner){
-    state.camMode = 'result';
-    state.follow = winner;
+    setHeroMode(winner.rig, 'cheer');
     winner.rig.root.visible = true;
     winner.shadow.visible = true;
-    setHeroMode(winner.rig, 'cheer');
     $('#resTrophy').textContent = '🏆';
     $('#resName').textContent = winner.name;
-    $('#resSub').textContent = `reached the house on trail ${state.homePath}!`;
+    $('#resSub').textContent = state.mode === 'extra'
+      ? 'found the plane and flew home to Earth!'
+      : 'crossed the bridge first!';
   } else {
     $('#resTrophy').textContent = '☁️';
     $('#resName').textContent = 'Nobody home';
-    $('#resSub').textContent = 'everyone fell on the bridge.';
+    $('#resSub').textContent = 'everyone fell off the bridge.';
   }
 
   $('#resRows').innerHTML = state.players.map((p) => {
     const win = winner && p.id === winner.id;
-    const note = win ? '🏆 Home' : !p.alive ? 'Out' : p.across ? 'Crossed' : 'Fell';
+    const note = win
+      ? '🏆 Home'
+      : p.across
+        ? 'Crossed'
+        : !p.alive
+          ? 'Out'
+          : `Step ${p.step}/${COLS}`;
     return `<div class="res-row${win ? ' win' : ''}"><span class="dot" style="background:${p.tint}"></span>${p.name}<b>${note}</b></div>`;
   }).join('');
 
   renderCards();
   show('result');
-  snapCamera();
 }
 
-/* ── setup ───────────────────────────────────────────────── */
+/* ── setup screens ───────────────────────────────────────── */
+function renderModes(){
+  const list = [
+    { id: 'easy', name: 'EASY', note: 'cross the bridge first to win' },
+    { id: 'extra', name: 'EXTRA', note: 'cross, then find the plane home' }
+  ];
+  $('#modes').innerHTML = list.map((m) =>
+    `<button data-m="${m.id}" class="${state.mode === m.id ? 'sel' : ''}"><b>${m.name}</b><span>${m.note}</span></button>`
+  ).join('');
+  $('#modes').querySelectorAll('button').forEach((b) => {
+    b.onclick = () => {
+      state.mode = b.dataset.m;
+      renderModes();
+    };
+  });
+}
+
 function renderCounts(){
   $('#counts').innerHTML = [2, 3, 4, 5].map((n) =>
     `<button data-n="${n}" class="${state.count === n ? 'sel' : ''}">${n}<span>PLAYERS</span></button>`
@@ -1447,46 +2015,37 @@ function renderRoster(){
   ).join('');
 }
 
-/* the bridge is as wide as the table: 3 lanes for 2–3 players, 4 for four, 5 for five */
-function rebuildBridge(lanes){
-  tiles.forEach((row) => row.forEach((t) => {
-    scene.remove(t.group);
-    t.mat.dispose();
-  }));
-  tiles.length = 0;
-  tileHits.length = 0;
-  falling.length = 0;
-
-  const n = clamp(Math.round(lanes), 3, 5);
-  LANE_X = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * LANE_STEP);
-  buildBridge();
-  shuffleBridge();
-}
-
-function resetRound(lanes){
-  if (lanes) rebuildBridge(lanes);
-  shuffleBridge();
-  gates.forEach((g) => { g.pickable = false; g.chosen = 0; });
-  paths.forEach((path) => {
-    if (path.link){ scene.remove(path.link); path.link = null; }
-    path.ptsFull = null;
-    path.lengthsFull = null;
-    path.totalFull = 0;
-  });
-}
-
+/* ── game start ──────────────────────────────────────────── */
 function startGame(){
   clearPlayers();
   state.players = HEROES.slice(0, state.count).map((h, i) => makePlayer(h, i));
-  const n = state.count;
-  state.players.forEach((p) => {
-    const spot = new THREE.Vector3((p.order - (n - 1) / 2) * 1.9, 0, START_ROW_Z);
+
+  const lanes = clamp(state.count, 3, 5);
+  state.lanes = lanes;
+  buildBridge(lanes);
+  state.players.forEach((p) => { p.deck = makeDeck(lanes); });
+
+  state.players.forEach((p, i) => {
+    const spot = waitSpot(i, state.players.length);
     p.rig.root.position.copy(spot);
     p.target.copy(spot);
     p.yaw = 0;
+    p.shadow.visible = true;
+    p.tag.visible = true;
   });
 
-  resetRound(Math.max(3, state.count));
+  crates.forEach((c) => {
+    c.opened = false;
+    c.group.visible = state.mode === 'extra';
+    c.group.scale.setScalar(1);
+    c.group.position.y = 0.85;
+    c.group.rotation.set(0, 0, 0);
+  });
+  plane.group.visible = false;
+  plane.group.scale.setScalar(1);
+  earth.group.visible = false;
+  earth.group.position.copy(EARTH_POS);
+  earth.group.scale.setScalar(1);
 
   hide('home');
   hide('result');
@@ -1496,35 +2055,27 @@ function startGame(){
   state.turn = 0;
   state.busy = false;
   state.activeCol = 0;
+  state.paintedFor = null;
+  state.hint = null;
+  state.cutscene = false;
+  state.planeCrate = rndInt(3);
   state.camMode = 'bridge';
   state.follow = state.players[0];
+
   setPhase('CROSS THE BRIDGE');
   renderCards();
-  banner('Cross the bridge!', 'info', 1400);
+  renderPowers();
+  renderModes();
+  banner(`${state.players[0].name} starts!`, 'info', 1500);
   snapCamera();
-  setTimeout(nextTurn, 500);
+  setTimeout(() => beginTurn(), 700);
 }
 
-function resetToHome(){
-  clearPlayers();
-  state.phase = 'home';
-  state.camMode = 'home';
-  state.follow = null;
-  state.turn = 0;
-  state.busy = false;
-  state.activeCol = null;
-  resetRound();
-  hudEl.classList.remove('on');
-  $('#players').innerHTML = '';
-  hide('result');
-  show('home');
-}
-
-/* ── input (touch / mouse only) ──────────────────────────── */
+/* ── input ───────────────────────────────────────────────── */
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let hoverTile = null;
-let hoverGate = null;
+let hoverCrate = null;
 
 function aim(event){
   const rect = canvas.getBoundingClientRect();
@@ -1543,12 +2094,13 @@ function tileUnder(event){
   return null;
 }
 
-function gateUnder(event){
+function crateUnder(event){
   aim(event);
-  const hits = raycaster.intersectObjects(gates.flatMap((g) => g.hit), false);
+  const hits = raycaster.intersectObjects(crateHits, false);
   for (const hit of hits){
-    const id = hit.object.userData.gate;
-    if (id) return id;
+    const id = hit.object.userData.crate;
+    const crate = crates[id];
+    if (crate && !crate.opened && crate.group.visible) return crate;
   }
   return null;
 }
@@ -1558,31 +2110,31 @@ canvas.addEventListener('pointerdown', (event) => {
   if (state.phase === 'bridge'){
     const tile = tileUnder(event);
     if (tile) attempt(tile);
-  } else if (state.phase === 'pick'){
-    const id = gateUnder(event);
-    if (id) chooseTrail(id);
+  } else if (state.phase === 'search'){
+    const crate = crateUnder(event);
+    if (crate) openCrate(activePlayer(), crate);
   }
 });
 
 canvas.addEventListener('pointermove', (event) => {
   if (state.phase === 'bridge' && !state.busy){
     hoverTile = tileUnder(event);
-    hoverGate = null;
+    hoverCrate = null;
     canvas.style.cursor = hoverTile ? 'pointer' : 'default';
-  } else if (state.phase === 'pick' && !state.busy){
-    hoverGate = gateUnder(event);
+  } else if (state.phase === 'search' && !state.busy){
+    hoverCrate = crateUnder(event);
     hoverTile = null;
-    canvas.style.cursor = hoverGate ? 'pointer' : 'default';
+    canvas.style.cursor = hoverCrate ? 'pointer' : 'default';
   } else {
     hoverTile = null;
-    hoverGate = null;
+    hoverCrate = null;
     canvas.style.cursor = 'default';
   }
 });
 
 canvas.addEventListener('pointerleave', () => {
   hoverTile = null;
-  hoverGate = null;
+  hoverCrate = null;
   canvas.style.cursor = 'default';
 });
 
@@ -1651,6 +2203,39 @@ function tick(){
     }
   }
 
+  for (let i = sparks.length - 1; i >= 0; i--){
+    const s = sparks[i];
+    s.t += dt;
+    s.vy -= 6.5 * dt;
+    s.m.position.x += s.vx * dt;
+    s.m.position.y += s.vy * dt;
+    s.m.position.z += s.vz * dt;
+    s.m.rotation.y += s.spin * dt;
+    const k = clamp(s.t / s.life, 0, 1);
+    s.m.material.opacity = 1 - k;
+    s.m.scale.setScalar((0.06 + 0.1 * (1 - k)) * (1 - k * 0.4));
+    if (k >= 1){
+      scene.remove(s.m);
+      s.m.material.dispose();
+      sparks.splice(i, 1);
+    }
+  }
+
+  for (let i = rings.length - 1; i >= 0; i--){
+    const r = rings[i];
+    r.t += dt;
+    const k = Math.min(1, r.t / 0.75);
+    const s = 1 + k * 3.2;
+    r.m.scale.set(s, s, s);
+    r.m.material.opacity = 0.85 * (1 - k);
+    if (k >= 1){
+      scene.remove(r.m);
+      r.m.geometry.dispose();
+      r.m.material.dispose();
+      rings.splice(i, 1);
+    }
+  }
+
   state.players.forEach((p) => {
     if (!p.rig.root.visible){
       p.shadow.visible = false;
@@ -1670,8 +2255,8 @@ function tick(){
       p.rig.root.rotation.y += shortAngle(p.rig.root.rotation.y, p.yaw) * Math.min(1, dt * 9);
     }
     p.shadow.position.set(p.rig.root.position.x, 0.04, p.rig.root.position.z);
-    p.shadow.material.opacity = 0.32 * clamp(1 - p.rig.root.position.y * 0.15, 0.2, 1);
-    p.tag.visible = p !== state.follow && p.rig.root.visible && state.camMode !== 'pick';
+    p.shadow.material.opacity = 0.32 * clamp(1 - p.rig.root.position.y * 0.12, 0.2, 1);
+    p.tag.visible = p !== state.follow && p.rig.root.visible;
     p.tag.position.set(p.rig.root.position.x, p.rig.root.position.y + 2.2, p.rig.root.position.z);
     if (p.marker.visible){
       const s = 1 + Math.sin(elapsed * 3.6) * 0.08;
@@ -1679,25 +2264,38 @@ function tick(){
     }
   });
 
-  const live = (state.phase === 'bridge' || state.phase === 'pick') && !state.busy;
-  const pulse = 0.28 + Math.sin(elapsed * 4) * 0.16;
+  const active = activePlayer();
+  const live = (state.phase === 'bridge' || state.phase === 'search') && !state.busy;
+  const liveRow = live && active ? active.step : -1;
+  const pulse = 0.3 + Math.sin(elapsed * 4) * 0.18;
   tiles.forEach((row) => row.forEach((t) => {
-    if (t.fallen) return;
-    const lit = live && t.col === state.activeCol;
-    const glow = t.reveal ? 0.5 + Math.sin(elapsed * 3) * 0.1 : lit ? pulse : 0.08;
-    t.mat.emissiveIntensity = glow + (live && t === hoverTile ? 0.35 : 0);
-    const want = live && t === hoverTile ? 1.05 : 1;
+    if (t.fallen || !t.group.visible) return;
+    const lit = t.col === liveRow;
+    const glow = t.reveal ? 0.45 + Math.sin(elapsed * 3 + t.col) * 0.12 : lit ? pulse * 1.6 + 0.42 : 0.08;
+    t.mat.emissiveIntensity = glow + (lit && t === hoverTile ? 0.6 : 0);
+    t.mat.emissive.copy(lit ? COL_LIT : t.reveal ? COL_SAFE : LANE_GLOW[t.lane]);
+    t.capMat.color.copy(lit ? COL_CAP_LIT : t.reveal ? COL_CAP_SAFE : LANE_TOP_GLOW[t.lane]);
+    const want = lit && t === hoverTile ? 1.06 : 1;
     const s = t.group.scale.x + (want - t.group.scale.x) * Math.min(1, dt * 12);
     if (!t.reveal) t.group.scale.setScalar(s);
+    if (!state.busy) t.group.position.y = lit ? 0.16 + Math.sin(elapsed * 3.4 + t.col) * 0.05 : 0;
+    if (t.badge.visible) t.badge.position.y = 1.35 + Math.sin(elapsed * 2.4 + t.col) * 0.12;
   }));
 
-  gates.forEach((g) => {
-    const on = g.pickable && state.phase === 'pick';
-    const flicker = 0.55 + Math.sin(elapsed * 7 + g.id) * 0.18;
-    g.torches.forEach((m) => { m.emissiveIntensity = on ? flicker + (g.id === hoverGate ? 0.5 : 0) : 0.35; });
+  crates.forEach((c, i) => {
+    if (!c.group.visible) return;
+    const on = state.phase === 'search' && !state.busy;
+    c.group.position.y = 0.85 + (on ? Math.sin(elapsed * 1.6 + i * 1.4) * 0.06 : 0);
+    c.ring.material.opacity = on ? 0.35 + Math.sin(elapsed * 3 + i) * 0.16 : 0.16;
+    c.ring.rotation.z += dt * 0.4;
+    c.badge.position.y = 1.7 + Math.sin(elapsed * 2.2 + i) * 0.09;
+    c.badge.scale.setScalar(on && c === hoverCrate ? 1.15 : 0.95);
   });
 
-  updateCamera(dt, elapsed);
+  if (plane.group.visible) plane.prop.rotation.z += dt * 9;
+  if (earth.group.visible) earth.globe.rotation.y += dt * 0.03;
+
+  if (!state.cutscene) updateCamera(dt, elapsed);
   renderer.render(scene, camera);
 }
 
@@ -1711,14 +2309,19 @@ scene.add(bush(-6.6, -1.2, 1.2));
 scene.add(bush(6.4, -0.6, 1.0));
 
 const farIsland = island(FAR_R, FAR_Z, '#86b862');
-[[-7.6, 2.4, 1.0], [7.4, 3.2, 0.92], [-3.5, 5.6, 0.8], [4.2, 6.0, 0.85]].forEach(([x, z, s]) => {
+[[-8.6, 2.4, 1.0], [8.4, 3.2, 0.92], [-4.5, 5.6, 0.8], [5.2, 6.0, 0.85]].forEach(([x, z, s]) => {
   farIsland.add(pineTree(x, z, s));
 });
 scene.add(farIsland);
 
-buildBridge();
+buildBridge(3);
 buildHome();
-buildTrails();
+buildPlanePad();
+buildCrates();
+const plane = buildPlane();
+const earth = buildEarth();
+
+renderModes();
 renderCounts();
 renderRoster();
 resize();

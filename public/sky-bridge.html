@@ -46,6 +46,25 @@
     font:800 12px 'Baloo 2',sans-serif;letter-spacing:.7px;
     box-shadow:0 4px 0 #c2540c,0 9px 18px rgba(150,60,0,.25);
   }
+  .hud-top{display:flex;flex-direction:column;gap:7px;align-items:flex-start;max-width:100%}
+  .powers{display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto;max-width:100%}
+  .pw{
+    display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;padding:6px 11px 7px;border-radius:13px;
+    color:#0d3350;background:rgba(255,255,255,.96);
+    font:800 11px 'Baloo 2',sans-serif;letter-spacing:.3px;
+    box-shadow:0 3px 0 var(--pw,#7cc4e8),0 8px 18px rgba(12,60,102,.18);
+    transition:transform .12s ease,box-shadow .12s ease;
+    animation:pwPop .42s cubic-bezier(.2,1.7,.5,1) both;
+  }
+  .pw span{font-size:14px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+  .pw:active{transform:translateY(2px);box-shadow:0 1px 0 var(--pw,#7cc4e8)}
+  .pw[disabled]{opacity:.5;cursor:default}
+  .pw-empty{
+    padding:5px 10px 6px;border-radius:12px;background:rgba(255,255,255,.55);
+    font:800 10px 'Baloo 2',sans-serif;letter-spacing:.3px;color:#3d6480;
+  }
+  @keyframes pwPop{from{opacity:0;transform:scale(.6) translateY(6px)}to{opacity:1;transform:none}}
+
   .players{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;max-width:70%}
   .pcard{
     display:flex;align-items:center;gap:5px;padding:5px 9px 6px;border-radius:12px;
@@ -62,6 +81,29 @@
   .pcard.out{opacity:.4;filter:grayscale(.8)}
   .pcard .tag{font-size:8px;letter-spacing:.6px;font-weight:900;color:#25a06b}
   .pcard.out .tag{color:#c0504d}
+  .pcard .pwcount{display:inline-flex;align-items:center;gap:2px;padding:1px 5px;border-radius:8px;background:#ffe9b0;color:#8a5a00;font-size:9px;font-weight:900}
+  .pcard.flash{animation:pcardFlash .5s ease}
+  @keyframes pcardFlash{0%,100%{transform:none}35%{transform:scale(1.09) rotate(-1.5deg)}}
+
+  .targets{
+    position:absolute;inset:0;z-index:4;display:none;place-items:center;padding:14px;
+    background:rgba(9,44,86,.34);backdrop-filter:blur(2px);pointer-events:auto;
+  }
+  .targets.on{display:grid;animation:cardIn .2s ease both}
+  .tcard{
+    width:min(360px,100%);padding:16px 16px 14px;border-radius:24px;text-align:center;background:#fff;
+    box-shadow:0 10px 0 rgba(80,140,190,.4),0 24px 50px rgba(8,44,80,.35);
+  }
+  .tcard b{display:block;font:800 20px 'Baloo 2',sans-serif;color:#123a58}
+  .tcard>span{display:block;margin-top:2px;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#8aa6bb}
+  .trow{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:11px}
+  .trow button{
+    display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;padding:9px 13px 10px;border-radius:14px;
+    background:#f1f8fd;color:#123a58;font:800 13px 'Baloo 2',sans-serif;box-shadow:0 4px 0 #d3e7f4;transition:.12s;
+  }
+  .trow button:active{transform:translateY(3px);box-shadow:0 1px 0 #d3e7f4}
+  .trow .dot{width:9px;height:9px;border-radius:50%}
+  .tcancel{margin-top:11px;border:0;background:none;color:#7d97ab;font:800 11px 'Baloo 2',sans-serif;letter-spacing:.6px;cursor:pointer;text-transform:uppercase}
 
   .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:8px}
   .banner{
@@ -115,6 +157,16 @@
   .counts button:active{transform:translateY(3px);box-shadow:0 1px 0 #cfe6f4}
   .counts button.sel{background:linear-gradient(#ffe066,#ffc61a);color:#7a4c00;box-shadow:0 4px 0 #d99a00}
   .counts button.sel span{color:#a06d00}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .modes button{
+    padding:11px 12px 12px;border:0;border-radius:16px;cursor:pointer;text-align:left;
+    background:#eef7fd;color:#2b5b7c;box-shadow:0 4px 0 #cfe6f4;transition:.14s ease;
+  }
+  .modes button b{display:flex;align-items:center;gap:5px;font:800 16px 'Baloo 2',sans-serif;letter-spacing:.5px}
+  .modes button span{display:block;margin-top:1px;font:800 8.5px 'Inter',sans-serif;letter-spacing:.7px;color:#93aec2;line-height:1.35}
+  .modes button:active{transform:translateY(3px);box-shadow:0 1px 0 #cfe6f4}
+  .modes button.sel{background:linear-gradient(#ffe066,#ffc61a);color:#7a4c00;box-shadow:0 4px 0 #d99a00}
+  .modes button.sel span{color:#a06d00}
   .roster{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
   .roster .rc{display:flex;align-items:center;gap:5px;padding:4px 9px 5px;border-radius:20px;background:#f2f9fe;font-size:10.5px;font-weight:800;color:#3d6480}
   .roster .rc .dot{width:9px;height:9px;border-radius:50%}
@@ -158,20 +210,26 @@
   <div class="vig"></div>
 
   <div class="hud" id="hud">
-    <div class="hud-bar">
-      <button class="hud-btn" id="exit">← BACK</button>
-      <div class="phase" id="phase">BRIDGE</div>
-      <div class="players" id="players"></div>
+    <div class="hud-top">
+      <div class="hud-bar">
+        <button class="hud-btn" id="exit">← BACK</button>
+        <div class="phase" id="phase">BRIDGE</div>
+        <div class="players" id="players"></div>
+      </div>
+      <div class="powers" id="powers"></div>
     </div>
     <div class="mid"><div class="banner" id="banner"></div></div>
     <div class="prompt" id="prompt"></div>
+    <div class="targets" id="targets"></div>
   </div>
 
   <div class="screen on" id="home">
     <div class="card">
       <p class="kicker">Global Punjabi Classes</p>
       <h1>SKY BRIDGE</h1>
-      <p class="sub">Tap the safe tiles. 3 lives each.</p>
+      <p class="sub">Every player gets their own bridge. 3 lives each.</p>
+      <div class="count-label">MODE</div>
+      <div class="modes" id="modes"></div>
       <div class="count-label">PLAYERS</div>
       <div class="counts" id="counts"></div>
       <div class="roster" id="roster"></div>
