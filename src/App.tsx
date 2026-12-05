@@ -1,145 +1,963 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  Gamepad2,
+  Home,
+  KeyRound,
+  Lock,
+  Mic,
+  Pencil,
+  PenLine,
+  Play,
+  Plus,
+  Trash2,
+  Trophy,
+  Unlock,
+  UserPlus,
+  X,
+} from 'lucide-react'
 import { supabase } from './supabase'
-import PhoneAuth from './components/PhoneAuth'
-import AdminPanel from './components/AdminPanel'
-import MultiplayerPanel from './components/MultiplayerPanel'
-import VoicePractice from './components/VoicePractice'
-import WordBuilderPractice from './components/WordBuilderPractice'
-import GameLeaderboard from './components/GameLeaderboard'
-import ClassLeague from './components/ClassLeague'
-import { Activity, Award, BarChart3, Swords, BookOpen, ChevronRight, CircleHelp, Clock3, Crown, Gamepad2, GraduationCap, Home, Languages, LibraryBig, LogOut, Menu, Moon, Search, Settings, Shapes, ShieldCheck, Sparkles, Sun, Trophy, UserRound, X, Zap, Play, Check, RotateCcw, Volume2, Star, Puzzle, MessagesSquare, AArrowUp, Flame } from 'lucide-react'
-import { games, categories, leaderboard, type Game } from './data'
+import {
+  addPoints,
+  addStudent as addStudentToClass,
+  classes as loadClasses,
+  createClass,
+  globalBoard,
+  removeClass,
+  removeStudent,
+  renameClass,
+  renameStudent,
+  saveClassCode,
+  studentTotal,
+  type BoardRow,
+  type Klass,
+  type Student,
+} from './leaderboardData'
 
+type Page = 'dashboard' | 'games' | 'education' | 'ages' | 'skill' | 'leaderboard' | 'game'
+type SkillId = 'speaking' | 'reading' | 'writing'
+type Game = { id: string; title: string; img: string; src: string; tag: string }
+type Band = { id: string; label: string; games: Game[] }
+type Skill = { id: SkillId; title: string; tone: string; Icon: typeof Mic; bands: Band[] }
 
-type Student = {name:string; mobile:string; publicName:string; publicOptIn:boolean; xp:number; games:number; correct:number}
-const defaultStudent:Student = {name:'Student',mobile:'',publicName:'',publicOptIn:false,xp:640,games:0,correct:0}
-const iconMap:Record<string,any> = {Languages,Clock3,BookOpen,Shapes,LibraryBig,Puzzle,MessagesSquare,'A-Z':AArrowUp}
-const arenaGames = [
- {page:'Global Super Hero',label:'Global Super Hero',sub:'BATTLE · AIM · WIN',emoji:'⚔️'},
- {page:'Say It',label:'Say It',sub:'SEE · SAY · SLIDE',emoji:'🍎'},
- {page:'Hide and Shoot',label:'Hide and Shoot',sub:'TAKE COVER · FIRE',emoji:'🎯'},
- {page:'Word Warriors',label:'Word Warriors',sub:'ARRANGE · SPELL · WIN',emoji:'🔤'},
- {page:'Word Hunt',label:'Word Hunt',sub:'FIND · MARK · SCORE',emoji:'🔎'},
- {page:'Tug of War',label:'Tug of War',sub:'ARRANGE · FIND · PULL',emoji:'🪢'},
- {page:'Maze Escape',label:'3D Maze Escape',sub:'RUN · ANSWER · WIN',emoji:'🧭'},
- {page:'Sky Bridge',label:'Sky Bridge',sub:'STEP · FALL · RUN HOME',emoji:'☁️'},
- {page:'Snakes',label:'Snakes & Ladders',sub:'ROLL · ANSWER · CLIMB',emoji:'🎲'},
- {page:'Ludo',label:'Ludo Garden',sub:'RACE · BOOST · HOME',emoji:'🌿'}
-]
-const levels = [{name:'Beginner',min:0},{name:'Learner',min:300},{name:'Explorer',min:800},{name:'Punjabi Star',min:1500},{name:'Word Master',min:2500},{name:'Language Champion',min:4000},{name:'Punjabi Legend',min:6000}]
-function levelFor(xp:number){return [...levels].reverse().find(x=>xp>=x.min) || levels[0]}
-function App(){
- const [dark,setDark]=useState(false)
- const [page,setPage]=useState('Dashboard'),[leaderboardRows,setLeaderboardRows]=useState<any[]>(leaderboard.map(p=>({...p,isYou:p.name==='You'}))),[historyRows,setHistoryRows]=useState<any[]>([]),[student,setStudent]=useState<Student>(()=>{try{return {...defaultStudent,...JSON.parse(localStorage.getItem('gpa-student')||'{}')}}catch{return defaultStudent}})
- const [filter,setFilter]=useState('All games'),[search,setSearch]=useState(''),[active,setActive]=useState<Game|null>(null),[selectedActivity,setSelectedActivity]=useState('Speaking'),[selectedLevel,setSelectedLevel]=useState('Easy'),[selectedMode,setSelectedMode]=useState('Single Player'),[question,setQuestion]=useState(0),[picked,setPicked]=useState(''),[answers,setAnswers]=useState<boolean[]>([]),[finished,setFinished]=useState(false),[onlineMode,setOnlineMode]=useState(false),[onlineQuestions,setOnlineQuestions]=useState<any[]>([]),[onlineSessionId,setOnlineSessionId]=useState(''),[onlineResult,setOnlineResult]=useState<any>(null),[dailyChallenge,setDailyChallenge]=useState<any>(null),[dailyCompleted,setDailyCompleted]=useState(false),[answerBusy,setAnswerBusy]=useState(false),[secondsLeft,setSecondsLeft]=useState(30),[onlineStartedAt,setOnlineStartedAt]=useState(0),[showLogin,setShowLogin]=useState(false),[showAuth,setShowAuth]=useState(false),[showProfile,setShowProfile]=useState(false),[mobileNav,setMobileNav]=useState(false),[toast,setToast]=useState('')
- useEffect(()=>{localStorage.setItem('gpa-theme',dark?'dark':'light');document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
- useEffect(()=>{const handleArenaExit=(event:MessageEvent)=>{if(event.origin!==window.location.origin||(event.data?.type!=='GPA_EXIT_ARENA'&&event.data?.type!=='GPA_EXIT_WORD_WARRIORS'&&event.data?.type!=='GPA_EXIT_WORD_HUNT'&&event.data?.type!=='GPA_EXIT_TUG'&&event.data?.type!=='GPA_EXIT_SKY'&&event.data?.type!=='GPA_EXIT_MAZE'&&event.data?.type!=='GPA_EXIT_SAY'&&event.data?.type!=='GPA_EXIT_LUDO'&&event.data?.type!=='GPA_EXIT_SNAKES'))return;setPage('Dashboard')};window.addEventListener('message',handleArenaExit);return()=>window.removeEventListener('message',handleArenaExit)},[])
- useEffect(()=>{localStorage.setItem('gpa-student',JSON.stringify(student))},[student])
- useEffect(()=>{const client=supabase;if(!client)return;let alive=true;const loadHistory=async()=>{const {data:{session}}=await client.auth.getSession();if(!session)return;const {data}=await client.from('game_history').select('game_id,score,correct_answers,accuracy,played_at').order('played_at',{ascending:false}).limit(10);if(alive)setHistoryRows(data||[])};void loadHistory();return()=>{alive=false}},[])
- useEffect(()=>{const client=supabase;if(!client)return;let alive=true;const loadDaily=async()=>{const {data:{session}}=await client.auth.getSession();if(!session)return;const {data,error}=await client.functions.invoke('daily-challenge',{body:{action:'get'}});if(!error&&data?.challenge&&alive){setDailyChallenge(data.challenge);setDailyCompleted(Boolean(data.completed));}};void loadDaily();return()=>{alive=false}},[])
- useEffect(()=>{const client=supabase;if(!client)return;let alive=true;const load=async()=>{const {data:{session}}=await client.auth.getSession();if(!session){if(alive)setLeaderboardRows(leaderboard.map(p=>({...p,isYou:p.name==='You'})));return;}const {data}=await client.rpc('get_public_leaderboard',{p_limit:10});if(alive&&data){setLeaderboardRows(data.map((p:any)=>({name:p.display_name,xp:p.total_xp,level:['Beginner','Learner','Explorer','Punjabi Star','Word Master','Language Champion','Punjabi Legend'][(p.current_level||1)-1]||'Beginner',avatar:(p.display_name||'P').slice(0,2).toUpperCase(),isYou:p.student_id===session.user.id})));}};void load();const {data:{subscription}}=client.auth.onAuthStateChange(()=>{void load()});return()=>{alive=false;subscription.unsubscribe()}},[])
- useEffect(()=>{if(toast){const t=setTimeout(()=>setToast(''),2600);return()=>clearTimeout(t)}},[toast])
- useEffect(()=>{if(page!=='Play'||!active||finished||picked){return}setSecondsLeft(30);const timer=setInterval(()=>setSecondsLeft(v=>Math.max(0,v-1)),1000);return()=>clearInterval(timer)},[page,active?.id,question,finished,picked])
- const currentLevel=levelFor(student.xp),nextLevel=levels.find(l=>l.min>student.xp),progress=nextLevel?Math.round((student.xp-currentLevel.min)/(nextLevel.min-currentLevel.min)*100):100
- const visibleGames=useMemo(()=>games.filter(g=>(filter==='All games'||g.category===filter)&&(`${g.title} ${g.description}`).toLowerCase().includes(search.toLowerCase())),[filter,search])
- const startGame=async(game:Game,challengeId?:string)=>{setActive(game);setQuestion(0);setPicked('');setAnswers([]);setFinished(false);setOnlineMode(false);setOnlineQuestions([]);setOnlineSessionId('');setOnlineResult(null);setOnlineStartedAt(Date.now());setPage('Play');
-  if(supabase){try{const {data:{session}}=await supabase.auth.getSession();if(session){const idMap:Record<string,string>={roman:'english-punjabi',tense:'tenses',vocab:'vocabulary',sentence:'sentence-master',varna:'varnmala'};const {data,error}=await supabase.functions.invoke('start-game',{body:{game_id:idMap[game.id]||game.id,challenge_id:challengeId}});if(!error&&data?.questions?.length){setOnlineMode(true);setOnlineQuestions(data.questions);setOnlineSessionId(data.session_id);setToast('Secure online game started.');}else if(error||data?.error){setToast('Online game unavailable; playing demo questions.');}}}catch{setToast('Could not connect to online game; playing demo questions.')}}}
- const choose=async(option:string)=>{if(picked||finished||answerBusy||secondsLeft<=0)return;if(onlineMode&&supabase){const q=onlineQuestions[question];const selected=q?.options?.find((o:any)=>o.text===option);if(!selected)return;setAnswerBusy(true);const {data,error}=await supabase.functions.invoke('submit-answer',{body:{session_id:onlineSessionId,question_id:q.id,option_id:selected.id,response_ms:Math.max(0,(30-secondsLeft)*1000)}});setAnswerBusy(false);if(error||data?.error){setToast(data?.error||error?.message||'Answer could not be saved.');return;}setPicked(option);setAnswers(a=>[...a,Boolean(data.correct)]);return;}setPicked(option);const right=option===active?.questions[question].answer;setAnswers(a=>[...a,right])}
- const skipQuestion=async()=>{if(picked||finished)return;if(onlineMode&&supabase){const q=onlineQuestions[question];setAnswerBusy(true);const {data,error}=await supabase.functions.invoke('submit-answer',{body:{session_id:onlineSessionId,question_id:q.id,timed_out:true,response_ms:30000}});setAnswerBusy(false);if(error||data?.error){setToast(data?.error||error?.message||'Could not save skipped answer.');return;}}setPicked('Time expired');setAnswers(a=>[...a,false])}
- const nextQuestion=async()=>{if(!active)return;const total=onlineMode?onlineQuestions.length:questionSet.length;if(question+1>=total){if(onlineMode&&supabase){const {data,error}=await supabase.functions.invoke('finish-game',{body:{session_id:onlineSessionId,time_seconds:Math.max(0,Math.round((Date.now()-onlineStartedAt)/1000))}});if(error||data?.error){setToast(data?.error||error?.message||'Could not save game result.');return;}setOnlineResult(data);setStudent(s=>({...s,xp:s.xp+(data.xp||0),games:s.games+1,correct:s.correct+(data.correct||0)}));let bonus=0;const gameMap:Record<string,string>={roman:'english-punjabi',tense:'tenses',vocab:'vocabulary',sentence:'sentence-master',varna:'varnmala'};if(dailyChallenge&&!dailyCompleted&&(gameMap[active.id]||active.id)===dailyChallenge.game_id){const {data:daily}=await supabase.functions.invoke('daily-challenge',{body:{action:'complete',challenge_id:dailyChallenge.id,session_id:onlineSessionId}});if(daily?.ok){bonus=daily.xp_awarded||0;setDailyCompleted(true);setStudent(s=>({...s,xp:s.xp+bonus}));}}setFinished(true);setToast(`Amazing! You earned ${data.xp+bonus} XP.`);return;}const correct=answers.filter(Boolean).length;const xp=correct*10+(correct===total?25:0);setStudent(s=>({...s,xp:s.xp+xp,games:s.games+1,correct:s.correct+correct}));setFinished(true);setToast(`Amazing! You earned ${xp} XP.`)}else{setQuestion(n=>n+1);setPicked('')}}
- const resetGame=()=>{if(active)startGame(active)}
- const nav=[['Dashboard',Home],['Games',Gamepad2],['Level',GraduationCap],['Leaderboard',Trophy]]
- const go=(p:string)=>{setPage(p);setActive(null);setMobileNav(false)}
- const questionSet=onlineMode?onlineQuestions.map((q:any)=>({prompt:q.prompt,options:q.options.map((o:any)=>o.text),answer:''})):active?.questions||[]
- const playContent=()=>active&&<div className="game-wrap"><div className="game-top"><button className="back-btn" onClick={()=>go('Games')}>← All games</button><span className="pill"><Clock3 size={14}/> {active.duration}</span></div>{!finished?<><div className="game-heading"><div className={`game-icon ${active.color}`}>{(()=>{const I=iconMap[active.icon]||Gamepad2;return <I size={26}/>})()}</div><div><div className="eyebrow">{active.category}</div><h1>{active.title}</h1></div></div>{(active.id==='listening'||active.id==='speaking')&&<VoicePractice mode={active.id==='listening'?'listening':'speaking'} prompt={questionSet[question].prompt}/>}<div className="question-card"><div className="question-meta"><span>QUESTION {question+1} OF {questionSet.length}</span><span>{Math.round((question)/questionSet.length*100)}% complete · {secondsLeft}s left</span></div><div className="progress-track"><div className="progress-fill" style={{width:`${question/questionSet.length*100}%`}}/></div><h2>{questionSet[question].prompt}</h2>{active.id==='word-builder'&&!onlineMode?<WordBuilderPractice key={`${active.id}-${question}`} target={questionSet[question].answer} onSubmit={choose}/>:<div className="answer-grid">{questionSet[question].options.map((o:string,i:number)=><button key={o} onClick={()=>choose(o)} className={`answer-option ${picked===o?(onlineMode?(answers[question]?'correct':'wrong'):(o===questionSet[question].answer?'correct':'wrong')):''} ${picked&&((onlineMode&&answers[question])||(!onlineMode&&o===questionSet[question].answer))?'correct':''}`}><span className="option-letter">{String.fromCharCode(65+i)}</span>{o}{picked===o&&((onlineMode&&answers[question])||(!onlineMode&&o===questionSet[question].answer))&&<Check size={18}/>}</button>)}</div>}{picked&&<div className={`feedback ${picked===questionSet[question].answer?'good':'bad'}`}>{answers[question]?'Brilliant! That is correct.':onlineMode?'Not quite. Keep trying on the next one.':'Not quite. The correct answer is: '+questionSet[question].answer}</div>}<div className="question-footer"><span className="muted">+10 XP · +5 fast answer bonus</span><div className="question-footer-actions">{secondsLeft===0&&!picked&&<button className="secondary-btn" onClick={skipQuestion}>Skip question</button>}<button className="primary-btn" disabled={!picked} onClick={nextQuestion}>{question===questionSet.length-1?'Finish game':'Next question'} <ChevronRight size={17}/></button></div></div></div></>:<div className="result-card"><div className="result-trophy"><Trophy size={42}/></div><div className="eyebrow">ROUND COMPLETE</div><h1>Wonderful work!</h1><p className="muted">You made progress with every question.</p><div className="result-stats"><div><strong>{answers.filter(Boolean).length}/{questionSet.length}</strong><span>Correct answers</span></div><div><strong>{Math.round(answers.filter(Boolean).length/questionSet.length*100)}%</strong><span>Accuracy</span></div><div><strong>+{onlineResult?.xp??(answers.filter(Boolean).length*10+(answers.every(Boolean)?25:0))}</strong><span>XP earned</span></div></div><button className="primary-btn wide" onClick={resetGame}><RotateCcw size={17}/> Play again</button><button className="secondary-btn wide" onClick={()=>go('Games')}>Explore more games</button></div>}</div>
- const gameCard=(g:Game)=><button className="game-card" key={g.id} onClick={()=>startGame(g)}><div className={`game-icon ${g.color}`}>{(()=>{const I=iconMap[g.icon]||Gamepad2;return <I size={23}/>})()}</div><span className="card-level">{g.level} · {g.duration}</span><h3>{g.title}</h3><p>{g.description}</p><div className="card-bottom"><span>Play game</span><span className="arrow-circle"><ChevronRight size={16}/></span></div></button>
- const leaderboardPanel=<div className="panel leaderboard-panel"><div className="panel-title"><div><div className="eyebrow">THIS WEEK</div><h3>Top Punjabi Players</h3></div><button className="text-btn" onClick={()=>go('Leaderboard')}>View all <ChevronRight size={15}/></button></div>{leaderboardRows.map((p,i)=><div className="leader-row" key={p.name}><span className={`rank rank-${i+1}`}>{i+1}</span><span className="avatar">{p.avatar}</span><span className="leader-name"><b>{p.name}</b><small>{p.level}</small></span><strong>{p.isYou?student.xp:p.xp} <small>XP</small></strong></div>)}</div>
- const dashboard=<div className="kids-dashboard">
-  <button className="sc-featured" onClick={()=>setPage('Global Super Hero')} aria-label="Play GLOBAL SUPER HERO"><img src="/images/global-super-hero-poster.png" alt="GLOBAL SUPER HERO Punjabi Arena"/><span className="sc-featured-cta">⚔ PLAY GLOBAL SUPER HERO</span></button>
-  <div className="kids-welcome games-title"><h1>Games</h1><p className="muted">All the games in one place. The fight arena stays first, then pick any game below.</p></div>
-  <div className="hide-shoot-feature">
-   <button className="hide-shoot-poster say-photo" onClick={()=>setPage('Say It')} aria-label="Play Say It Punjabi picture naming">
-    <span className="say-art">🍎🥭🐘<br/>✋🎨</span>
-    <span className="hide-shoot-poster-shade"/>
-    <span className="hide-shoot-poster-copy"><b>SAY IT</b><small>SEE · SAY · SLIDE</small></span>
-    <span className="hide-shoot-play say-play">▶ PLAY NOW</span>
-   </button>
-   <button className="hide-shoot-poster" onClick={()=>setPage('Hide and Shoot')} aria-label="Play Hide and Shoot">
-    <img src="/images/hide-and-shoot-poster.png" alt="Hide and Shoot stone arena with a glowing blue shot"/>
-    <span className="hide-shoot-poster-shade"/>
-    <span className="hide-shoot-poster-copy"><b>HIDE AND SHOOT</b><small>TAKE COVER · AIM · FIRE</small></span>
-    <span className="hide-shoot-play">▶ PLAY NOW</span>
-   </button>
-   <button className="hide-shoot-poster ww-photo" onClick={()=>setPage('Word Warriors')} aria-label="Play Punjabi Word Warriors">
-    <img src="/images/word-warriors-hero.jpg" alt="Punjabi Word Warriors animal team with Gurmukhi letter tiles"/>
-    <span className="hide-shoot-poster-shade"/>
-    <span className="hide-shoot-poster-copy"><b>PUNJABI WORD WARRIORS</b><small>ARRANGE · SPELL · WIN</small></span>
-    <span className="hide-shoot-play ww-play">▶ PLAY NOW</span>
-   </button>
-   <button className="hide-shoot-poster maze-photo" onClick={()=>setPage('Maze Escape')} aria-label="Play 3D Maze Escape">
-    <img src="/images/maze-runner-poster.jpg" alt="Five heroes racing through a bright hedge maze"/>
-    <span className="hide-shoot-poster-shade"/>
-    <span className="hide-shoot-poster-copy"><b>HERO MAZE RACE</b><small>RUN · ANSWER · WIN</small></span>
-    <span className="hide-shoot-play maze-play">▶ PLAY NOW</span>
-   </button>
-   <button className="hide-shoot-poster sky-photo" onClick={()=>setPage('Sky Bridge')} aria-label="Play Sky Bridge">
-    <span className="sky-art" aria-hidden="true"><i/><i/><i className="gone"/><i/><i/><i/><i className="gone"/><i/><i/></span>
-    <span className="hide-shoot-poster-shade"/>
-    <span className="hide-shoot-poster-copy"><b>SKY BRIDGE</b><small>STEP · FALL · RUN HOME</small></span>
-    <span className="hide-shoot-play sky-play">▶ PLAY NOW</span>
-   </button>
-   <button className="hide-shoot-poster snakes-photo" onClick={()=>setPage('Snakes')} aria-label="Play Snakes and Ladders">
-    <span className="sl-art">🎲🐍🪜<br/>🌱</span>
-    <span className="hide-shoot-poster-shade"/>
-    <span className="hide-shoot-poster-copy"><b>SNAKES &amp; LADDERS</b><small>ROLL · ANSWER · CLIMB</small></span>
-    <span className="hide-shoot-play snakes-play">▶ PLAY NOW</span>
-   </button>
-   <button className="hide-shoot-poster ludo-photo" onClick={()=>setPage('Ludo')} aria-label="Play Ludo Garden">
-    <span className="sl-art">🏡🌿🎲<br/>🦋🌼</span>
-    <span className="hide-shoot-poster-shade"/>
-    <span className="hide-shoot-poster-copy"><b>LUDO GARDEN</b><small>RACE · BOOST · HOME</small></span>
-    <span className="hide-shoot-play ludo-play">▶ PLAY NOW</span>
-   </button>
-   <button className="hide-shoot-poster tow-photo" onClick={()=>setPage('Tug of War')} aria-label="Play Tug of War">
-    <span className="tow-art" aria-hidden="true">TUG<br/>OF WAR</span>
-    <span className="hide-shoot-poster-shade"/>
-    <span className="hide-shoot-poster-copy"><b>BLUE vs RED</b><small>ARRANGE · FIND · PULL</small></span>
-    <span className="hide-shoot-play">▶ PLAY NOW</span>
-   </button>
-   <button className="hide-shoot-poster wh-photo" onClick={()=>setPage('Word Hunt')} aria-label="Play Punjabi Word Hunt">
-    <span className="wh-art" aria-hidden="true">ਸ਼ਬਦ<br/>ਖੋਜ</span>
-    <span className="hide-shoot-poster-shade"/>
-    <span className="hide-shoot-poster-copy"><b>PUNJABI WORD HUNT</b><small>FIND · MARK · SCORE</small></span>
-    <span className="hide-shoot-play">▶ PLAY NOW</span>
-   </button>
-  </div>
- </div>
- const activityIds:Record<string,string[]>={Speaking:['roman','conversation','speaking','punjabi-english'],Reading:['matra','reading','varna','word-builder','vocab','picture-matching'],Writing:['sentence','grammar','tense','word-builder'],Listening:['listening','conversation']}
- const activityGameList=games.filter(g=>(activityIds[selectedActivity]||[]).includes(g.id))
- const levelGameList=activityGameList.filter(g=>selectedLevel==='Easy'?g.level==='Beginner':selectedLevel==='Medium'?g.level==='Intermediate':['Advanced','Expert','Hard'].includes(g.level))
- const visibleActivityGames=levelGameList.length?levelGameList:activityGameList
- const activityPage=<div className="kids-activity-page">
-  <button className="kids-back" onClick={()=>go('Dashboard')}>← Activities</button>
-  <h1>{selectedActivity}</h1>
-  <div className="kids-levels">{['Easy','Medium','Hard'].map(level=><button key={level} className={selectedLevel===level?'selected':''} onClick={()=>setSelectedLevel(level)}>{level}</button>)}</div>
-  <h2>Choose Game Mode</h2>
-  <div className="kids-modes"><button className={selectedMode==='Single Player'?'selected':''} onClick={()=>setSelectedMode('Single Player')}><span>🎮</span>Single Player</button><button onClick={()=>{setSelectedMode('2 Player');go('Multiplayer')}}><span>🎮</span>2 Player</button></div>
-  <h2>Choose Game</h2>
-  <div className="kids-game-grid">{visibleActivityGames.map(gameCard)}</div>
-  {!visibleActivityGames.length&&<p className="muted">No games are available at this level yet.</p>}
- </div>
- const levelPage=<div className="kids-activity-page">
-  <div className="page-heading"><div><div className="eyebrow">LEVEL</div><h1>Level</h1><p className="muted">Pick a skill and play the games for it.</p></div></div>
-  <h2>Speaking games</h2>
-  <div className="kids-game-grid">{games.filter(g=>(activityIds.Speaking||[]).includes(g.id)).map(gameCard)}</div>
-  <h2>Reading games</h2>
-  <div className="kids-game-grid">{games.filter(g=>(activityIds.Reading||[]).includes(g.id)).map(gameCard)}</div>
- </div>
- const explore=<><div className="page-heading"><div><div className="eyebrow">THE FUN STARTS HERE</div><h1>Games</h1><p className="muted">Arena games first, then practice games by skill.</p></div></div><h2 className="arena-heading">Arena games</h2><div className="arena-row">{arenaGames.map(g=><button key={g.page} className="arena-tile" onClick={()=>setPage(g.page)}><span className="arena-emoji">{g.emoji}</span><b>{g.label}</b><small>{g.sub}</small></button>)}</div><h2 className="arena-heading">Practice games</h2><div className="search-filter"><div className="search-box"><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search games..."/></div><div className="filter-row">{categories.map(c=><button key={c} className={`filter-chip ${filter===c?'selected':''}`} onClick={()=>setFilter(c)}>{c}</button>)}</div></div><div className="game-grid explore-grid">{visibleGames.map(gameCard)}</div>{!visibleGames.length&&<div className="empty-state">No games found. Try another search.</div>}</>
- const leaderboardPage=<><div className="page-heading"><div><div className="eyebrow">CELEBRATING OUR LEARNERS</div><h1>Institute leaderboard</h1><p className="muted">A little friendly competition goes a long way.</p></div><span className="pill"><Trophy size={15}/> Weekly rankings</span></div><div className="leaderboard-full">{leaderboardRows.map((p,i)=><div className="leader-row" key={p.name}><span className={`rank rank-${i+1}`}>{i+1}</span><span className="avatar">{p.name==='You'?student.name.slice(0,2).toUpperCase():p.avatar}</span><span className="leader-name"><b>{p.isYou?student.name:p.name}</b><small>{p.isYou?currentLevel.name:p.level}</small></span><strong>{p.isYou?student.xp:p.xp} <small>XP</small></strong></div>)}</div><p className="muted footnote">Demo leaderboard preview. Live rankings require the Supabase score service to be configured.</p></>
- const progressPage=<><div className="page-heading"><div><div className="eyebrow">YOUR LEARNING JOURNEY</div><h1>My progress</h1><p className="muted">Every game is a step forward.</p></div></div><div className="stats-grid"><div className="stat-card"><span>Total XP</span><strong>{student.xp}</strong><small>Lifetime points</small></div><div className="stat-card"><span>Games played</span><strong>{student.games}</strong><small>Completed rounds</small></div><div className="stat-card"><span>Correct answers</span><strong>{student.correct}</strong><small>Across all games</small></div><div className="stat-card"><span>Current level</span><strong className="level-stat">{currentLevel.name}</strong><small>Level {levels.indexOf(currentLevel)+1}</small></div></div><div className="panel progress-panel"><h3>Level progression</h3>{levels.map((l,i)=><div className="level-line" key={l.name}><span>{i+1}</span><b>{l.name}</b><div className="progress-track"><div className="progress-fill" style={{width:`${Math.max(0,Math.min(100,(student.xp-l.min)/( (levels[i+1]?.min||l.min+1)-l.min)*100))}%`}}/></div><small>{l.min} XP</small></div>)}</div><div className="panel progress-panel"><h3>Recent game history</h3>{historyRows.length?historyRows.map((h,i)=><div className="leader-row" key={`${h.game_id}-${i}`}><span className="rank">{i+1}</span><span className="leader-name"><b>{h.game_id}</b><small>{new Date(h.played_at).toLocaleString()}</small></span><strong>{h.accuracy}% <small>accuracy</small></strong></div>):<p className="muted">Your completed online games will appear here after Supabase is connected.</p>}</div></>
- const achievements=<><div className="page-heading"><div><div className="eyebrow">MILESTONES & MOMENTS</div><h1>Achievements</h1><p className="muted">Celebrate the skills you are building.</p></div></div><div className="achievement-grid">{([{title:'First steps',description:'Complete your first game',icon:'🎯',earned:true},{title:'Quick learner',description:'Get 5 answers correct',icon:'⚡',earned:student.correct>=5},{title:'Perfect round',description:'Finish a game with 100% accuracy',icon:'🏆',earned:false},{title:'Word explorer',description:'Play 5 different games',icon:'📚',earned:false},{title:'Punjabi star',description:'Earn 1,500 XP',icon:'⭐',earned:student.xp>=1500},{title:'Game champion',description:'Play 25 games',icon:'👑',earned:student.games>=25}] as const).map(a=><div className={`achievement-tile ${a.earned?'earned':''}`} key={a.title}><div>{a.icon}</div><b>{a.title}</b><p>{a.description}</p><small>{a.earned?'Unlocked':'Not yet unlocked'}</small></div>)}</div></>
- return <div className={`app-shell ${page==='Global Super Hero'?'arena-mode':(page==='Word Warriors'||page==='Word Hunt')?'ww-mode':page==='Maze Escape'||page==='Say It'||page==='Snakes'||page==='Ludo'||page==='Tug of War'||page==='Sky Bridge'?'maze-mode':''}`}><aside className={`sidebar ${mobileNav?'open':''}`}><div className="brand"><div className="brand-mark"><GraduationCap size={24}/></div><div><b>GLOBAL PUNJABI</b><span>CLASSES · GAME ARENA</span></div><button className="close-nav" onClick={()=>setMobileNav(false)}><X/></button></div><div className="nav-label">MENU</div><nav>{nav.map(([name,Icon]:any)=><button key={name} className={`nav-item ${page===name?'active':''}`} onClick={()=>go(name)}><Icon size={18}/>{name}{name==='Games'&&<span className="nav-count">{arenaGames.length+games.length}</span>}</button>)}</nav><div className="sidebar-bottom"><div className="profile-mini" onClick={()=>setShowProfile(true)}><div className="avatar">{student.name.slice(0,2).toUpperCase()}</div><div><b>{student.name}</b><small>{currentLevel.name}</small></div><ChevronRight size={16}/></div></div></aside>{mobileNav&&<div className="scrim" onClick={()=>setMobileNav(false)}/>}<main className="main-area"><header className="topbar"><button className="mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div className="breadcrumb">Global Punjabi Classes <ChevronRight size={14}/><b>{page}</b></div><div className="top-actions"><span className="demo-tag"><span/> {supabase?'CONNECTED':'DEMO MODE'}</span><button className="icon-btn" aria-label="Toggle theme" onClick={()=>setDark(v=>!v)}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button><button className="secondary-btn" style={{padding:'8px 11px'}} onClick={()=>setShowAuth(true)}>Student login</button><button className="top-avatar" onClick={()=>setShowProfile(true)}>{student.name.slice(0,2).toUpperCase()}</button></div></header><div className="content">{page==='Global Super Hero'?<iframe className="gpa-arena-frame" title="Global Super Hero Arena" src="/arena.html" allow="autoplay; fullscreen"/>:page==='Hide and Shoot'?<div className="hide-shoot-game-page"><div className="hide-shoot-game-toolbar"><button className="back-btn" onClick={()=>go('Dashboard')}>← Back to Dashboard</button><span>HIDE AND SHOOT</span></div><iframe className="hide-shoot-game-frame" title="Hide and Shoot" src="/hide-and-shoot.html" allow="autoplay; fullscreen"/></div>:page==='Word Warriors'?<iframe className="ww-frame" title="Punjabi Word Warriors" src="/word-warriors/index.html" allow="autoplay; fullscreen"/>:page==='Word Hunt'?<iframe className="wh-frame" title="Punjabi Word Hunt" src="/word-hunt.html" allow="autoplay; fullscreen"/>:page==='Tug of War'?<iframe className="maze-frame" title="Tug of War" src="/tug-of-war.html" allow="fullscreen"/>:page==='Sky Bridge'?<iframe className="maze-frame" title="Sky Bridge" src="/sky-bridge.html" allow="fullscreen"/>:page==='Maze Escape'?<iframe className="maze-frame" title="3D Maze Escape" src="/maze-3d.html" allow="autoplay; fullscreen"/>:page==='Snakes'?<iframe className="maze-frame" title="Snakes and Ladders" src="/snakes-ladders.html" allow="fullscreen"/>:page==='Ludo'?<iframe className="maze-frame" title="Ludo Garden" src="/ludo.html" allow="fullscreen"/>:page==='Play'?playContent():page==='Dashboard'?dashboard:page==='Activity'?activityPage:page==='Games'?explore:page==='Level'?levelPage:page==='Leaderboard'?<ClassLeague/>:page==='Say It'?<iframe className="maze-frame" title="Say It" src="/say-it.html" allow="fullscreen"/>:page==='My Progress'?progressPage:page==='Admin'?<AdminPanel/>:page==='Multiplayer'?<MultiplayerPanel/>:achievements}</div><footer>© 2026 Global Punjabi Classes <span>Learn Punjabi. Play Punjabi. Master Punjabi.</span></footer></main>{showAuth&&<PhoneAuth onClose={()=>setShowAuth(false)} onSuccess={async()=>{setShowAuth(false);if(supabase){const {data:{user}}=await supabase.auth.getUser();if(user){const {data:profile}=await supabase.from('student_profiles').select('display_name,public_display_name,public_leaderboard_opt_in,total_xp,total_games,correct_answers').eq('student_id',user.id).maybeSingle();if(profile)setStudent(s=>({...s,name:profile.display_name||s.name,publicName:profile.public_display_name||'',publicOptIn:Boolean(profile.public_leaderboard_opt_in),xp:profile.total_xp||0,games:profile.total_games||0,correct:profile.correct_answers||0}));const {data:daily}=await supabase.functions.invoke('daily-challenge',{body:{action:'get'}});if(daily?.challenge){setDailyChallenge(daily.challenge);setDailyCompleted(Boolean(daily.completed));}const {data:history}=await supabase.from('game_history').select('game_id,score,correct_answers,accuracy,played_at').order('played_at',{ascending:false}).limit(10);setHistoryRows(history||[]);}}setToast('You are signed in securely.')}}/>}{showProfile&&<div className="modal-backdrop" onClick={()=>setShowProfile(false)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setShowProfile(false)}><X/></button><div className="modal-avatar">{student.name.slice(0,2).toUpperCase()}</div><h2>Your profile</h2><p className="muted">Your learning identity in Punjabi Game Arena.</p><label>Student name<input value={student.name} onChange={e=>setStudent(s=>({...s,name:e.target.value}))}/></label><label>Public leaderboard display name<input value={student.publicName} onChange={e=>setStudent(s=>({...s,publicName:e.target.value}))} placeholder="Choose a nickname"/></label><label className="privacy-toggle"><input type="checkbox" checked={student.publicOptIn} onChange={e=>setStudent(s=>({...s,publicOptIn:e.target.checked}))}/> Show my nickname and scores on public leaderboards</label><div className="notice">Your full student name and mobile number are never shown on public leaderboards. Public display is off until you opt in.</div><button className="primary-btn wide" onClick={async()=>{if(supabase){const {data:{session}}=await supabase.auth.getSession();if(session){const {data,error}=await supabase.functions.invoke('student-settings',{body:{public_display_name:student.publicName,public_leaderboard_opt_in:student.publicOptIn}});if(error||data?.error){setToast(data?.error||error?.message||'Could not save privacy settings.');return;}}}setShowProfile(false);setToast('Profile settings saved.')}}>Save profile</button></div></div>}{showLogin&&<div className="modal-backdrop" onClick={()=>setShowLogin(false)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setShowLogin(false)}><X/></button><div className="brand-mark"><GraduationCap/></div><h2>Welcome to the Arena</h2><p className="muted">Demo preview is ready. Add your student name to begin.</p><button className="primary-btn wide" onClick={()=>{setShowLogin(false);setShowProfile(true)}}>Set up demo profile</button></div></div>}{toast&&<div className="toast"><Check size={17}/>{toast}</div>}</div>
+const SUPERHERO: Game = {
+  id: 'superhero',
+  title: 'Superhero Fight',
+  img: '/images/global-super-hero-poster.png',
+  src: '/arena.html',
+  tag: 'Fun',
 }
-function TargetIcon(){return <Activity size={19}/>}
-export default App
+const SKY_BRIDGE: Game = { id: 'sky-bridge', title: 'Sky Bridge', img: '/images/games/sky-bridge.jpg', src: '/sky-bridge.html', tag: 'Fun' }
+const HIDE_SHOOT: Game = {
+  id: 'hide-and-shoot',
+  title: 'Hide and Shoot',
+  img: '/images/hide-and-shoot-poster.png',
+  src: '/hide-and-shoot.html',
+  tag: 'Fun',
+}
+const LUDO: Game = { id: 'ludo', title: 'Ludo', img: '/images/games/ludo.jpg', src: '/ludo.html', tag: 'Fun' }
+const HERO_MAZE: Game = {
+  id: 'hero-maze',
+  title: 'Hero Maze',
+  img: '/images/maze-runner-poster.jpg',
+  src: '/maze-3d.html',
+  tag: 'Speaking',
+}
+const MAZE: Game = { id: 'maze', title: 'Maze', img: '/images/maze-escape-poster.jpg', src: '/maze-3d.html', tag: 'Speaking' }
+const SAY_IT: Game = { id: 'say-it', title: 'Say It', img: '/images/games/say-it.jpg', src: '/say-it.html', tag: 'Speaking' }
+const TUG: Game = { id: 'tug-of-war', title: 'Tug of War', img: '/images/games/tug-of-war.jpg', src: '/tug-of-war.html', tag: 'Reading · Writing' }
+const SNAKES: Game = {
+  id: 'snakes',
+  title: 'Snakes and Ladders',
+  img: '/images/games/snakes-ladders.jpg',
+  src: '/snakes-ladders.html',
+  tag: 'Reading',
+}
+const WORD_HUNT: Game = {
+  id: 'word-hunt',
+  title: 'Punjabi Word Hunt',
+  img: '/images/games/word-hunt.jpg',
+  src: '/word-hunt.html',
+  tag: 'Writing',
+}
+const WORD_WARRIORS: Game = {
+  id: 'word-warriors',
+  title: 'Punjabi Word Warriors',
+  img: '/images/word-warriors-hero.jpg',
+  src: '/word-warriors/index.html',
+  tag: 'Writing',
+}
+
+const SHOWCASE: Game[] = [
+  SUPERHERO,
+  SKY_BRIDGE,
+  HIDE_SHOOT,
+  LUDO,
+  SAY_IT,
+  HERO_MAZE,
+  TUG,
+  SNAKES,
+  WORD_HUNT,
+  WORD_WARRIORS,
+]
+
+const FUN_GAMES: Game[] = [SUPERHERO, SKY_BRIDGE, HIDE_SHOOT, LUDO]
+
+const SKILLS: Skill[] = [
+  {
+    id: 'speaking',
+    title: 'Speaking Games',
+    tone: 'sage',
+    Icon: Mic,
+    bands: [
+      { id: '5-8', label: '5-8 Years', games: [HERO_MAZE, SAY_IT] },
+      { id: '8+', label: '8+ Years', games: [MAZE] },
+    ],
+  },
+  {
+    id: 'reading',
+    title: 'Reading Games',
+    tone: 'blue',
+    Icon: BookOpen,
+    bands: [{ id: 'all', label: '', games: [MAZE, TUG, SNAKES] }],
+  },
+  {
+    id: 'writing',
+    title: 'Writing Games',
+    tone: 'clay',
+    Icon: PenLine,
+    bands: [{ id: 'all', label: '', games: [WORD_HUNT, TUG, WORD_WARRIORS] }],
+  },
+]
+
+function initials(name: string) {
+  return name.slice(0, 2).toUpperCase()
+}
+
+function Board({ rows }: { rows: BoardRow[] }) {
+  return (
+    <div className="gp-table">
+      <div className="gp-table-head">
+        <span>#</span>
+        <span>Player</span>
+        <span>Points</span>
+      </div>
+      {rows.map((row, index) => (
+        <div className="gp-table-row" key={`${row.name}-${index}`}>
+          <span className={`gp-rank gp-rank-${index + 1}`}>{index + 1}</span>
+          <span className="gp-player">
+            <span className="gp-avatar">{initials(row.name)}</span>
+            <b>{row.name}</b>
+          </span>
+          <strong>{row.points.toLocaleString()}</strong>
+        </div>
+      ))}
+      {!rows.length && <p className="gp-empty">Nobody here yet.</p>}
+    </div>
+  )
+}
+
+function Showcase({
+  items,
+  from,
+  onPlay,
+}: {
+  items: Game[]
+  from: Page
+  onPlay: (game: Game, from: Page) => void
+}) {
+  return (
+    <div className="gp-showcase">
+      {items.map((item, index) => (
+        <article className={`gp-show ${index % 2 === 1 ? 'is-flip' : ''}`} key={`${from}-${item.id}`}>
+          <button className="gp-show-media" onClick={() => onPlay(item, from)} aria-label={`Play ${item.title}`}>
+            <img src={item.img} alt={item.title} loading={index < 2 ? 'eager' : 'lazy'} decoding="async" />
+            <span className="gp-show-shade" />
+            <span className="gp-show-disc">
+              <Play size={26} fill="currentColor" />
+            </span>
+          </button>
+          <div className="gp-show-copy">
+            <span className="gp-show-count">{String(index + 1).padStart(2, '0')}</span>
+            <span className="gp-show-tag">{item.tag}</span>
+            <h2>{item.title}</h2>
+            <button className="gp-show-play" onClick={() => onPlay(item, from)}>
+              Play now <Play size={15} fill="currentColor" />
+            </button>
+          </div>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function Runner({ hidden, page }: { hidden: boolean; page: Page }) {
+  const railRef = useRef<HTMLDivElement>(null)
+  const [scrollable, setScrollable] = useState(false)
+
+  useEffect(() => {
+    const rail = railRef.current
+    if (!rail) return
+    let frame = 0
+    let idle = 0
+    let max = 0
+
+    const measure = () => {
+      max = document.documentElement.scrollHeight - window.innerHeight
+      setScrollable(max > 24)
+    }
+
+    const paint = () => {
+      frame = 0
+      const travel = Math.max(0, window.innerHeight - 180)
+      const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
+      rail.style.setProperty('--y', `${(ratio * travel).toFixed(1)}px`)
+      rail.style.setProperty('--r', ratio.toFixed(4))
+    }
+
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(paint)
+      rail.classList.add('is-moving')
+      window.clearTimeout(idle)
+      idle = window.setTimeout(() => rail.classList.remove('is-moving'), 200)
+    }
+
+    const onResize = () => {
+      measure()
+      paint()
+    }
+
+    measure()
+    paint()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onResize)
+    return () => {
+      if (frame) cancelAnimationFrame(frame)
+      window.clearTimeout(idle)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [page, hidden])
+
+  return (
+    <div ref={railRef} className={`gp-runner ${hidden || !scrollable ? 'is-off' : ''}`} aria-hidden="true">
+      <span className="gp-runner-track" />
+      <span className="gp-runner-fill" />
+      <span className="gp-runner-finish" />
+      <span className="gp-runner-kid">
+        <span className="gp-runner-bob">
+          <svg viewBox="0 0 44 56" width="40" height="52">
+            <ellipse cx="22" cy="53" rx="11" ry="2.4" fill="rgba(51,38,26,0.16)" />
+            <g className="gp-limb gp-limb--back">
+              <rect x="9" y="24" width="6" height="14" rx="3" fill="#e3b58d" />
+            </g>
+            <g className="gp-limb gp-leg-b">
+              <rect x="23" y="35" width="7" height="15" rx="3.5" fill="#2c6159" />
+              <ellipse cx="26.5" cy="50" rx="4.6" ry="2.5" fill="#33261a" />
+            </g>
+            <g className="gp-limb gp-leg-a">
+              <rect x="17" y="35" width="7" height="15" rx="3.5" fill="#3c7c74" />
+              <ellipse cx="20.5" cy="50" rx="4.6" ry="2.5" fill="#33261a" />
+            </g>
+            <rect x="15" y="21" width="14" height="17" rx="6.5" fill="#e8813a" />
+            <rect x="15" y="30" width="14" height="3" fill="#cf6a24" opacity="0.7" />
+            <g className="gp-limb gp-arm-a">
+              <rect x="30" y="24" width="6" height="13" rx="3" fill="#f2c9a4" />
+            </g>
+            <g className="gp-limb gp-arm-b">
+              <rect x="8" y="24" width="6" height="13" rx="3" fill="#f2c9a4" />
+            </g>
+            <circle cx="22" cy="12" r="8" fill="#f2c9a4" />
+            <path d="M14 11a8 8 0 0 1 16 0z" fill="#33261a" />
+            <circle cx="19" cy="12.6" r="1.3" fill="#33261a" />
+            <circle cx="25" cy="12.6" r="1.3" fill="#33261a" />
+            <path d="M19.2 16.2q2.8 2.2 5.6 0" stroke="#a8663a" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+          </svg>
+        </span>
+      </span>
+    </div>
+  )
+}
+
+function TeacherPanel({
+  klass,
+  onChange,
+  onClassGone,
+}: {
+  klass: Klass
+  onChange: () => void
+  onClassGone: () => void
+}) {
+  const [name, setName] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [className, setClassName] = useState(klass.name)
+  const [codeDraft, setCodeDraft] = useState(klass.code)
+  const [settingsNote, setSettingsNote] = useState('')
+  const [confirmGone, setConfirmGone] = useState(false)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+
+  const roster = klass.students
+    .map(student => ({ ...student, points: studentTotal(student.id) }))
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+
+  const handleAdd = (event: FormEvent) => {
+    event.preventDefault()
+    const value = name.trim()
+    if (!value) return
+    addStudentToClass(klass.id, value)
+    setName('')
+    onChange()
+  }
+
+  const commitRename = (student: Student) => {
+    const value = draft.trim()
+    if (value && value !== student.name) renameStudent(klass.id, student.id, value)
+    setEditingId(null)
+    onChange()
+  }
+
+  const handleSettings = (event: FormEvent) => {
+    event.preventDefault()
+    const nextName = className.trim()
+    const nextCode = codeDraft.trim()
+    if (!nextName) {
+      setSettingsNote('Class needs a name.')
+      return
+    }
+    if (nextCode.length < 4) {
+      setSettingsNote('Passcode needs at least 4 characters.')
+      return
+    }
+    if (nextName !== klass.name) renameClass(klass.id, nextName)
+    if (nextCode !== klass.code) saveClassCode(klass.id, nextCode)
+    setSettingsNote('Saved')
+    onChange()
+  }
+
+  const deleteClass = () => {
+    if (!confirmGone) {
+      setConfirmGone(true)
+      window.setTimeout(() => setConfirmGone(false), 3200)
+      return
+    }
+    removeClass(klass.id)
+    onClassGone()
+  }
+
+  const askRemove = (student: Student) => {
+    if (confirmId === student.id) {
+      removeStudent(klass.id, student.id)
+      setConfirmId(null)
+      onChange()
+      return
+    }
+    setConfirmId(student.id)
+    window.setTimeout(() => setConfirmId(current => (current === student.id ? null : current)), 2800)
+  }
+
+  return (
+    <div className="gp-teacher">
+      <div className="gp-teacher-head">
+        <span className="gp-badge">
+          <KeyRound size={14} /> Teacher mode
+        </span>
+        <b>{klass.name}</b>
+        <span className="gp-teacher-count">{klass.students.length} students</span>
+      </div>
+
+      <form className="gp-teacher-add" onSubmit={handleAdd}>
+        <input
+          value={name}
+          onChange={event => setName(event.target.value)}
+          placeholder="Add a student name"
+          aria-label="Student name"
+        />
+        <button type="submit">
+          <UserPlus size={16} /> Add student
+        </button>
+      </form>
+
+      <div className="gp-roster">
+        {roster.map(student => (
+          <div className="gp-roster-row" key={student.id}>
+            <span className="gp-player">
+              <span className="gp-avatar">{initials(student.name)}</span>
+              {editingId === student.id ? (
+                <input
+                  className="gp-roster-input"
+                  value={draft}
+                  autoFocus
+                  aria-label="Student name"
+                  onChange={event => setDraft(event.target.value)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter') commitRename(student)
+                    if (event.key === 'Escape') setEditingId(null)
+                  }}
+                  onBlur={() => commitRename(student)}
+                />
+              ) : (
+                <b>{student.name}</b>
+              )}
+            </span>
+            <strong className="gp-roster-points">{student.points.toLocaleString()}</strong>
+            <span className="gp-roster-actions">
+              {[5, 10, 25].map(value => (
+                <button
+                  key={value}
+                  className="gp-plus"
+                  onClick={() => {
+                    addPoints(student.id, value)
+                    onChange()
+                  }}
+                >
+                  +{value}
+                </button>
+              ))}
+              <button
+                className="gp-icon-btn"
+                title="Rename student"
+                aria-label={`Rename ${student.name}`}
+                onClick={() => {
+                  setEditingId(student.id)
+                  setDraft(student.name)
+                }}
+              >
+                <Pencil size={15} />
+              </button>
+              <button
+                className={`gp-icon-btn ${confirmId === student.id ? 'is-danger' : ''}`}
+                title={confirmId === student.id ? 'Tap again to remove' : 'Remove student'}
+                aria-label={`Remove ${student.name}`}
+                onClick={() => askRemove(student)}
+              >
+                {confirmId === student.id ? <Check size={15} /> : <Trash2 size={15} />}
+              </button>
+            </span>
+          </div>
+        ))}
+        {!roster.length && <p className="gp-empty">No students yet — add the first one above.</p>}
+      </div>
+
+      <form className="gp-teacher-code" onSubmit={handleSettings}>
+        <div className="gp-teacher-fields">
+          <label>
+            Class name
+            <input
+              value={className}
+              onChange={event => {
+                setClassName(event.target.value)
+                setSettingsNote('')
+              }}
+              maxLength={40}
+              aria-label="Class name"
+            />
+          </label>
+          <label>
+            Passcode for teachers
+            <input
+              value={codeDraft}
+              onChange={event => {
+                setCodeDraft(event.target.value)
+                setSettingsNote('')
+              }}
+              maxLength={12}
+              aria-label="Class passcode"
+            />
+          </label>
+        </div>
+        <div className="gp-teacher-code-actions">
+          <button type="submit">Save class</button>
+          <button type="button" className={`gp-danger-link ${confirmGone ? 'is-armed' : ''}`} onClick={deleteClass}>
+            <Trash2 size={14} /> {confirmGone ? 'Tap again to delete class' : 'Delete class'}
+          </button>
+          {settingsNote && <small>{settingsNote}</small>}
+        </div>
+      </form>
+    </div>
+  )
+}
+
+export default function App() {
+  const [page, setPage] = useState<Page>('dashboard')
+  const [skillId, setSkillId] = useState<SkillId>('speaking')
+  const [bandId, setBandId] = useState('5-8')
+  const [game, setGame] = useState<Game | null>(null)
+  const [returnTo, setReturnTo] = useState<Page>('games')
+  const [boardTab, setBoardTab] = useState<'global' | 'class'>('global')
+  const [classList, setClassList] = useState<Klass[]>(() => loadClasses())
+  const [activeClass, setActiveClass] = useState('')
+  const [globalRows, setGlobalRows] = useState<BoardRow[]>(() => globalBoard())
+  const [teacherClass, setTeacherClass] = useState<string | null>(null)
+  const [teacherOpen, setTeacherOpen] = useState(false)
+  const [codeClass, setCodeClass] = useState('')
+  const [codeInput, setCodeInput] = useState('')
+  const [codeError, setCodeError] = useState('')
+  const [classOpen, setClassOpen] = useState(false)
+  const [newClassName, setNewClassName] = useState('')
+  const [newClassCode, setNewClassCode] = useState('')
+  const [newClassError, setNewClassError] = useState('')
+
+  useEffect(() => {
+    if (!supabase) return
+    let alive = true
+    const load = async () => {
+      try {
+        const { data } = await supabase.rpc('get_public_leaderboard', { p_limit: 10 })
+        if (alive && data && data.length) {
+          setGlobalRows(data.map((row: any) => ({ name: row.display_name, points: row.total_xp })))
+        }
+      } catch {
+        /* keep the stored board */
+      }
+    }
+    void load()
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const handleExit = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return
+      const type = event.data?.type
+      if (typeof type === 'string' && type.startsWith('GPA_EXIT_')) {
+        setGame(null)
+        setPage(returnTo)
+      }
+    }
+    window.addEventListener('message', handleExit)
+    return () => window.removeEventListener('message', handleExit)
+  }, [returnTo])
+
+  useEffect(() => {
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('.gp-show'))
+    if (!nodes.length) return
+    if (!('IntersectionObserver' in window)) {
+      nodes.forEach(node => node.classList.add('is-in'))
+      return
+    }
+    const observer = new IntersectionObserver(
+      entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-in')
+            observer.unobserve(entry.target)
+          }
+        })
+      },
+      { threshold: 0.16, rootMargin: '0px 0px -70px 0px' },
+    )
+    nodes.forEach(node => observer.observe(node))
+    return () => observer.disconnect()
+  }, [page])
+
+  useEffect(() => {
+    if (!teacherOpen && !classOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setTeacherOpen(false)
+        setClassOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [teacherOpen, classOpen])
+
+  const skill = SKILLS.find(item => item.id === skillId) || SKILLS[0]
+  const band = skill.bands.find(item => item.id === bandId) || skill.bands[0]
+  const activeClassData = classList.find(item => item.id === activeClass) || classList[0]
+
+  const go = (next: Page) => {
+    setGame(null)
+    setPage(next)
+    window.scrollTo({ top: 0 })
+  }
+
+  const openGame = (picked: Game, from: Page) => {
+    setReturnTo(from)
+    setGame(picked)
+    setPage('game')
+  }
+
+  const pickSkill = (picked: Skill) => {
+    setSkillId(picked.id)
+    setBandId(picked.bands[0].id)
+    setPage(picked.id === 'speaking' ? 'ages' : 'skill')
+  }
+
+  const refreshClasses = () => {
+    const list = loadClasses()
+    setClassList(list)
+    if (!supabase) setGlobalRows(globalBoard())
+    if (activeClass && !list.some(item => item.id === activeClass)) setActiveClass(list[0]?.id || '')
+  }
+
+  const handleClassGone = () => {
+    const list = loadClasses()
+    setClassList(list)
+    setTeacherClass(null)
+    setActiveClass(list[0]?.id || '')
+    if (!supabase) setGlobalRows(globalBoard())
+  }
+
+  const createNewClass = (event: FormEvent) => {
+    event.preventDefault()
+    const name = newClassName.trim()
+    const code = newClassCode.trim()
+    if (!name) {
+      setNewClassError('Give the class a name.')
+      return
+    }
+    if (code.length < 4) {
+      setNewClassError('Passcode needs at least 4 characters.')
+      return
+    }
+    const list = createClass(name, code)
+    const made = list[list.length - 1]
+    setClassList(list)
+    setActiveClass(made.id)
+    setTeacherClass(made.id)
+    setBoardTab('class')
+    if (!supabase) setGlobalRows(globalBoard())
+    setClassOpen(false)
+    setNewClassName('')
+    setNewClassCode('')
+    setNewClassError('')
+  }
+
+  const openTeacher = (classId?: string) => {
+    setCodeClass(classId || activeClassData?.id || '')
+    setCodeInput('')
+    setCodeError('')
+    setTeacherOpen(true)
+  }
+
+  const unlockTeacher = (event: FormEvent) => {
+    event.preventDefault()
+    const target = classList.find(item => item.id === (codeClass || activeClassData?.id))
+    if (!target) return
+    if (codeInput.trim() !== target.code) {
+      setCodeError('That code does not match this class.')
+      return
+    }
+    setActiveClass(target.id)
+    setTeacherClass(target.id)
+    setTeacherOpen(false)
+    setCodeInput('')
+    setCodeError('')
+  }
+
+  const gameCard = (item: Game, from: Page) => (
+    <button className="gp-card" key={`${from}-${item.id}`} onClick={() => openGame(item, from)}>
+      <span className="gp-card-photo">
+        <img src={item.img} alt={item.title} />
+      </span>
+      <span className="gp-card-bar">
+        <b>{item.title}</b>
+        <span className="gp-card-play">
+          <Play size={14} fill="currentColor" />
+        </span>
+      </span>
+    </button>
+  )
+
+  let content
+  if (game) {
+    content = (
+      <div className="gp-frame">
+        <button className="gp-frame-back" aria-label="Back" onClick={() => go(returnTo)}>
+          <ArrowLeft size={20} />
+        </button>
+        <div className="gp-frame-body">
+          <iframe src={game.src} title={game.title} allow="autoplay; fullscreen" />
+        </div>
+      </div>
+    )
+  } else if (page === 'dashboard') {
+    content = <Showcase items={SHOWCASE} from="dashboard" onPlay={openGame} />
+  } else if (page === 'games') {
+    content = <div className="gp-games">{FUN_GAMES.map(item => gameCard(item, 'games'))}</div>
+  } else if (page === 'education') {
+    content = (
+      <div className="gp-center">
+        <div className="gp-education">
+          {SKILLS.map(item => (
+            <button key={item.id} className={`gp-skill gp-skill--${item.tone}`} onClick={() => pickSkill(item)}>
+              <span className="gp-skill-icon">
+                <item.Icon size={42} />
+              </span>
+              <b>{item.title}</b>
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  } else if (page === 'ages') {
+    content = (
+      <div className="gp-center">
+        <div className="gp-panel">
+          <div className="gp-head">
+            <button className="gp-backline" aria-label="Back" onClick={() => go('education')}>
+              <ArrowLeft size={20} />
+            </button>
+            <h1>{skill.title}</h1>
+          </div>
+          <div className="gp-ages">
+            {skill.bands.map(item => (
+              <button
+                key={item.id}
+                className="gp-age"
+                onClick={() => {
+                  setBandId(item.id)
+                  setPage('skill')
+                }}
+              >
+                <b>{item.label}</b>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  } else if (page === 'skill') {
+    content = (
+      <div className="gp-panel">
+        <div className="gp-head">
+          <button
+            className="gp-backline"
+            aria-label="Back"
+            onClick={() => go(skill.id === 'speaking' ? 'ages' : 'education')}
+          >
+            <ArrowLeft size={20} />
+          </button>
+          <h1>{skill.title}</h1>
+          {skill.id === 'speaking' && <span className="gp-chip">{band.label}</span>}
+        </div>
+        <Showcase items={band.games} from="skill" onPlay={openGame} />
+      </div>
+    )
+  } else if (page === 'leaderboard') {
+    const inTeacher = !!teacherClass && teacherClass === activeClassData?.id
+    content = (
+      <div className="gp-board">
+        <div className="gp-board-top">
+          <div className="gp-board-tabs">
+            <button
+              className={boardTab === 'global' ? 'is-on' : ''}
+              onClick={() => {
+                setBoardTab('global')
+                setTeacherClass(null)
+              }}
+            >
+              Top 10 Global
+            </button>
+            <button className={boardTab === 'class' ? 'is-on' : ''} onClick={() => setBoardTab('class')}>
+              Per Class
+            </button>
+          </div>
+          {boardTab === 'class' &&
+            (inTeacher ? (
+              <button className="gp-teacher-exit" onClick={() => setTeacherClass(null)}>
+                <Lock size={15} /> Exit teacher mode
+              </button>
+            ) : (
+              <span className="gp-lock-chip">
+                <Lock size={14} /> Teacher only
+              </span>
+            ))}
+        </div>
+        {boardTab === 'class' && !!classList.length && (
+          <div className="gp-class-chips">
+            {classList.map(item => (
+              <button
+                key={item.id}
+                className={activeClassData?.id === item.id ? 'is-on' : ''}
+                onClick={() => {
+                  setActiveClass(item.id)
+                  if (teacherClass !== item.id) openTeacher(item.id)
+                }}
+              >
+                {item.name}
+              </button>
+            ))}
+            <button className="gp-new-class" onClick={() => setClassOpen(true)}>
+              <Plus size={14} /> New class
+            </button>
+          </div>
+        )}
+        {boardTab === 'class' ? (
+          !classList.length ? (
+            <div className="gp-locked">
+              <span className="gp-locked-icon">
+                <Plus size={24} />
+              </span>
+              <b>No classes yet</b>
+              <p>Create your first class, name it, then add your students. Their points build the leaderboard.</p>
+              <button onClick={() => setClassOpen(true)}>
+                <Plus size={16} /> Create class
+              </button>
+            </div>
+          ) : inTeacher && activeClassData ? (
+            <TeacherPanel
+              key={activeClassData.id}
+              klass={activeClassData}
+              onChange={refreshClasses}
+              onClassGone={handleClassGone}
+            />
+          ) : (
+            <div className="gp-locked">
+              <span className="gp-locked-icon">
+                <Lock size={24} />
+              </span>
+              <b>{activeClassData?.name}</b>
+              <p>Class scores are for teachers. Enter the passcode to open this class and give points.</p>
+              <button onClick={() => openTeacher(activeClassData?.id)}>
+                <KeyRound size={16} /> Enter passcode
+              </button>
+            </div>
+          )
+        ) : (
+          <Board rows={globalRows} />
+        )}
+      </div>
+    )
+  } else {
+    content = null
+  }
+
+  return (
+    <div className="gp-shell">
+      <aside className="gp-sidebar">
+        <button className={`gp-brand ${page === 'dashboard' ? 'is-active' : ''}`} onClick={() => go('dashboard')}>
+          <span className="gp-brand-icon">
+            <Home size={26} />
+          </span>
+          <span className="gp-brand-text">
+            <b>Global Playground</b>
+            <small>Global Punjabi Classes</small>
+          </span>
+        </button>
+        <button
+          className={`gp-nav gp-nav--games ${page === 'games' ? 'is-active' : ''}`}
+          onClick={() => go('games')}
+        >
+          <span className="gp-nav-icon">
+            <Gamepad2 size={30} />
+          </span>
+          <span className="gp-nav-label">Games</span>
+        </button>
+        <button
+          className={`gp-nav gp-nav--learn ${
+            page === 'education' || page === 'ages' || page === 'skill' ? 'is-active' : ''
+          }`}
+          onClick={() => go('education')}
+        >
+          <span className="gp-nav-icon">
+            <BookOpen size={30} />
+          </span>
+          <span className="gp-nav-label">Education Games</span>
+        </button>
+        <button
+          className={`gp-nav gp-nav--board ${page === 'leaderboard' ? 'is-active' : ''}`}
+          onClick={() => go('leaderboard')}
+        >
+          <span className="gp-nav-icon">
+            <Trophy size={30} />
+          </span>
+          <span className="gp-nav-label">Leaderboard</span>
+        </button>
+      </aside>
+      <main className="gp-main">{content}</main>
+      <Runner hidden={page === 'game'} page={page} />
+      {teacherOpen && (
+        <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Teacher access">
+          <div className="gp-modal-card">
+            <button className="gp-modal-close" aria-label="Close" onClick={() => setTeacherOpen(false)}>
+              <X size={18} />
+            </button>
+            <span className="gp-modal-icon">
+              <KeyRound size={24} />
+            </span>
+            <h2>Teacher access</h2>
+            <p>Choose your class and enter its teacher code.</p>
+            <div className="gp-modal-classes">
+              {classList.map(item => (
+                <button
+                  key={item.id}
+                  className={codeClass === item.id ? 'is-on' : ''}
+                  onClick={() => {
+                    setCodeClass(item.id)
+                    setCodeError('')
+                  }}
+                >
+                  {item.name}
+                </button>
+              ))}
+            </div>
+            <form onSubmit={unlockTeacher} className="gp-modal-form">
+              <input
+                value={codeInput}
+                onChange={event => {
+                  setCodeInput(event.target.value)
+                  setCodeError('')
+                }}
+                placeholder="Teacher code"
+                aria-label="Teacher code"
+                autoFocus
+              />
+              <button type="submit">
+                <Unlock size={16} /> Open class
+              </button>
+            </form>
+            {codeError && <p className="gp-modal-error">{codeError}</p>}
+            <p className="gp-modal-hint">Use the passcode you set when creating the class.</p>
+          </div>
+        </div>
+      )}
+      {classOpen && (
+        <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Create class">
+          <div className="gp-modal-card">
+            <button className="gp-modal-close" aria-label="Close" onClick={() => setClassOpen(false)}>
+              <X size={18} />
+            </button>
+            <span className="gp-modal-icon">
+              <Plus size={24} />
+            </span>
+            <h2>Create a class</h2>
+            <p>Name the class and set the passcode teachers use to open it.</p>
+            <form className="gp-class-form" onSubmit={createNewClass}>
+              <input
+                value={newClassName}
+                onChange={event => {
+                  setNewClassName(event.target.value)
+                  setNewClassError('')
+                }}
+                placeholder="Class name"
+                aria-label="Class name"
+                maxLength={40}
+                autoFocus
+              />
+              <input
+                value={newClassCode}
+                onChange={event => {
+                  setNewClassCode(event.target.value)
+                  setNewClassError('')
+                }}
+                placeholder="Passcode (at least 4 characters)"
+                aria-label="Class passcode"
+                maxLength={12}
+              />
+              <button type="submit">
+                <Plus size={16} /> Create class
+              </button>
+            </form>
+            {newClassError && <p className="gp-modal-error">{newClassError}</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
