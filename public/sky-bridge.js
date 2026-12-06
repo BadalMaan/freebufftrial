@@ -121,6 +121,17 @@ const COL_LIT = new THREE.Color('#ffce45');
 const COL_SAFE = new THREE.Color('#2bd07a');
 const COL_CAP_LIT = new THREE.Color('#ffe07a');
 const COL_CAP_SAFE = new THREE.Color('#a6ffc9');
+const TINT_CACHE = new Map();
+function tintColor(hex, lift = 0){
+  const key = hex + '|' + lift;
+  let c = TINT_CACHE.get(key);
+  if (!c){
+    c = new THREE.Color(hex);
+    if (lift) c.lerp(new THREE.Color('#ffffff'), lift);
+    TINT_CACHE.set(key, c);
+  }
+  return c;
+}
 
 /* ── materials + geometry ────────────────────────────────── */
 const matCache = new Map();
@@ -612,6 +623,7 @@ function paintBridge(p){
     const isSafe = deck.safe[c].includes(l);
     const revealed = isSafe && c < p.step;
     const hasPower = revealed && deck.power[c] && !deck.taken.has(c);
+    const taken = revealed && deck.power[c] && deck.taken.has(c) ? POWER[deck.power[c]] : null;
 
     t.safe = isSafe;
     t.fallen = deck.broken[c].has(l);
@@ -621,9 +633,10 @@ function paintBridge(p){
     t.group.position.set(LANE_X[l], 0, COL_Z[c]);
     t.group.rotation.set(0, 0, 0);
     t.group.scale.setScalar(1);
-    t.mat.color.set(revealed ? '#49e58c' : LANE_COLORS[l]);
-    t.mat.emissive.set(revealed ? '#2bd07a' : LANE_COLORS[l]);
-    t.mat.emissiveIntensity = revealed ? 0.5 : 0.1;
+    t.powerTint = taken ? taken.color : null;
+    t.mat.color.set(taken ? taken.color : revealed ? '#49e58c' : LANE_COLORS[l]);
+    t.mat.emissive.set(taken ? taken.color : revealed ? '#2bd07a' : LANE_COLORS[l]);
+    t.mat.emissiveIntensity = taken ? 0.6 : revealed ? 0.5 : 0.1;
     t.badge.visible = !!hasPower;
     if (hasPower){
       const def = POWER[deck.power[c]];
@@ -904,6 +917,27 @@ function warn(text){
   }, beat(1300));
 }
 
+/* the big card in the middle of the screen for a power */
+let fxTimer = 0;
+function powerCard(def, kicker){
+  const el = $('#powerfx');
+  if (!el) return;
+  el.innerHTML = `<div class="fxcard" style="--fx:${def.color}">`
+    + `<span class="fxicon">${def.icon}</span>`
+    + `<b>${def.label}</b>`
+    + `<span class="fxnote">${kicker}</span>`
+    + `<span class="fxtask">${def.blurb}</span></div>`;
+  el.classList.add('on');
+  clearTimeout(fxTimer);
+  fxTimer = setTimeout(() => el.classList.remove('on'), beat(1800));
+}
+
+function powerCardOff(){
+  clearTimeout(fxTimer);
+  const el = $('#powerfx');
+  if (el) el.classList.remove('on');
+}
+
 function setPhase(text){ $('#phase').textContent = text; }
 
 function hearts(n){
@@ -1026,6 +1060,7 @@ async function moveTo(p, dest, dur, arc = 0.4){
     if (t >= 1) break;
   }
   p.rig.root.position.copy(dest);
+  p.target.copy(dest);
   p.moving = false;
 }
 
@@ -1105,6 +1140,41 @@ function ringPulse(pos, color){
   m.position.set(pos.x, 0.14, pos.z);
   scene.add(m);
   rings.push({ m, t: 0 });
+}
+
+/* a tornado of the power's own colour, wrapped around whoever stepped on it */
+const twisters = [];
+function tornadoBurst(x, z, color){
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+
+  const blades = [];
+  for (let i = 0; i < 3; i++){
+    const m = new THREE.Mesh(
+      new THREE.ConeGeometry(0.52 + i * 0.26, 2.5 + i * 0.75, 22, 1, true),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4 - i * 0.08, side: THREE.DoubleSide, depthWrite: false })
+    );
+    m.position.y = 1.3 + i * 0.5;
+    m.userData.o = 0.4 - i * 0.08;
+    group.add(m);
+    blades.push(m);
+  }
+
+  const bits = [];
+  for (let i = 0; i < 24; i++){
+    const b = new THREE.Mesh(
+      new THREE.SphereGeometry(rand(0.07, 0.13), 8, 6),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false })
+    );
+    const a = (i / 24) * Math.PI * 2;
+    const r = rand(0.65, 1.55);
+    b.position.set(Math.cos(a) * r, rand(0.05, 0.5), Math.sin(a) * r);
+    group.add(b);
+    bits.push({ m: b, a, r, spin: rand(2.4, 4.8), rise: rand(0.5, 1.0), y0: rand(0, 0.4) });
+  }
+
+  scene.add(group);
+  twisters.push({ group, blades, bits, t: 0, life: 1.5 });
 }
 
 const puffs = [];
@@ -1476,26 +1546,39 @@ async function collectPower(p, row){
   const tile = tiles[row].find((t) => t.lane === p.safeLane);
   if (tile) tile.badge.visible = false;
 
-  banner(`Power! ${def.label}`, 'good', 1500);
+  /* the tile keeps the power's colour from now on */
+  if (tile){
+    tile.powerTint = def.color;
+    tile.mat.color.set(def.color);
+    tile.mat.emissive.set(def.color);
+    tile.mat.emissiveIntensity = 1.15;
+    ringPulse(tile.group.position, def.color);
+  }
 
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: iconTexture(def.icon, def.color), transparent: true, depthWrite: false
-  }));
-  sprite.scale.set(1.7, 1.7, 1);
-  sprite.position.set(p.rig.root.position.x, 1.6, p.rig.root.position.z);
-  scene.add(sprite);
+  const hero = p.rig.root.position;
+  tornadoBurst(hero.x, hero.z, def.color);
+  sparkleBurst(hero.x, 1.05, hero.z, def.color, 18, 1.5);
+  powerCard(def, 'POWER FOUND');
 
   const t0 = performance.now();
+  let lastSpark = 0;
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / beat(720));
-    sprite.position.y = 1.6 + k * 2.6;
-    sprite.material.opacity = 1 - k;
-    sprite.scale.setScalar(1.7 + k * 0.9);
+    const now = performance.now();
+    const k = Math.min(1, (now - t0) / beat(760));
+    if (tile){
+      tile.mat.emissiveIntensity = 1.15 - k * 0.5;
+      tile.group.position.y = Math.sin(k * Math.PI) * 0.3;
+    }
+    if (now - lastSpark > beat(140)){
+      lastSpark = now;
+      sparkleBurst(hero.x + rand(-0.5, 0.5), rand(0.3, 1.6), hero.z + rand(-0.5, 0.5), def.color, 4, 0.7);
+    }
+    p.rig.root.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.09);
     await frame();
     if (k >= 1) break;
   }
-  scene.remove(sprite);
-  sprite.material.dispose();
+  p.rig.root.scale.setScalar(1);
+  banner(`Power! ${def.label}`, 'good', 1500);
 
   p.powers.push(type);
   if (p.powers.length > 4) p.powers.shift();
@@ -1613,7 +1696,7 @@ function tryUsePower(index){
 }
 
 function openTargets(def, type, index, others){
-  targetsEl.innerHTML = `<div class="tcard"><b>${def.icon} ${def.label}</b><span>${def.blurb}</span>`
+  targetsEl.innerHTML = `<div class="tcard" style="--fx:${def.color}"><b>${def.icon} ${def.label}</b><span>${def.blurb}</span>`
     + `<div class="trow">${others.map((q) => `<button data-id="${q.id}"><span class="dot" style="background:${q.tint}"></span>${q.name}</button>`).join('')}</div>`
     + '<button class="tcancel">Cancel</button></div>';
   targetsEl.classList.add('on');
@@ -1643,6 +1726,17 @@ async function runPower(p, type, target){
   state.busy = true;
   renderPowers();
   clearPrompt();
+
+  const def = POWER[type];
+  powerCard(def, target ? `on ${target.name}` : 'POWER USED');
+
+  if (target){
+    const at = target.rig.root.position;
+    tornadoBurst(at.x, at.z, def.color);
+  } else if (type === 'life' || type === 'hint'){
+    const at = p.rig.root.position;
+    tornadoBurst(at.x, at.z, def.color);
+  }
 
   if (type === 'life'){
     p.lives = Math.min(5, p.lives + 1);
@@ -2331,8 +2425,8 @@ function tick(){
     const lit = t.col === liveRow;
     const glow = t.reveal ? 0.45 + Math.sin(elapsed * 3 + t.col) * 0.12 : lit ? pulse * 1.6 + 0.42 : 0.08;
     t.mat.emissiveIntensity = glow + (lit && t === hoverTile ? 0.6 : 0);
-    t.mat.emissive.copy(lit ? COL_LIT : t.reveal ? COL_SAFE : LANE_GLOW[t.lane]);
-    t.capMat.color.copy(lit ? COL_CAP_LIT : t.reveal ? COL_CAP_SAFE : LANE_TOP_GLOW[t.lane]);
+    t.mat.emissive.copy(lit ? COL_LIT : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE : LANE_GLOW[t.lane]);
+    t.capMat.color.copy(lit ? COL_CAP_LIT : t.powerTint ? tintColor(t.powerTint, 0.72) : t.reveal ? COL_CAP_SAFE : LANE_TOP_GLOW[t.lane]);
     const want = lit && t === hoverTile ? 1.06 : 1;
     const s = t.group.scale.x + (want - t.group.scale.x) * Math.min(1, dt * 12);
     if (!t.reveal) t.group.scale.setScalar(s);
@@ -2349,6 +2443,26 @@ function tick(){
     c.badge.position.y = 1.7 + Math.sin(elapsed * 2.2 + i) * 0.09;
     c.badge.scale.setScalar(on && c === hoverCrate ? 1.15 : 0.95);
   });
+
+  for (let i = twisters.length - 1; i >= 0; i--){
+    const w = twisters[i];
+    w.t += dt;
+    const k = Math.min(1, w.t / w.life);
+    w.group.rotation.y += dt * 10 * (1 - k * 0.35);
+    w.group.scale.set(1 + k * 0.45, 1 + k * 0.3, 1 + k * 0.45);
+    w.bits.forEach((b) => {
+      b.a += b.spin * dt;
+      const r = b.r * (1 + k * 0.55);
+      b.m.position.set(Math.cos(b.a) * r, b.y0 + k * 2.7 * b.rise, Math.sin(b.a) * r);
+      b.m.material.opacity = 1 - k;
+    });
+    w.blades.forEach((m) => { m.material.opacity = m.userData.o * (1 - k); });
+    if (k >= 1){
+      scene.remove(w.group);
+      w.group.traverse((c) => { if (c.isMesh){ c.material.dispose(); } });
+      twisters.splice(i, 1);
+    }
+  }
 
   if (plane.group.visible) plane.prop.rotation.z += dt * 9;
   if (earth.group.visible) earth.globe.rotation.y += dt * 0.03;
