@@ -73,16 +73,12 @@
     transition:.18s ease;
   }
   .pcard .dot{width:9px;height:9px;border-radius:50%}
-  .pcard .hearts{display:flex;gap:1px;font-size:10.5px;line-height:1}
-  .pcard .hearts i{font-style:normal;color:#cddfeb}
-  .pcard .hearts i.on{color:#ff4d6a;text-shadow:0 1px 3px rgba(255,77,106,.45)}
   .pcard.turn{background:#fffbe8;border-color:#ffd23d;box-shadow:0 4px 0 #e8a900,0 0 0 3px #ffe27a}
   .pcard.turn b{color:#8a5a00}
-  .pcard.out{opacity:.4;filter:grayscale(.8)}
   .pcard .tag{font-size:8px;letter-spacing:.6px;font-weight:900;color:#25a06b}
-  .pcard.out .tag{color:#c0504d}
   .pcard .pwcount{display:inline-flex;align-items:center;gap:2px;padding:1px 5px;border-radius:8px;background:#ffe9b0;color:#8a5a00;font-size:9px;font-weight:900}
   .pcard .steps{padding:1px 6px;border-radius:8px;background:#e3f4ff;color:#2b7fb8;font-size:9px;font-weight:900;letter-spacing:.2px}
+  .pcard .steps.dim{background:#eef4f9;color:#8aa6bb}
   .pcard.flash{animation:pcardFlash .5s ease}
   @keyframes pcardFlash{0%,100%{transform:none}35%{transform:scale(1.09) rotate(-1.5deg)}}
 
@@ -220,7 +216,6 @@
   @media (max-width:560px){
     .players{gap:4px;max-width:100%;margin-left:0;order:3;flex-basis:100%;justify-content:flex-start}
     .pcard{padding:4px 7px 5px;font-size:10px}
-    .pcard .hearts{font-size:9px}
     .phase,.hud-btn{font-size:11px;padding:8px 11px 9px}
     .card{right:0}
   }
@@ -254,7 +249,7 @@
     <div class="card">
       <p class="kicker">Global Punjabi Classes</p>
       <h1>SKY BRIDGE</h1>
-      <p class="sub">Every player gets their own bridge and keeps the turn until a tile gives way. 3 lives each.</p>
+      <p class="sub">Every player gets their own bridge and keeps the turn until a tile gives way.</p>
       <div class="count-label">MODE</div>
       <div class="modes" id="modes"></div>
       <div class="count-label">DIFFICULTY</div>

@@ -6,11 +6,10 @@
               you already discovered still green and the duds still missing.
               Fall and you keep every step you earned — you restart on your
               last safe tile, and the turn moves on to the next player.
+              Nobody is ever knocked out: you keep walking until you are home.
 
-   POWERS     Three hidden power tiles wait inside every bridge:
-              ⟲ push a rival back two steps   » skip a step for free
-              ★ hint (only two tiles stay)    ♥ one more life
-              ✦ knock a rival off their tile
+   POWERS     One power, and it is rare — most bridges hide none at all:
+              ⟲ push a rival back one tile
 
    EASY       Cross your bridge first and you win.
    EXTRA      Cross, then tap the mystery crates on the far island, find the
@@ -104,13 +103,10 @@ const DIFFICULTIES = {
   hard:   { name: 'HARD',   note: 'mostly one lane per row', hold: [1, 1, 1, 2, 1, 1] }
 };
 
-const POWER_LIST = ['push', 'skip', 'hint', 'life', 'knock'];
+/* one power only, and most bridges hide none at all */
+const POWER_LIST = ['push'];
 const POWER = {
-  push:  { icon: '⟲', label: 'Push back 2', color: '#ff8a4c', target: true,  blurb: 'a rival slides back two steps' },
-  skip:  { icon: '»',  label: 'Skip a step', color: '#3fa8f0', target: false, blurb: 'jump one row ahead for free' },
-  hint:  { icon: '★', label: 'Hint',        color: '#f5b400', target: false, blurb: 'only two tiles stay on this row' },
-  life:  { icon: '♥', label: 'Extra life',   color: '#ff5f7a', target: false, blurb: 'one more heart' },
-  knock: { icon: '✦', label: 'Knock down',   color: '#9a6ee6', target: true,  blurb: 'shake a rival off their tile' }
+  push: { icon: '⟲', label: 'Push back 1', color: '#ff8a4c', target: true, blurb: 'one rival goes back a tile' }
 };
 
 const LANE_COLORS = ['#5ec8ff', '#8ce6a0', '#ff9fd2', '#ffca5c', '#b79bff'];
@@ -609,9 +605,8 @@ function makeDeck(laneCount, difficulty){
     power.push(null);
     broken.push(new Set());
   }
-  const rows = shuffle(Array.from({ length: COLS - 2 }, (_, i) => i + 1)).slice(0, 3);
-  const types = shuffle(POWER_LIST).slice(0, 3);
-  rows.forEach((r, i) => { power[r] = types[i]; });
+  const rows = shuffle(Array.from({ length: COLS - 3 }, (_, i) => i + 2));
+  if (Math.random() < 0.3) power[rows[0]] = 'push';
   return { safe, power, broken, taken: new Set(), lanes: laneCount };
 }
 
@@ -831,7 +826,6 @@ function makePlayer(hero, order){
     shadow,
     tag,
     marker,
-    lives: 3,
     step: 0,
     lane: 1,
     safeLane: 1,
@@ -940,24 +934,15 @@ function powerCardOff(){
 
 function setPhase(text){ $('#phase').textContent = text; }
 
-function hearts(n){
-  const total = Math.max(3, n);
-  return Array.from({ length: total }, (_, i) => `<i${i < n ? ' class="on"' : ''}>♥</i>`).join('');
-}
-
 function renderCards(){
   $('#players').innerHTML = state.players.map((p, i) => {
-    const on = state.turn === i && p.alive && state.phase !== 'home' && state.phase !== 'over';
-    const tag = !p.alive
-      ? '<span class="tag">OUT</span>'
-      : p.across
-        ? '<span class="tag">SAFE</span>'
-        : '';
-    const pw = p.powers.length ? `<span class="pwcount">✦${p.powers.length}</span>` : '';
-    const walked = on ? `<span class="steps">${p.step}/${COLS}</span>` : '';
-    return `<div class="pcard${on ? ' turn' : ''}${p.alive ? '' : ' out'}" data-pid="${p.id}">`
+    const on = state.turn === i && state.phase !== 'home' && state.phase !== 'over';
+    const tag = p.across ? '<span class="tag">SAFE</span>' : '';
+    const pw = p.powers.length ? `<span class="pwcount">⟲${p.powers.length}</span>` : '';
+    const walked = `<span class="steps${on ? '' : ' dim'}">${p.step}/${COLS}</span>`;
+    return `<div class="pcard${on ? ' turn' : ''}" data-pid="${p.id}">`
       + `<span class="dot" style="background:${p.tint}"></span><b>${p.name}</b>`
-      + `<span class="hearts">${hearts(p.lives)}</span>${pw}${walked}${tag}</div>`;
+      + `${pw}${walked}${tag}</div>`;
   }).join('');
 }
 
@@ -966,7 +951,7 @@ function renderPowers(){
   const p = activePlayer();
   if (!p || !state.players.length){ box.innerHTML = ''; return; }
   if (!p.powers.length){
-    box.innerHTML = '<span class="pw-empty">POWER TILES ARE HIDDEN IN THE BRIDGE</span>';
+    box.innerHTML = '<span class="pw-empty">A RARE ⟲ TILE IS SOMEWHERE ON THE BRIDGE</span>';
     return;
   }
   const usable = p.alive && !state.busy && state.phase === 'bridge';
@@ -990,6 +975,33 @@ function flashCard(p){
 
 function setMarker(p){
   state.players.forEach((q) => { if (q.marker) q.marker.visible = q === p; });
+}
+
+/* rivals stay out on the bridge, so everyone can see where the others stand */
+function parkRivals(){
+  const active = activePlayer();
+  const n = state.players.length;
+  state.players.forEach((p) => {
+    if (p === active) return;
+    p.rig.root.visible = true;
+    p.shadow.visible = true;
+    p.tag.visible = true;
+    p.marker.visible = false;
+    p.moving = false;
+    p.rig.root.rotation.set(0, 0, 0);
+    setHeroMode(p.rig, 'idle');
+    if (p.across){
+      p.rig.root.position.set((p.order - (n - 1) / 2) * 1.5, 0, CROSS_ROW_Z + 2.4);
+      p.yaw = Math.PI;
+    } else if (p.step > 0){
+      p.rig.root.position.copy(deckSpot(p));
+      p.yaw = 0;
+    } else {
+      p.rig.root.position.copy(waitSpot(p.order, n));
+      p.yaw = 0;
+    }
+    p.target.copy(p.rig.root.position);
+  });
 }
 
 /* ── camera ──────────────────────────────────────────────── */
@@ -1089,25 +1101,6 @@ async function beamIn(p){
   sparkleBurst(root.position.x, 0.4, root.position.z, '#cdefff', 10);
 }
 
-async function vanish(p){
-  const root = p.rig.root;
-  if (!root.visible) return;
-  const from = root.position.clone();
-  const t0 = performance.now();
-  while (true){
-    const k = Math.min(1, (performance.now() - t0) / beat(280));
-    root.scale.setScalar(Math.max(0.01, 1 - 0.85 * k));
-    root.position.y = from.y + k * 1.1;
-    await frame();
-    if (k >= 1) break;
-  }
-  root.visible = false;
-  root.scale.setScalar(1);
-  root.position.copy(from);
-  p.shadow.visible = false;
-  p.tag.visible = false;
-  p.marker.visible = false;
-}
 
 /* ── little effects: sparks, rings, smoke ────────────────── */
 const sparkGeo = new THREE.OctahedronGeometry(1, 0);
@@ -1414,6 +1407,7 @@ async function beginTurn(){
   renderPowers();
   clearPrompt();
   setMarker(p);
+  parkRivals();
   renderCards();
 
   if (p.across){
@@ -1454,14 +1448,11 @@ async function beginTurn(){
 
 function endTurn(){
   if (state.phase === 'over') return;
-  const current = activePlayer();
   state.busy = false;
   state.hint = null;
   state.activeCol = null;
   clearPrompt();
   renderPowers();
-
-  if (current && current.alive && !current.across && current.rig.root.visible) vanish(current);
 
   const n = state.players.length;
   for (let k = 1; k <= n; k++){
@@ -1613,22 +1604,9 @@ async function tileFalls(p, tile){
   makePuff(from.x, -3.5, from.z, 1.1);
   p.rig.root.visible = false;
   p.spin = false;
-  p.lives = Math.max(0, p.lives - 1);
   renderCards();
-  flashCard(p);
 
-  if (p.lives <= 0){
-    p.alive = false;
-    p.shadow.visible = false;
-    p.tag.visible = false;
-    p.marker.visible = false;
-    banner(`${p.name} is out!`, 'bad', 1600);
-    await sleep(800);
-    endTurn();
-    return;
-  }
-
-  banner(`${p.name} fell — ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left`, 'bad', 1600);
+  banner(`${p.name} fell — back to the last safe tile`, 'bad', 1600);
   await sleep(420);
 
   const spot = deckSpot(p);
@@ -1733,29 +1711,10 @@ async function runPower(p, type, target){
   if (target){
     const at = target.rig.root.position;
     tornadoBurst(at.x, at.z, def.color);
-  } else if (type === 'life' || type === 'hint'){
-    const at = p.rig.root.position;
-    tornadoBurst(at.x, at.z, def.color);
   }
 
-  if (type === 'life'){
-    p.lives = Math.min(5, p.lives + 1);
-    flashCard(p);
-    renderCards();
-    sparkleBurst(p.rig.root.position.x, 0.9, p.rig.root.position.z, '#ff9fb2', 14, 1.1);
-    banner('+1 life', 'good', 1300);
-    await sleep(750);
-  } else if (type === 'hint'){
-    const left = hintRow(p);
-    banner(`Only ${left} ${left === 1 ? 'tile' : 'tiles'} will hold you`, 'info', 1400);
-    await sleep(600);
-  } else if (type === 'skip'){
-    await skipStep(p);
-    return;
-  } else if (type === 'push' && target){
+  if (type === 'push' && target){
     await pushPlayer(p, target);
-  } else if (type === 'knock' && target){
-    await knockPlayer(p, target);
   }
 
   state.busy = false;
@@ -1764,48 +1723,7 @@ async function runPower(p, type, target){
   if (state.phase === 'bridge') setPrompt('Tap the glowing tile');
 }
 
-function hintRow(p){
-  const row = p.step;
-  if (row >= COLS) return 0;
-  const keep = new Set(p.deck.safe[row]);
-  tiles[row].forEach((t) => {
-    if (t.fallen || keep.has(t.lane)) return;
-    makePuff(t.group.position.x, 0.4, t.group.position.z, 0.7);
-    t.group.visible = false;
-  });
-  state.hint = { player: p.id, row };
-  return keep.size;
-}
 
-async function skipStep(p){
-  if (p.step >= COLS){ endTurn(); return; }
-  const col = p.step;
-  const lane = nearestSafe(p, col);
-  const dest = new THREE.Vector3(LANE_X[lane], 0, COL_Z[col]);
-  setHeroMode(p.rig, 'run');
-  await moveTo(p, dest, 640, 1.5);
-  p.lane = lane;
-  p.safeLane = lane;
-  p.step = col + 1;
-  const tile = tiles[col].find((t) => t.lane === lane);
-  if (tile){
-    tile.reveal = true;
-    tile.mat.color.set('#49e58c');
-    tile.mat.emissive.set('#2bd07a');
-  }
-  ringPulse(dest, '#9fe4ff');
-  sparkleBurst(dest.x, 0.6, dest.z, '#d6f4ff', 10, 1.1);
-  banner('Skipped a step!', 'good', 1200);
-  paintBridge(p);
-  await sleep(320);
-
-  if (p.step >= COLS){
-    await crossBridge(p);
-    return;
-  }
-  await sleep(120);
-  keepTurn(p);
-}
 
 async function pushPlayer(actor, target){
   const from = target.step > 0 ? deckSpot(target) : new THREE.Vector3(0, 0, START_ROW_Z);
@@ -1816,9 +1734,9 @@ async function pushPlayer(actor, target){
   setHeroMode(target.rig, 'idle');
   await sleep(180);
 
-  target.step = Math.max(0, target.step - 2);
+  target.step = Math.max(0, target.step - 1);
   const to = target.step > 0 ? deckSpot(target) : new THREE.Vector3(0, 0, START_ROW_Z);
-  banner(`${target.name} pushed back 2`, 'bad', 1500);
+  banner(`${target.name} pushed back one`, 'bad', 1500);
   setHeroMode(target.rig, 'run');
   await moveTo(target, to, 720, 1.2);
   target.target.copy(to);
@@ -1827,59 +1745,8 @@ async function pushPlayer(actor, target){
   setHeroMode(target.rig, 'idle');
   if (state.paintedFor === target) paintBridge(target);
   await sleep(320);
-  await vanish(target);
 }
 
-async function knockPlayer(actor, target){
-  const from = target.step > 0 ? deckSpot(target) : new THREE.Vector3(0, 0, START_ROW_Z);
-  target.rig.root.visible = true;
-  target.shadow.visible = true;
-  target.rig.root.position.copy(from);
-  target.rig.root.rotation.set(0, 0, 0);
-  setHeroMode(target.rig, 'idle');
-  await sleep(180);
-
-  banner(`${target.name} knocked down!`, 'bad', 1500);
-  target.spin = true;
-  const start = target.rig.root.position.clone();
-  const t0 = performance.now();
-  while (true){
-    const t = Math.min(1, (performance.now() - t0) / beat(850));
-    target.rig.root.position.set(start.x, start.y - t * t * 11, start.z + t * 0.8);
-    target.rig.root.rotation.z = t * 1.8;
-    target.rig.root.rotation.x = t * 0.9;
-    await frame();
-    if (t >= 1) break;
-  }
-  makePuff(start.x, -3, start.z, 1);
-  target.rig.root.visible = false;
-  target.spin = false;
-  target.lives = Math.max(0, target.lives - 1);
-  renderCards();
-  flashCard(target);
-
-  if (target.lives <= 0){
-    target.alive = false;
-    target.shadow.visible = false;
-    target.tag.visible = false;
-    banner(`${target.name} is out!`, 'bad', 1500);
-    await sleep(600);
-    return;
-  }
-
-  target.rig.root.rotation.set(0, 0, 0);
-  target.rig.root.position.set(from.x, 7, from.z);
-  target.rig.root.visible = true;
-  target.shadow.visible = true;
-  target.spin = true;
-  await moveTo(target, from, 480, 0);
-  target.spin = false;
-  target.rig.root.rotation.set(0, 0, 0);
-  setHeroMode(target.rig, 'idle');
-  await beamIn(target);
-  await sleep(260);
-  await vanish(target);
-}
 
 /* ── extra mode: find the plane, fly home ────────────────── */
 async function searchTurn(p){
@@ -2106,9 +1973,7 @@ function showResult(winner){
       ? '🏆 Home'
       : p.across
         ? 'Crossed'
-        : !p.alive
-          ? 'Out'
-          : `Step ${p.step}/${COLS}`;
+        : `Step ${p.step}/${COLS}`;
     return `<div class="res-row${win ? ' win' : ''}"><span class="dot" style="background:${p.tint}"></span>${p.name}<b>${note}</b></div>`;
   }).join('');
 
