@@ -204,8 +204,8 @@
     transition: transform .12s;
   }
   .yard-roll.show { display: flex; animation: yardPop .3s cubic-bezier(.2, 1.4, .4, 1); }
-  .yard-roll b { font-size: clamp(26px, 6.4vmin, 76px); font-weight: 900; letter-spacing: 3px; line-height: 1; text-shadow: 0 3px 0 rgba(0, 0, 0, .18); }
-  .yard-roll small { font-size: clamp(9px, 1.4vmin, 15px); font-weight: 800; letter-spacing: 2.6px; text-transform: uppercase; opacity: .93; }
+  .yard-roll b { font-size: calc(var(--rb, 140px) * .3); font-weight: 900; letter-spacing: calc(var(--rb, 140px) * .012); line-height: 1; text-shadow: 0 3px 0 rgba(0, 0, 0, .18); }
+  .yard-roll small { font-size: calc(var(--rb, 140px) * .105); font-weight: 800; letter-spacing: calc(var(--rb, 140px) * .022); text-transform: uppercase; opacity: .93; }
   .yard-roll:active { transform: translateY(4px); }
   .yard-roll.rolling b { animation: numFlip .12s linear infinite alternate; }
   @keyframes yardPop { from { transform: scale(.9); opacity: .35; } to { transform: scale(1); opacity: 1; } }

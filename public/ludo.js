@@ -9,6 +9,10 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const alpha = (hex, a) => {
+  const n = parseInt(String(hex).slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
 
 let SPEED = 240;
 /* short dramatic beats shrink when the board is played in fast-forward */
@@ -318,31 +322,39 @@ function paintBoard() {
   const pave = (b, fill, stroke, extra) =>
     `<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.11).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.8, m * 0.038)}"/>${extra || ''}`;
 
-  /* the four home yards: compact panels tucked into their corners */
+  /* the four corners: the player's own box is small and tucked into the outer
+     corner, and every other cell of the quadrant is paved walkway, so the
+     paths run wide instead of being crowded by four big slabs */
   YARDS.forEach((yd, i) => {
     const pal = PALETTE[i];
-    const yx = X(yd.col) + m * 0.12, yy = Y(yd.row) + m * 0.12;
-    const yw = cw * 6 - m * 0.24, yh = ch * 6 - m * 0.24;
-    const fx = yx + m * 0.5, fy = yy + m * 0.5;
-    const fw = yw - m, fh = yh - m;
     const pl = state.players[i];
+    const r = yardRectOf(i);
+    if (!r) return;
 
-    out.push(`<rect x="${yx.toFixed(1)}" y="${yy.toFixed(1)}" width="${yw.toFixed(1)}" height="${yh.toFixed(1)}" rx="${(m * 0.5).toFixed(1)}" fill="url(#pc${i})" filter="url(#boardShadow)"/>`);
-    out.push(`<rect x="${yx.toFixed(1)}" y="${yy.toFixed(1)}" width="${yw.toFixed(1)}" height="${yh.toFixed(1)}" rx="${(m * 0.5).toFixed(1)}" fill="url(#pcGloss)"/>`);
-    /* the player's card keeps its character and name, pushed into the corner */
-    const cardW = Math.min(fw * 0.78, fh * 0.92);
-    const cardH = cardW * 0.96;
-    const cX = (yd.col > 7 ? fx + fw - cardW - m * 0.3 : fx + m * 0.3);
-    const cY = (yd.row > 7 ? fy + fh - cardH - m * 0.3 : fy + m * 0.3);
-    out.push(`<rect x="${cX.toFixed(1)}" y="${cY.toFixed(1)}" width="${cardW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="${(m * 0.34).toFixed(1)}" fill="#fffdf7" stroke="${pal.d}" stroke-opacity=".26" stroke-width="${Math.max(0.9, m * 0.04)}" filter="url(#boardShadow)"/>`);
+    /* the whole quadrant is this player's open courtyard, paved in their colour,
+       so the white track squares read as the road running through it */
+    out.push(`<rect x="${X(yd.col).toFixed(1)}" y="${Y(yd.row).toFixed(1)}" width="${(cw * 6).toFixed(1)}" height="${(ch * 6).toFixed(1)}" fill="${alpha(pal.c, 0.16)}"/>`);
+    for (let c = 0; c < 6; c++) {
+      for (let rr = 0; rr < 6; rr++) {
+        out.push(pave(box(yd.col + c, yd.row + rr), pal.tint, alpha(pal.c, 0.26)));
+      }
+    }
+
+    /* the player's box */
+    out.push(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" rx="${(m * 0.44).toFixed(1)}" fill="url(#pc${i})" filter="url(#boardShadow)"/>`);
+    out.push(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" rx="${(m * 0.44).toFixed(1)}" fill="url(#pcGloss)"/>`);
+
+    const cardW = r.w * 0.84, cardH = r.h * 0.84;
+    const cX = r.x + (r.w - cardW) / 2, cY = r.y + (r.h - cardH) / 2;
+    out.push(`<rect x="${cX.toFixed(1)}" y="${cY.toFixed(1)}" width="${cardW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="${(Math.min(cardW, cardH) * 0.18).toFixed(1)}" fill="#fffdf7" stroke="${pal.d}" stroke-opacity=".26" stroke-width="${Math.max(0.9, m * 0.04)}"/>`);
 
     if (pl) {
       const cx = cX + cardW / 2;
-      const hgt = Math.min(cardH * 0.58, cardW * 0.72);
-      out.push(heroAt(pl.hero, cx, cY + cardH * 0.62, hgt));
+      const hgt = Math.min(cardH * 0.56, cardW * 0.74);
+      out.push(heroAt(pl.hero, cx, cY + cardH * 0.64, hgt));
       const nm = String(pl.name || `Player ${i + 1}`).trim().slice(0, 14).toUpperCase();
-      const fs = Math.max(7, Math.min(cardH * 0.145, (cardW * 0.82) / Math.max(4, nm.length * 0.62)));
-      out.push(`<text x="${cx.toFixed(1)}" y="${(cY + cardH * 0.88).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.08).toFixed(1)}" fill="${pal.d}" paint-order="stroke" stroke="#fffdf7" stroke-width="${(fs * 0.18).toFixed(1)}">${esc(nm)}</text>`);
+      const fs = Math.max(7, Math.min(cardH * 0.15, (cardW * 0.86) / Math.max(4, nm.length * 0.6)));
+      out.push(`<text x="${cx.toFixed(1)}" y="${(cY + cardH * 0.9).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.08).toFixed(1)}" fill="${pal.d}" paint-order="stroke" stroke="#fffdf7" stroke-width="${(fs * 0.18).toFixed(1)}">${esc(nm)}</text>`);
     } else {
       const cx = cX + cardW / 2, cy = cY + cardH / 2;
       out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(Math.min(cardW, cardH) * 0.2).toFixed(1)}" fill="${pal.tint}" opacity=".75"/>`);
@@ -730,6 +742,21 @@ function layoutAll(snap) {
   syncRollBox();
 }
 
+/* ── the player's box: small, sitting in the outer corner of its quadrant ── */
+function yardRectOf(pi) {
+  const yd = YARDS[pi];
+  if (!L || !yd) return null;
+  const { cw, ch } = L;
+  const padX = cw * 0.16, padY = ch * 0.16;
+  const bw = cw * 3, bh = ch * 3;
+  return {
+    x: yd.col > 7 ? (yd.col + 6) * cw - bw - padX : yd.col * cw + padX,
+    y: yd.row > 7 ? (yd.row + 6) * ch - bh - padY : yd.row * ch + padY,
+    w: bw,
+    h: bh
+  };
+}
+
 /* ── the ROLL control lives in the player's own box ─────── */
 function yardBoxRect(pi) {
   if (!L) return null;
@@ -739,15 +766,10 @@ function yardBoxRect(pi) {
     const r = L.wheel.padR;
     return { x: pad.x - r, y: pad.y - r, w: r * 2, h: r * 2 };
   }
-  const yd = YARDS[pi];
-  if (!yd) return null;
-  const m = Math.min(L.cw, L.ch);
-  return {
-    x: L.cw * yd.col + m * 0.10,
-    y: L.ch * yd.row + m * 0.10,
-    w: L.cw * 6 - m * 0.20,
-    h: L.ch * 6 - m * 0.20
-  };
+  const r = yardRectOf(pi);
+  if (!r) return null;
+  const g = Math.min(L.cw, L.ch) * 0.04;
+  return { x: r.x - g, y: r.y - g, w: r.w + g * 2, h: r.h + g * 2 };
 }
 
 function syncRollBox() {
@@ -761,6 +783,7 @@ function syncRollBox() {
   el.style.top = `${box.y}px`;
   el.style.width = `${box.w}px`;
   el.style.height = `${box.h}px`;
+  el.style.setProperty('--rb', `${Math.min(box.w, box.h)}px`);
   const pal = PALETTE[state.turn];
   el.style.setProperty('--rc', pal.c);
   el.style.setProperty('--rcd', pal.d);
