@@ -308,7 +308,7 @@ function paintBoard() {
 
   /* every square is exactly one cell: the 15x15 grid reads cleanly and the
      track, the lanes and the yards never overlap one another */
-  const pad = m * 0.055;
+  const pad = m * 0.025;
   const box = (c, r) => ({
     x: X(c) + pad,
     y: Y(r) + pad,
@@ -329,21 +329,24 @@ function paintBoard() {
 
     out.push(`<rect x="${yx.toFixed(1)}" y="${yy.toFixed(1)}" width="${yw.toFixed(1)}" height="${yh.toFixed(1)}" rx="${(m * 0.5).toFixed(1)}" fill="url(#pc${i})" filter="url(#boardShadow)"/>`);
     out.push(`<rect x="${yx.toFixed(1)}" y="${yy.toFixed(1)}" width="${yw.toFixed(1)}" height="${yh.toFixed(1)}" rx="${(m * 0.5).toFixed(1)}" fill="url(#pcGloss)"/>`);
-    out.push(`<rect x="${fx.toFixed(1)}" y="${fy.toFixed(1)}" width="${fw.toFixed(1)}" height="${fh.toFixed(1)}" rx="${(m * 0.4).toFixed(1)}" fill="#fffdf8" stroke="${pal.d}" stroke-opacity=".2" stroke-width="${Math.max(0.8, m * 0.03)}"/>`);
+    /* the player's card keeps its character and name, pushed into the corner */
+    const cardW = Math.min(fw * 0.78, fh * 0.92);
+    const cardH = cardW * 0.96;
+    const cX = (yd.col > 7 ? fx + fw - cardW - m * 0.3 : fx + m * 0.3);
+    const cY = (yd.row > 7 ? fy + fh - cardH - m * 0.3 : fy + m * 0.3);
+    out.push(`<rect x="${cX.toFixed(1)}" y="${cY.toFixed(1)}" width="${cardW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="${(m * 0.34).toFixed(1)}" fill="#fffdf7" stroke="${pal.d}" stroke-opacity=".26" stroke-width="${Math.max(0.9, m * 0.04)}" filter="url(#boardShadow)"/>`);
 
-    /* four empty seats, the way a ludo base looks */
-    const r = Math.min(fw, fh) * 0.105;
-    [[0.3, 0.31], [0.7, 0.31], [0.3, 0.64], [0.7, 0.64]].forEach((seat) => {
-      const cx = fx + fw * seat[0], cy = fy + fh * seat[1];
-      out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="#fff" stroke="${pal.c}" stroke-opacity=".5" stroke-width="${(m * 0.05).toFixed(1)}"/>`);
-      out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 0.32).toFixed(1)}" fill="${pal.c}" opacity=".16"/>`);
-    });
-
-    /* the player's name, small, along the bottom of the yard */
     if (pl) {
+      const cx = cX + cardW / 2;
+      const hgt = Math.min(cardH * 0.58, cardW * 0.72);
+      out.push(heroAt(pl.hero, cx, cY + cardH * 0.62, hgt));
       const nm = String(pl.name || `Player ${i + 1}`).trim().slice(0, 14).toUpperCase();
-      const fs = Math.max(7, Math.min(fh * 0.075, (fw * 0.62) / Math.max(3.4, nm.length * 0.6)));
-      out.push(`<text x="${(fx + fw / 2).toFixed(1)}" y="${(fy + fh * 0.925).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.1).toFixed(1)}" fill="${pal.d}" paint-order="stroke" stroke="#fffdf8" stroke-width="${(fs * 0.2).toFixed(1)}">${esc(nm)}</text>`);
+      const fs = Math.max(7, Math.min(cardH * 0.145, (cardW * 0.82) / Math.max(4, nm.length * 0.62)));
+      out.push(`<text x="${cx.toFixed(1)}" y="${(cY + cardH * 0.88).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.08).toFixed(1)}" fill="${pal.d}" paint-order="stroke" stroke="#fffdf7" stroke-width="${(fs * 0.18).toFixed(1)}">${esc(nm)}</text>`);
+    } else {
+      const cx = cX + cardW / 2, cy = cY + cardH / 2;
+      out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(Math.min(cardW, cardH) * 0.2).toFixed(1)}" fill="${pal.tint}" opacity=".75"/>`);
+      out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(Math.min(cardW, cardH) * 0.09).toFixed(1)}" fill="${pal.c}" opacity=".25"/>`);
     }
   });
 
@@ -724,6 +727,52 @@ function layoutAll(snap) {
   $('#board').style.setProperty('--cr', `${L.cr}px`);
   paintBoard();
   placeAll(snap);
+  syncRollBox();
+}
+
+/* ── the ROLL control lives in the player's own box ─────── */
+function yardBoxRect(pi) {
+  if (!L) return null;
+  if (MAP_ID === 5) {
+    const pad = L.wheel && L.wheel.pads && L.wheel.pads[pi];
+    if (!pad) return null;
+    const r = L.wheel.padR;
+    return { x: pad.x - r, y: pad.y - r, w: r * 2, h: r * 2 };
+  }
+  const yd = YARDS[pi];
+  if (!yd) return null;
+  const m = Math.min(L.cw, L.ch);
+  return {
+    x: L.cw * yd.col + m * 0.10,
+    y: L.ch * yd.row + m * 0.10,
+    w: L.cw * 6 - m * 0.20,
+    h: L.ch * 6 - m * 0.20
+  };
+}
+
+function syncRollBox() {
+  const el = $('#yardRoll');
+  if (!el) return;
+  const pl = state.players[state.turn];
+  const canRoll = pl && (state.phase === 'roll' || state.phase === 'rolling');
+  const box = state.started && canRoll && L ? yardBoxRect(state.turn) : null;
+  if (!box) { el.classList.remove('show'); return; }
+  el.style.left = `${box.x}px`;
+  el.style.top = `${box.y}px`;
+  el.style.width = `${box.w}px`;
+  el.style.height = `${box.h}px`;
+  const pal = PALETTE[state.turn];
+  el.style.setProperty('--rc', pal.c);
+  el.style.setProperty('--rcd', pal.d);
+  if (state.phase === 'roll') {
+    $('#yardRollNum').textContent = 'ROLL';
+    $('#yardRollSub').textContent = state.diceCount === 1 ? 'tap to roll' : '2 dice · tap';
+  }
+  el.classList.add('show');
+}
+
+function hideRollBox() {
+  $('#yardRoll')?.classList.remove('show');
 }
 
 /* ══ turn UI ═════════════════════════════════════════════ */
@@ -764,6 +813,7 @@ function updateUI() {
     powerTargets(state.turn).forEach((t) => state.players[t.oi].els[t.ti].classList.add('foe'));
   }
   state.players.forEach((p, i) => p.tokens.forEach((v, ti) => p.els[ti] && p.els[ti].classList.toggle('lift', i === state.turn)));
+  syncRollBox();
 }
 
 /* the opponents a push power can reach */
@@ -792,16 +842,29 @@ async function roll() {
   const total = dice.reduce((s, v) => s + v, 0);
 
   btn.classList.add('rolling');
+  const yardBtn = $('#yardRoll');
+  yardBtn?.classList.add('rolling');
+  syncRollBox();
   for (let i = 0; i < 8; i++) {
-    $('#rollNum').textContent = String(rnd(1, 6));
+    const face = String(rnd(1, 6));
+    $('#rollNum').textContent = face;
+    if ($('#yardRollNum')) $('#yardRollNum').textContent = face;
+    if ($('#yardRollSub')) $('#yardRollSub').textContent = 'rolling'; 
     await sleep(Math.min(52, SPEED));
   }
   btn.classList.remove('rolling');
+  yardBtn?.classList.remove('rolling');
   btn.classList.remove('pop');
   void btn.offsetWidth;
   btn.classList.add('pop');
   $('#rollNum').textContent = String(total);
   $('#rollSub').textContent = dice.length > 1 ? dice.join(' + ') : '1 dice';
+  if ($('#yardRollNum')) $('#yardRollNum').textContent = String(total);
+  if ($('#yardRollSub')) $('#yardRollSub').textContent = dice.length > 1 ? dice.join(' + ') : 'rolled';
+
+  /* the number lingers in the box for a beat, then the character comes back */
+  await pause(620);
+  hideRollBox();
 
   const six = dice.includes(6);
   const movable = pl.tokens.map((p, ti) => ({ p, ti })).filter((o) => o.p < HOME_POS);
@@ -1127,6 +1190,7 @@ function startGame() {
 }
 
 function backToSetup() {
+  hideRollBox();
   state.players = [];
   state.phase = 'idle';
   state.started = false;
@@ -1179,6 +1243,7 @@ function toggleFull() {
 
 $('#btnStart').addEventListener('click', startGame);
 $('#btnRoll').addEventListener('click', () => { if (state.phase === 'roll') roll(); });
+$('#yardRoll')?.addEventListener('click', () => { if (state.phase === 'roll' && !busy) roll(); });
 $('#btnAgain').addEventListener('click', backToSetup);
 $('#btnFull').addEventListener('click', toggleFull);
 $('#btnFull2')?.addEventListener('click', toggleFull);

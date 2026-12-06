@@ -175,7 +175,7 @@
 
   /* ══ play ══════════════════════════════════════════════ */
   #play { position: relative; gap: 8px; padding: 8px; align-items: stretch; }
-  body.playing #play { padding: 4px; gap: 4px; }
+  body.playing #play { padding: 2px; gap: 2px; }
   .board-wrap { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
   .board-shell { position: relative; flex: 0 0 auto; }
   .board-frame {
@@ -192,6 +192,23 @@
     box-shadow: inset 0 0 0 1px rgba(120, 160, 90, .3);
   }
   #art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* the ROLL button covers whoever's player box it is */
+  .yard-roll {
+    position: absolute; z-index: 4; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 3px; padding: 0;
+    border: 0; cursor: pointer; overflow: hidden; border-radius: 26px; color: #fff;
+    font-family: 'Outfit', sans-serif;
+    background: linear-gradient(180deg, var(--rc, #22a56c), var(--rcd, #178a55));
+    box-shadow: 0 10px 0 -5px rgba(0, 0, 0, .16), 0 22px 40px -18px rgba(20, 60, 40, .8), inset 0 2px 0 rgba(255, 255, 255, .42);
+    transition: transform .12s;
+  }
+  .yard-roll.show { display: flex; animation: yardPop .3s cubic-bezier(.2, 1.4, .4, 1); }
+  .yard-roll b { font-size: clamp(26px, 6.4vmin, 76px); font-weight: 900; letter-spacing: 3px; line-height: 1; text-shadow: 0 3px 0 rgba(0, 0, 0, .18); }
+  .yard-roll small { font-size: clamp(9px, 1.4vmin, 15px); font-weight: 800; letter-spacing: 2.6px; text-transform: uppercase; opacity: .93; }
+  .yard-roll:active { transform: translateY(4px); }
+  .yard-roll.rolling b { animation: numFlip .12s linear infinite alternate; }
+  @keyframes yardPop { from { transform: scale(.9); opacity: .35; } to { transform: scale(1); opacity: 1; } }
 
   /* ══ characters on the board ═══════════════════════════ */
   #tokens { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
@@ -394,8 +411,17 @@
   .toast[data-kind="bad"] { background: linear-gradient(180deg, #fff0f0, #ffd7d7); color: #a3282c; }
   @keyframes toastPop { 0% { transform: translate(-50%, 8px) scale(.86); } 100% { transform: translate(-50%, 0) scale(1); } }
 
-  /* ══ side panel ════════════════════════════════════════ */
-  .panel { flex: 0 0 212px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  /* ══ board controls ════════════════════════════════════ */
+  /* the side panel is gone: rolling happens in the player's own box, so only
+     the two little round controls stay, floating beside the board */
+  .panel { position: absolute; right: 8px; top: 8px; z-index: 8; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  .panel .turn-card { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; display: flex; flex-direction: column; gap: 6px; }
+  .panel .turn-card::before { display: none; }
+  .panel .tc-label, .panel .tc-avatar, .panel .tc-name, .panel .roll-btn, .panel .players-box { display: none !important; }
+  .panel .tc-full {
+    position: static; width: 38px; height: 38px; border-radius: 13px; font-size: 14px;
+    background: rgba(255, 255, 255, .94); border: 1px solid #eef4e4; box-shadow: var(--sh-s);
+  }
   .turn-card {
     border-radius: 20px; padding: 10px 10px 12px; text-align: center;
     background: linear-gradient(170deg, rgba(255, 255, 255, .98), rgba(250, 253, 244, .97));
@@ -553,6 +579,7 @@
             <svg id="art" xmlns="http://www.w3.org/2000/svg"></svg>
             <div id="tokens"></div>
             <div id="fx"></div>
+            <button class="yard-roll" id="yardRoll" aria-label="Roll the dice"><b id="yardRollNum">ROLL</b><small id="yardRollSub">tap to roll</small></button>
           </div>
         </div>
       </div>
