@@ -370,11 +370,9 @@ function paintBoard() {
 
   /* the play area is one wide avenue: the whole cross, paved from edge to edge,
      so the characters always walk on a broad road and never on a thin line */
-  const avenue = '#f9f0da';
+  const avenue = '#efdfbe';
   out.push(`<rect x="0" y="${Y(6).toFixed(1)}" width="${w.toFixed(1)}" height="${(ch * 3).toFixed(1)}" fill="${avenue}"/>`);
   out.push(`<rect x="${X(6).toFixed(1)}" y="0" width="${(cw * 3).toFixed(1)}" height="${h.toFixed(1)}" fill="${avenue}"/>`);
-  /* nothing painted on the avenue can spill into the yards */
-  out.push(`<defs><clipPath id="roadClip"><rect x="0" y="${Y(6).toFixed(1)}" width="${w.toFixed(1)}" height="${(ch * 3).toFixed(1)}"/><rect x="${X(6).toFixed(1)}" y="0" width="${(cw * 3).toFixed(1)}" height="${h.toFixed(1)}"/></clipPath></defs>`);
   const slabs = [];
 
   /* the 52 walking tiles, each a full square of its cell like a paving slab */
@@ -387,7 +385,7 @@ function paintBoard() {
     const side = Math.min(cw, ch);
 
     const owner = STARTS.indexOf(i);
-    let fill = '#fffdf9', stroke = '#dbcfb2';
+    let fill = '#ffffff', stroke = '#cdb88f';
     if (owner >= 0) {
       fill = `url(#pc${owner})`;
       stroke = PALETTE[owner].d;
@@ -402,7 +400,7 @@ function paintBoard() {
       fill = '#e6f5ff';
       stroke = '#a3cfea';
     }
-    slabs.push(pave(b, fill, '#dccfae', '', m * 0.22));
+    slabs.push(pave(b, fill, '#cdb88f', '', m * 0.16));
 
     if (owner >= 0) {
       mark.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(side * 0.17).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.05).toFixed(1)}" opacity=".8"/>`);
@@ -417,7 +415,7 @@ function paintBoard() {
       mark.push(`<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="${(side * 0.55).toFixed(1)}" text-anchor="middle" dominant-baseline="central">🚀</text>`);
     }
   });
-  out.push(`<g clip-path="url(#roadClip)">${slabs.join('')}</g>`, ...mark);
+  out.push(...slabs, ...mark);
 
   /* arrows pointing into each colour's home lane */
   [[0, 7, 0], [7, 0, 90], [14, 7, 180], [7, 14, 270]].forEach((arrow) => {
