@@ -306,6 +306,9 @@ function paintBoard() {
     <filter id="supGlow" x="-40%" y="-40%" width="180%" height="180%">
       <feDropShadow dx="0" dy="0" stdDeviation="${m * 0.1}" flood-color="#b98bea" flood-opacity=".75"/>
     </filter>
+    <filter id="tileShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="${(m * 0.055).toFixed(1)}" stdDeviation="${(m * 0.07).toFixed(1)}" flood-color="#6f5f3c" flood-opacity=".3"/>
+    </filter>
     <linearGradient id="supGrad" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#ffd76e"/><stop offset="1" stop-color="#c79bf0"/>
     </linearGradient>
@@ -400,7 +403,7 @@ function paintBoard() {
       fill = '#e6f5ff';
       stroke = '#a3cfea';
     }
-    slabs.push(pave(b, fill, '#cdb88f', '', m * 0.16));
+    slabs.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="${fill}" stroke="#c6ae7e" stroke-width="${(m * 0.075).toFixed(1)}" filter="url(#tileShadow)"/>`);
 
     if (owner >= 0) {
       mark.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(side * 0.17).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.05).toFixed(1)}" opacity=".8"/>`);
@@ -428,21 +431,16 @@ function paintBoard() {
 
   /* the home columns: a wide colour strip down the middle of the road */
   HOME_LANES.forEach((lane, i) => {
-    const horiz = lane.length > 1 && lane[0][1] === lane[1][1];
-    /* the lane runs down the middle of the road, never past its kerb */
-    const ex = horiz ? 0 : cw * 0.18;
-    const ey = horiz ? ch * 0.18 : 0;
-    const cells = lane.map((c) => box(c[0], c[1]));
-    const x0 = Math.min(...cells.map((b) => b.x)) - ex;
-    const y0 = Math.min(...cells.map((b) => b.y)) - ey;
-    const x1 = Math.max(...cells.map((b) => b.x + b.w)) + ex;
-    const y1 = Math.max(...cells.map((b) => b.y + b.h)) + ey;
-    /* one continuous colour strip instead of loose cells, so no seam shows */
-    const chevrons = cells.map((b) =>
-      `<g transform="translate(${(b.x + b.w / 2).toFixed(1)} ${(b.y + b.h / 2).toFixed(1)}) rotate(${[0, 90, 180, 270][i]})" opacity=".7">
-        <path d="M${(-m * 0.13).toFixed(1)} ${(-m * 0.15).toFixed(1)} L${(m * 0.11).toFixed(1)} 0 L${(-m * 0.13).toFixed(1)} ${(m * 0.15).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.06).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>
-      </g>`).join('');
-    out.push(pave({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, `url(#pc${i})`, PALETTE[i].d, chevrons, m * 0.28));
+    /* the home run is tiled one full box per cell, just like the track */
+    lane.forEach((c) => {
+      const gap = m * 0.025;
+      const b = { x: X(c[0]) + gap, y: Y(c[1]) + gap, w: cw - gap * 2, h: ch - gap * 2 };
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      out.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="url(#pc${i})" stroke="${PALETTE[i].d}" stroke-width="${(m * 0.075).toFixed(1)}" filter="url(#tileShadow)"/>`);
+      out.push(`<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${[0, 90, 180, 270][i]})" opacity=".85">
+        <path d="M${(-m * 0.13).toFixed(1)} ${(-m * 0.15).toFixed(1)} L${(m * 0.11).toFixed(1)} 0 L${(-m * 0.13).toFixed(1)} ${(m * 0.15).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.07).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>`);
+    });
   });
 
   /* centre, split into the four coloured triangles */
