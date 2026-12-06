@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════
    Ludo Garden — Global Punjabi Classes
-   2–5 players · 2, 3 or 4 characters each · the classic cross for 2–4 players,
-   a five-hall wheel for five · punisher / booster stones, superpower
+   2–6 players · 2, 3 or 4 characters each · the classic cross for 2–4 players,
+   a garden wheel for five or six · punisher / booster stones, superpower
    boxes that pull a racer back 8–12 squares · no safe cells
    ══════════════════════════════════════════════════════════ */
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -120,7 +120,8 @@ const PALETTE = [
   { c: '#38d985', d: '#0b9b56', hi: '#b0f8cd', tint: '#e4fff1' },
   { c: '#ffd23f', d: '#c99500', hi: '#fff5a6', tint: '#fffbe0' },
   { c: '#37a7ff', d: '#0a6fc7', hi: '#a9dbff', tint: '#e6f5ff' },
-  { c: '#b478ff', d: '#7a37d4', hi: '#dcc3ff', tint: '#f3e9ff' }
+  { c: '#b478ff', d: '#7a37d4', hi: '#dcc3ff', tint: '#f3e9ff' },
+  { c: '#ff9b3d', d: '#c96a00', hi: '#ffd3a3', tint: '#fff2e2' }
 ];
 
 /* every board colour carries a glossy gradient, so the shades read as polished
@@ -160,18 +161,25 @@ const CLASSIC_LANES = [
 const CLASSIC_YARDS = [{ col: 0, row: 0 }, { col: 9, row: 0 }, { col: 9, row: 9 }, { col: 0, row: 9 }];
 const CLASSIC_STARTS = [0, 13, 26, 39];
 
-/* the five-hall wheel: a ring track around five pie grounds, five home lanes
-   running into a five-pointed centre. Used only for a fifth player. */
-const WHEEL = {
-  starts: [0, 9, 18, 27, 36],
-  ringLen: 45,
-  ringEnd: 41,
-  padAng: [-90, -18, 54, 126, 198],
-  laneAng: [-122, -50, 22, 94, 166],
-  punish: new Set([4, 13, 22, 31, 40]),
-  boost: new Set([7, 16, 25, 34, 43]),
-  super: new Set([3, 12, 21, 30, 39])
-};
+/* the garden wheel: a ring track around one pie ground per player, one home
+   lane each running into the centre. Used from a fifth player up, and it just
+   gains a hall, nine more track squares and a wider garden for a sixth. */
+function wheelConfig(n) {
+  const step = 360 / n;
+  const seats = Array.from({ length: n }, (_, i) => i * 9);
+  return {
+    n,
+    starts: seats,
+    ringLen: n * 9,
+    ringEnd: (n - 1) * 9 + 5,
+    padAng: seats.map((_, i) => -90 + step * i),
+    laneAng: seats.map((_, i) => -122 + step * i),
+    punish: new Set(seats.map((s) => s + 4)),
+    boost: new Set(seats.map((s) => s + 7)),
+    super: new Set(seats.map((s) => s + 3))
+  };
+}
+let WHEEL = wheelConfig(5);
 
 /* the live map — swapped by applyMap() when the board changes */
 let MAP_ID = 4;
@@ -192,8 +200,9 @@ const PULL_MAX = 12;
 const pullSteps = () => rnd(PULL_MIN, PULL_MAX);
 
 function applyMap(id) {
-  MAP_ID = id === 5 ? 5 : 4;
-  if (MAP_ID === 5) {
+  MAP_ID = id >= 5 ? id : 4;
+  if (MAP_ID >= 5) {
+    WHEEL = wheelConfig(MAP_ID);
     HOME_LANES = WHEEL.starts.map(() => [0, 1, 2, 3, 4]);
     STARTS = WHEEL.starts;
     RING_LEN = WHEEL.ringLen;
@@ -260,7 +269,7 @@ function computeLayout() {
   shell.style.height = `${ah}px`;
   const w = aw - 16;                 // .board-frame keeps 8px of wooden edge
   const h = ah - 16;
-  if (MAP_ID === 5) return wheelLayout(w, h);
+  if (MAP_ID >= 5) return wheelLayout(w, h);
   const cw = w / 15, ch = h / 15;
   const at = (col, row) => ({ x: (col + 0.5) * cw, y: (row + 0.5) * ch });
 
@@ -272,7 +281,7 @@ function computeLayout() {
     return p;
   });
 
-  return { w, h, cw, ch, at, path: paths, cr: Math.min(cw * 0.5, ch * 0.66) };
+  return { w, h, cw, ch, at, path: paths, cr: Math.min(cw * 0.62, ch * 0.8) };
 }
 
 function ringIndexOf(plIdx, p) {
@@ -282,7 +291,7 @@ function ringIndexOf(plIdx, p) {
 /* ══ board art ════════════════════════════════════════════ */
 function paintBoard() {
   if (!L) return;
-  if (MAP_ID === 5) return paintBoardWheel();
+  if (MAP_ID >= 5) return paintBoardWheel();
   const { w, h, cw, ch } = L;
   const m = Math.min(cw, ch);        // unit for strokes, icons and radii
   const X = (c) => c * cw;
@@ -318,8 +327,8 @@ function paintBoard() {
     w: cw - pad * 2,
     h: ch - pad * 2
   });
-  const pave = (b, fill, stroke, extra) =>
-    `<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.11).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.8, m * 0.038)}"/>${extra || ''}`;
+  const pave = (b, fill, stroke, extra, rx) =>
+    `<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(rx === undefined ? m * 0.11 : rx).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.8, m * 0.038)}"/>${extra || ''}`;
 
   /* the four corners: the player's own box is small and tucked into the outer
      corner, and every other cell of the quadrant is paved walkway, so the
@@ -330,14 +339,12 @@ function paintBoard() {
     const r = yardRectOf(i);
     if (!r) return;
 
-    /* the whole quadrant is this player's open courtyard, paved in their colour,
-       so the white track squares read as the road running through it */
-    out.push(`<rect x="${X(yd.col).toFixed(1)}" y="${Y(yd.row).toFixed(1)}" width="${(cw * 6).toFixed(1)}" height="${(ch * 6).toFixed(1)}" fill="${alpha(pal.c, 0.16)}"/>`);
-    for (let c = 0; c < 6; c++) {
-      for (let rr = 0; rr < 6; rr++) {
-        out.push(pave(box(yd.col + c, yd.row + rr), pal.tint, alpha(pal.c, 0.26)));
-      }
-    }
+    /* the whole quadrant is this player's open courtyard: one clean paved yard,
+       so the wide road running past it reads as a road and not as a tile field */
+    out.push(`<rect x="${X(yd.col).toFixed(1)}" y="${Y(yd.row).toFixed(1)}" width="${(cw * 6).toFixed(1)}" height="${(ch * 6).toFixed(1)}" fill="${alpha(pal.c, 0.1)}"/>`);
+    const yardInset = m * 0.1;
+    out.push(`<rect x="${(X(yd.col) + yardInset).toFixed(1)}" y="${(Y(yd.row) + yardInset).toFixed(1)}" width="${(cw * 6 - yardInset * 2).toFixed(1)}" height="${(ch * 6 - yardInset * 2).toFixed(1)}" rx="${(m * 0.7).toFixed(1)}" fill="${pal.tint}" stroke="${alpha(pal.c, 0.3)}" stroke-width="${Math.max(0.9, m * 0.04)}"/>`);
+    out.push(`<rect x="${(X(yd.col) + yardInset * 3).toFixed(1)}" y="${(Y(yd.row) + yardInset * 3).toFixed(1)}" width="${(cw * 6 - yardInset * 6).toFixed(1)}" height="${(ch * 6 - yardInset * 6).toFixed(1)}" rx="${(m * 0.55).toFixed(1)}" fill="none" stroke="${alpha(pal.c, 0.18)}" stroke-width="${Math.max(0.8, m * 0.03)}"/>`);
 
     /* the player's box */
     out.push(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" rx="${(m * 0.44).toFixed(1)}" fill="url(#pc${i})" filter="url(#boardShadow)"/>`);
@@ -363,7 +370,7 @@ function paintBoard() {
 
   /* the road under the track: every walking square sits on a wide paved band,
      so the path the characters travel reads much wider than one row of squares */
-  const spread = 0.62;               // how far the road grows past each square
+  const spread = 0.54;               // how far each step grows into the road
   const bandOf = (c, r, i) => {
     const prev = RING_CELLS[(i - 1 + RING_LEN) % RING_LEN];
     const next = RING_CELLS[(i + 1) % RING_LEN];
@@ -374,48 +381,61 @@ function paintBoard() {
     const ey = runsHorz ? ch * spread : 0;
     return { x: b.x - ex, y: b.y - ey, w: b.w + ex * 2, h: b.h + ey * 2 };
   };
-  const bandEdge = [], bandFill = [], slabs = [];
-  RING_CELLS.forEach((pos, i) => {
-    const b = bandOf(pos[0], pos[1], i);
-    const grow = m * 0.07;
-    bandEdge.push(`<rect x="${(b.x - grow).toFixed(1)}" y="${(b.y - grow).toFixed(1)}" width="${(b.w + grow * 2).toFixed(1)}" height="${(b.h + grow * 2).toFixed(1)}" rx="${(m * 0.26).toFixed(1)}" fill="#e0d3b3"/>`);
-    bandFill.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="#fffdf9"/>`);
-  });
-  out.push(...bandEdge, ...bandFill);
+  /* one continuous road: a thick rounded ribbon through every track square, so
+     the path is a proper wide walkway instead of a chain of separate tiles */
+  const TH = m * 2.2;
+  const road = RING_CELLS.map((pos, i) => {
+    const p = mid(pos[0], pos[1]);
+    return `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+  }).join(' ') + ' Z';
+  out.push(`<path d="${road}" fill="none" stroke="#e0d3b3" stroke-width="${(TH + m * 0.14).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`);
+  out.push(`<path d="${road}" fill="none" stroke="#fffdf9" stroke-width="${TH.toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`);
+  /* everything painted on the road is clipped to it, so a coloured step can
+     never bleed across the courtyard */
+  out.push(`<defs><clipPath id="roadClip"><path d="${road}" fill="none" stroke="#000" stroke-width="${TH.toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/></clipPath></defs>`);
+  const slabs = [], clipRects = [];
 
-  /* the 52 track squares, one clean square per cell */
+  /* the 52 steps: each one spans the full width of the road, so the path reads
+     as one broad pavement with joints rather than a line of pebbles */
+  const mark = [];
   RING_CELLS.forEach((pos, i) => {
     const c = pos[0], r = pos[1];
-    const b = box(c, r);
+    const b = bandOf(c, r, i);
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    const side = Math.min(b.w, b.h);
+    const side = Math.min(cw, ch);
 
     const owner = STARTS.indexOf(i);
-    let fill = '#fffdf9', stroke = '#dbcfb2', extra = '';
+    let fill = '#fffdf9', stroke = '#dbcfb2';
     if (owner >= 0) {
       fill = `url(#pc${owner})`;
       stroke = PALETTE[owner].d;
-      extra += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(side * 0.17).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.05).toFixed(1)}" opacity=".8"/>`;
     }
     if (SUPER.has(i)) {
       fill = '#f8f2ff';
       stroke = '#d7c2f2';
-      const cardW = b.w * 0.72, cardH = b.h * 0.72;
-      extra += `<rect x="${(cx - cardW / 2).toFixed(1)}" y="${(cy - cardH / 2).toFixed(1)}" width="${cardW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="${(m * 0.22).toFixed(1)}" fill="url(#supGrad)" stroke="#a678e0" stroke-width="${(m * 0.055).toFixed(1)}" filter="url(#supGlow)"/>`;
-      extra += `<text x="${cx.toFixed(1)}" y="${(cy + m * 0.02).toFixed(1)}" font-size="${(side * 0.52).toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="#5d3a86">⚡</text>`;
     } else if (PUNISH.has(i)) {
       fill = '#ffece2';
       stroke = '#f0b795';
-      extra += `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="${(side * 0.55).toFixed(1)}" text-anchor="middle" dominant-baseline="central">🌀</text>`;
     } else if (BOOST.has(i)) {
       fill = '#e6f5ff';
       stroke = '#a3cfea';
-      extra += `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="${(side * 0.55).toFixed(1)}" text-anchor="middle" dominant-baseline="central">🚀</text>`;
     }
+    slabs.push(pave(b, fill, '#e6dabf', '', m * 0.14));
 
-    slabs.push(pave(b, fill, stroke, extra));
+    if (owner >= 0) {
+      mark.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(side * 0.17).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.05).toFixed(1)}" opacity=".8"/>`);
+    }
+    if (SUPER.has(i)) {
+      const cardW = cw * 0.72, cardH = ch * 0.72;
+      mark.push(`<rect x="${(cx - cardW / 2).toFixed(1)}" y="${(cy - cardH / 2).toFixed(1)}" width="${cardW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="${(m * 0.22).toFixed(1)}" fill="url(#supGrad)" stroke="#a678e0" stroke-width="${(m * 0.055).toFixed(1)}" filter="url(#supGlow)"/>`);
+      mark.push(`<text x="${cx.toFixed(1)}" y="${(cy + m * 0.02).toFixed(1)}" font-size="${(side * 0.52).toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="#5d3a86">⚡</text>`);
+    } else if (PUNISH.has(i)) {
+      mark.push(`<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="${(side * 0.55).toFixed(1)}" text-anchor="middle" dominant-baseline="central">🌀</text>`);
+    } else if (BOOST.has(i)) {
+      mark.push(`<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="${(side * 0.55).toFixed(1)}" text-anchor="middle" dominant-baseline="central">🚀</text>`);
+    }
   });
-  out.push(...slabs);
+  out.push(`<g clip-path="url(#roadClip)">${slabs.join('')}</g>`, ...mark);
 
   /* arrows pointing into each colour's home lane */
   [[0, 7, 0], [7, 0, 90], [14, 7, 180], [7, 14, 270]].forEach((arrow) => {
@@ -426,10 +446,14 @@ function paintBoard() {
     </g>`);
   });
 
-  /* the home columns: the same width as the track, chevrons to the centre */
+  /* the home columns: a wide colour strip down the middle of the road */
   HOME_LANES.forEach((lane, i) => {
+    const horiz = lane.length > 1 && lane[0][1] === lane[1][1];
     lane.forEach((c) => {
-      const b = box(c[0], c[1]);
+      const cellBox = box(c[0], c[1]);
+      const ex = horiz ? 0 : cw * 0.34;
+      const ey = horiz ? ch * 0.34 : 0;
+      const b = { x: cellBox.x - ex, y: cellBox.y - ey, w: cellBox.w + ex * 2, h: cellBox.h + ey * 2 };
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       out.push(pave(b, `url(#pc${i})`, PALETTE[i].d,
         `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${[0, 90, 180, 270][i]})" opacity=".7">
@@ -452,7 +476,7 @@ function paintBoard() {
   $('#art').innerHTML = out.join('');
 }
 
-/* ══ the five-hall wheel board ═══════════════════════════ */
+/* ══ the garden wheel board (five or six halls) ═════════ */
 /* every position is polar, so the wheel keeps its shape at any board size */
 function wheelLayout(w, h) {
   const S = Math.min(w, h);
@@ -541,6 +565,37 @@ function wheelLayout(w, h) {
   };
 }
 
+/* garden dressing: grass tufts and daisies in the lawn between the grounds and
+   the road, seeded so the beds do not jump around on every repaint */
+function gardenArt(cx, cy, RX, RY, cell) {
+  let seed = 11;
+  const next = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  const out = [];
+  for (let i = 0; i < 74; i++) {
+    const r = 0.71 + next() * 0.13;
+    const a = next() * Math.PI * 2;
+    const x = cx + Math.cos(a) * RX * r;
+    const y = cy + Math.sin(a) * RY * r;
+    if (next() < 0.58) {
+      const s = cell * (0.26 + next() * 0.18);
+      out.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)} q${(-s * 0.45).toFixed(1)} ${(-s * 0.75).toFixed(1)} ${(-s * 0.12).toFixed(1)} ${(-s).toFixed(1)} M${x.toFixed(1)} ${y.toFixed(1)} q${(s * 0.05).toFixed(1)} ${(-s * 0.6).toFixed(1)} ${(s * 0.34).toFixed(1)} ${(-s * 0.92).toFixed(1)} M${x.toFixed(1)} ${y.toFixed(1)} q${(s * 0.42).toFixed(1)} ${(-s * 0.66).toFixed(1)} ${(s * 0.82).toFixed(1)} ${(-s * 0.74).toFixed(1)}" stroke="#79b055" stroke-width="${(cell * 0.055).toFixed(1)}" fill="none" stroke-linecap="round" opacity=".6"/>`);
+    } else {
+      const s = cell * (0.15 + next() * 0.1);
+      const petal = ['#fffaf2', '#ffe7f2', '#fff7cd'][Math.floor(next() * 3) % 3];
+      const petals = [];
+      for (let k = 0; k < 5; k++) {
+        const pa = (k / 5) * Math.PI * 2;
+        petals.push(`<circle cx="${(x + Math.cos(pa) * s * 0.78).toFixed(1)}" cy="${(y + Math.sin(pa) * s * 0.78).toFixed(1)}" r="${(s * 0.6).toFixed(1)}" fill="${petal}"/>`);
+      }
+      out.push(`<g opacity=".92">${petals.join('')}<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(s * 0.5).toFixed(1)}" fill="#ffcf4a"/></g>`);
+    }
+  }
+  return out;
+}
+
 function paintBoardWheel() {
   const { w, h, wheel } = L;
   const { ring, ringSize, laneSize, lanePoints, laneRot, pads, padR, hubR, RX, RY, cell, S, cx, cy } = wheel;
@@ -557,21 +612,29 @@ function paintBoardWheel() {
       <stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#ffd76e"/><stop offset="1" stop-color="#c79bf0"/>
     </linearGradient>
     ${palDefs()}
-    <radialGradient id="wheelWash">
-      <stop offset="0" stop-color="#f3fbe7"/><stop offset=".62" stop-color="#fbfdf5"/><stop offset="1" stop-color="#fffdf6"/>
+    <linearGradient id="lawnGrad" x1="0" y1="0" x2=".3" y2="1">
+      <stop offset="0" stop-color="#eaf8d8"/><stop offset=".5" stop-color="#d6efba"/><stop offset="1" stop-color="#bfe29a"/>
+    </linearGradient>
+    <radialGradient id="lawnLight">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="hubGlow">
       <stop offset="0" stop-color="#fff"/><stop offset=".65" stop-color="#fff9e2"/><stop offset="1" stop-color="#f4ecda"/>
     </radialGradient>
   </defs>`);
 
-  out.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="url(#wheelWash)"/>`);
+  /* a lawn, not a plain plate: the wheel sits in a walled garden */
+  out.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="url(#lawnGrad)"/>`);
+  out.push(`<ellipse cx="${cx}" cy="${cy}" rx="${(w * 0.5).toFixed(1)}" ry="${(h * 0.5).toFixed(1)}" fill="url(#lawnLight)"/>`);
+  out.push(...gardenArt(cx, cy, RX, RY, cell));
 
   /* the wide road bed the ring track sits on */
   out.push(`<ellipse cx="${cx}" cy="${cy}" rx="${RX.toFixed(1)}" ry="${RY.toFixed(1)}" fill="none" stroke="#ece0c0" stroke-width="${(cell * 2.15).toFixed(1)}"/>`);
   out.push(`<ellipse cx="${cx}" cy="${cy}" rx="${RX.toFixed(1)}" ry="${RY.toFixed(1)}" fill="none" stroke="#fffdf6" stroke-width="${(cell * 1.45).toFixed(1)}" opacity=".66"/>`);
 
-  /* the five grounds: a hero and a name in each pie */
+  /* the grounds go down after the lanes, so a lane never covers a name */
+  const groundsFrom = out.length;
+  /* a hero and a name in each pie */
   pads.forEach((pad, i) => {
     const px = pad.x, py = pad.y;
     const rp = padR;
@@ -589,7 +652,9 @@ function paintBoardWheel() {
     }
   });
 
-  /* the five home lanes, each cell pointing at the centre */
+  const grounds = out.splice(groundsFrom);
+
+  /* the home lanes, each cell pointing at the centre */
   const lc = laneSize;
   lanePoints.forEach((cells, i) => {
     cells.forEach((p) => {
@@ -600,7 +665,9 @@ function paintBoardWheel() {
     });
   });
 
-  /* the 45 ring squares, turned to follow the wheel */
+  out.push(...grounds);
+
+  /* the ring squares, turned to follow the wheel */
   const cs = ringSize;
   ring.forEach((p, i) => {
     const owner = STARTS.indexOf(i);
@@ -631,8 +698,9 @@ function paintBoardWheel() {
 
   /* the five-pointed centre the racers come home to */
   out.push(`<circle cx="${cx}" cy="${cy}" r="${(hubR * 1.2).toFixed(1)}" fill="#f4ecda" opacity=".55"/>`);
+  const slice = 360 / STARTS.length;
   WHEEL.laneAng.forEach((ang, i) => {
-    const a0 = (ang * Math.PI) / 180, a1 = ((ang + 72) * Math.PI) / 180;
+    const a0 = (ang * Math.PI) / 180, a1 = ((ang + slice) * Math.PI) / 180;
     const p0 = { x: cx + Math.cos(a0) * hubR, y: cy + Math.sin(a0) * hubR };
     const p1 = { x: cx + Math.cos(a1) * hubR, y: cy + Math.sin(a1) * hubR };
     out.push(`<polygon points="${cx.toFixed(1)},${cy.toFixed(1)} ${p0.x.toFixed(1)},${p0.y.toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}" fill="url(#pc${i})" opacity=".95"/>`);
@@ -783,7 +851,7 @@ function yardRectOf(pi) {
 /* ── the ROLL control lives in the player's own box ─────── */
 function yardBoxRect(pi) {
   if (!L) return null;
-  if (MAP_ID === 5) {
+  if (MAP_ID >= 5) {
     const pad = L.wheel && L.wheel.pads && L.wheel.pads[pi];
     if (!pad) return null;
     const r = L.wheel.padR;
@@ -1217,7 +1285,7 @@ function renderNames(names) {
 
 function startGame() {
   const names = readNames();
-  applyMap(names.length >= 5 ? 5 : 4);
+  applyMap(names.length >= 5 ? names.length : 4);
   state.players = names.map((name, i) => ({ name, hero: i, tokens: Array.from({ length: gotis }, () => 0), els: [] }));
   state.turn = 0;
   state.phase = 'roll';
@@ -1253,7 +1321,7 @@ $$('#countRow .mini-btn').forEach((btn) => {
     const names = readNames();
     playerCount = Number(btn.dataset.count);
     $$('#countRow .mini-btn').forEach((b) => b.classList.toggle('on', b === btn));
-    $('#countLabel').textContent = playerCount >= 5 ? '5 players · wheel board' : `${playerCount} players`;
+    $('#countLabel').textContent = playerCount >= 5 ? `${playerCount} players · wheel board` : `${playerCount} players`;
     renderNames(names);
   });
 });
