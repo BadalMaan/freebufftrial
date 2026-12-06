@@ -872,7 +872,8 @@ const state = {
   cutscene: false,
   cratesOpen: false,
   crateDrop: false,
-  picking: null
+  picking: null,
+  pickFocus: null
 };
 
 const activePlayer = () => state.players[state.turn] || null;
@@ -1021,7 +1022,14 @@ function updateCamera(dt, elapsed){
   const fit = clamp(0.95 / Math.max(0.55, aspect), 1, 1.22);
   const p = state.follow ? state.follow.rig.root.position : null;
 
-  if (state.camMode === 'home' || !p){
+  if (state.camMode === 'pick' && state.pickFocus){
+    /* pull back far enough that every character you can push is on screen */
+    const c = state.pickFocus.center;
+    const span = state.pickFocus.span;
+    const away = clamp(span * 1.1 + 11, 15, 52);
+    camLook.set(c.x * 0.55, 0.9, c.z + span * 0.26);
+    camOffset.set(0, away * 0.74, away * 0.95);
+  } else if (state.camMode === 'home' || !p){
     const a = elapsed * 0.13;
     camLook.set(0, 3.0, -30);
     camOffset.set(Math.sin(a) * 15 + 10, 8.5 + Math.sin(a * 0.8) * 1.4, Math.cos(a) * 15 + 17);
@@ -1748,8 +1756,16 @@ async function revealCrates(){
 function endPowerUI(){
   state.picking = null;
   clearPickRings();
+  hudEl.classList.remove('picking');
   targetsEl.classList.remove('on');
   targetsEl.innerHTML = '';
+}
+
+/* back to the runner's own camera once the push is done */
+function restoreCam(){
+  if (state.camMode !== 'pick') return;
+  state.pickFocus = null;
+  state.camMode = state.phase === 'bridge' ? 'bridge' : 'search';
 }
 
 /* ── powers ──────────────────────────────────────────────── */
@@ -1790,6 +1806,23 @@ function openTargets(def, type, index, others){
   clearPickRings();
   state.picking = { def, type, index, others };
 
+  /* an overview that holds the runner and every rival in one frame */
+  const cast = [state.players[state.turn], ...others].filter(Boolean);
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  cast.forEach((q) => {
+    const at = q.rig.root.position;
+    minX = Math.min(minX, at.x);
+    maxX = Math.max(maxX, at.x);
+    minZ = Math.min(minZ, at.z);
+    maxZ = Math.max(maxZ, at.z);
+  });
+  state.pickFocus = {
+    center: new THREE.Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2),
+    span: Math.max(6, Math.hypot(maxX - minX, maxZ - minZ))
+  };
+  state.camMode = 'pick';
+  hudEl.classList.add('picking');
+
   others.forEach((q) => {
     const at = q.rig.root.position;
     const ring = new THREE.Mesh(
@@ -1816,7 +1849,7 @@ function openTargets(def, type, index, others){
     + '<button class="tcancel">CANCEL</button></div>';
   targetsEl.classList.add('on');
   const cancel = targetsEl.querySelector('.tcancel');
-  if (cancel) cancel.onclick = () => { endPowerUI(); renderPowers(); };
+  if (cancel) cancel.onclick = () => { endPowerUI(); restoreCam(); renderPowers(); };
   renderPowers();
 }
 
@@ -1877,6 +1910,7 @@ async function runPower(p, type, target){
     await pushPlayer(p, target);
   }
 
+  restoreCam();
   state.busy = false;
   renderPowers();
   renderCards();
@@ -2238,6 +2272,7 @@ function startGame(){
   state.cratesOpen = false;
   state.crateDrop = false;
   state.picking = null;
+  state.pickFocus = null;
   clearPickRings();
   endPowerUI();
   state.camMode = 'bridge';
