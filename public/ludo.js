@@ -368,39 +368,21 @@ function paintBoard() {
     }
   });
 
-  /* the road under the track: every walking square sits on a wide paved band,
-     so the path the characters travel reads much wider than one row of squares */
-  const spread = 0.54;               // how far each step grows into the road
-  const bandOf = (c, r, i) => {
-    const prev = RING_CELLS[(i - 1 + RING_LEN) % RING_LEN];
-    const next = RING_CELLS[(i + 1) % RING_LEN];
-    const runsVert = prev[1] !== r || next[1] !== r;
-    const runsHorz = prev[0] !== c || next[0] !== c;
-    const b = box(c, r);
-    const ex = runsVert ? cw * spread : 0;
-    const ey = runsHorz ? ch * spread : 0;
-    return { x: b.x - ex, y: b.y - ey, w: b.w + ex * 2, h: b.h + ey * 2 };
-  };
-  /* one continuous road: a thick rounded ribbon through every track square, so
-     the path is a proper wide walkway instead of a chain of separate tiles */
-  const TH = m * 2.2;
-  const road = RING_CELLS.map((pos, i) => {
-    const p = mid(pos[0], pos[1]);
-    return `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-  }).join(' ') + ' Z';
-  out.push(`<path d="${road}" fill="none" stroke="#e0d3b3" stroke-width="${(TH + m * 0.14).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`);
-  out.push(`<path d="${road}" fill="none" stroke="#fffdf9" stroke-width="${TH.toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`);
-  /* everything painted on the road is clipped to it, so a coloured step can
-     never bleed across the courtyard */
-  out.push(`<defs><clipPath id="roadClip"><path d="${road}" fill="none" stroke="#000" stroke-width="${TH.toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/></clipPath></defs>`);
-  const slabs = [], clipRects = [];
+  /* the play area is one wide avenue: the whole cross, paved from edge to edge,
+     so the characters always walk on a broad road and never on a thin line */
+  const avenue = '#f9f0da';
+  out.push(`<rect x="0" y="${Y(6).toFixed(1)}" width="${w.toFixed(1)}" height="${(ch * 3).toFixed(1)}" fill="${avenue}"/>`);
+  out.push(`<rect x="${X(6).toFixed(1)}" y="0" width="${(cw * 3).toFixed(1)}" height="${h.toFixed(1)}" fill="${avenue}"/>`);
+  /* nothing painted on the avenue can spill into the yards */
+  out.push(`<defs><clipPath id="roadClip"><rect x="0" y="${Y(6).toFixed(1)}" width="${w.toFixed(1)}" height="${(ch * 3).toFixed(1)}"/><rect x="${X(6).toFixed(1)}" y="0" width="${(cw * 3).toFixed(1)}" height="${h.toFixed(1)}"/></clipPath></defs>`);
+  const slabs = [];
 
-  /* the 52 steps: each one spans the full width of the road, so the path reads
-     as one broad pavement with joints rather than a line of pebbles */
+  /* the 52 walking tiles, each a full square of its cell like a paving slab */
   const mark = [];
   RING_CELLS.forEach((pos, i) => {
     const c = pos[0], r = pos[1];
-    const b = bandOf(c, r, i);
+    const gap = m * 0.025;
+    const b = { x: X(c) + gap, y: Y(r) + gap, w: cw - gap * 2, h: ch - gap * 2 };
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     const side = Math.min(cw, ch);
 
@@ -420,7 +402,7 @@ function paintBoard() {
       fill = '#e6f5ff';
       stroke = '#a3cfea';
     }
-    slabs.push(pave(b, fill, '#e6dabf', '', m * 0.14));
+    slabs.push(pave(b, fill, '#dccfae', '', m * 0.22));
 
     if (owner >= 0) {
       mark.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(side * 0.17).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.05).toFixed(1)}" opacity=".8"/>`);
@@ -449,17 +431,20 @@ function paintBoard() {
   /* the home columns: a wide colour strip down the middle of the road */
   HOME_LANES.forEach((lane, i) => {
     const horiz = lane.length > 1 && lane[0][1] === lane[1][1];
-    lane.forEach((c) => {
-      const cellBox = box(c[0], c[1]);
-      const ex = horiz ? 0 : cw * 0.34;
-      const ey = horiz ? ch * 0.34 : 0;
-      const b = { x: cellBox.x - ex, y: cellBox.y - ey, w: cellBox.w + ex * 2, h: cellBox.h + ey * 2 };
-      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      out.push(pave(b, `url(#pc${i})`, PALETTE[i].d,
-        `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${[0, 90, 180, 270][i]})" opacity=".7">
-          <path d="M${(-m * 0.13).toFixed(1)} ${(-m * 0.15).toFixed(1)} L${(m * 0.11).toFixed(1)} 0 L${(-m * 0.13).toFixed(1)} ${(m * 0.15).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.06).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>
-        </g>`));
-    });
+    /* the lane runs down the middle of the road, never past its kerb */
+    const ex = horiz ? 0 : cw * 0.18;
+    const ey = horiz ? ch * 0.18 : 0;
+    const cells = lane.map((c) => box(c[0], c[1]));
+    const x0 = Math.min(...cells.map((b) => b.x)) - ex;
+    const y0 = Math.min(...cells.map((b) => b.y)) - ey;
+    const x1 = Math.max(...cells.map((b) => b.x + b.w)) + ex;
+    const y1 = Math.max(...cells.map((b) => b.y + b.h)) + ey;
+    /* one continuous colour strip instead of loose cells, so no seam shows */
+    const chevrons = cells.map((b) =>
+      `<g transform="translate(${(b.x + b.w / 2).toFixed(1)} ${(b.y + b.h / 2).toFixed(1)}) rotate(${[0, 90, 180, 270][i]})" opacity=".7">
+        <path d="M${(-m * 0.13).toFixed(1)} ${(-m * 0.15).toFixed(1)} L${(m * 0.11).toFixed(1)} 0 L${(-m * 0.13).toFixed(1)} ${(m * 0.15).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.06).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>`).join('');
+    out.push(pave({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, `url(#pc${i})`, PALETTE[i].d, chevrons, m * 0.28));
   });
 
   /* centre, split into the four coloured triangles */
@@ -832,19 +817,22 @@ function layoutAll(snap) {
   syncRollBox();
 }
 
-/* ── the player's box: small, sitting in the outer corner of its quadrant ── */
+/* ── the player's box fills its whole corner, right up to the wide road ── */
 function yardRectOf(pi) {
   const yd = YARDS[pi];
   if (!L || !yd) return null;
   const { cw, ch } = L;
-  const padX = cw * 0.16, padY = ch * 0.16;
-  const bw = cw * 3, bh = ch * 3;
+  const m = Math.min(cw, ch);
+  const edge = m * 0.16;             // a thin frame against the board edge
+  const road = m * 0.62;             // keep clear of the road running past
+  const bottom = Math.max(edge, 58);  // room for the full-screen pill
+  const x0 = yd.col * cw, y0 = yd.row * ch;
+  const right = yd.col > 7, low = yd.row > 7;
   return {
-    x: yd.col > 7 ? (yd.col + 6) * cw - bw - padX : yd.col * cw + padX,
-    /* the bottom boxes leave room for the full-screen pill under them */
-    y: yd.row > 7 ? (yd.row + 6) * ch - bh - Math.max(padY, 58) : yd.row * ch + padY,
-    w: bw,
-    h: bh
+    x: right ? x0 + road : x0 + edge,
+    y: low ? y0 + road : y0 + edge,
+    w: cw * 6 - edge - road,
+    h: ch * 6 - road - (low ? bottom : edge)
   };
 }
 
