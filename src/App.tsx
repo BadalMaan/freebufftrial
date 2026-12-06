@@ -526,6 +526,37 @@ export default function App() {
     return () => window.removeEventListener('message', handleExit)
   }, [returnTo])
 
+  const frameRef = useRef<HTMLDivElement>(null)
+
+  // Games fill the screen while they are open, and give it back on the way out.
+  useEffect(() => {
+    const doc = document as Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void }
+    const active = document.fullscreenElement || doc.webkitFullscreenElement || null
+    if (game) {
+      const el = frameRef.current as
+        | (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void })
+        | null
+      if (!el || active) return
+      const request = el.requestFullscreen || el.webkitRequestFullscreen
+      if (!request) return
+      try {
+        const run = request.call(el)
+        if (run && typeof (run as Promise<void>).catch === 'function') (run as Promise<void>).catch(() => {})
+      } catch {
+        /* full screen is optional */
+      }
+      return
+    }
+    if (active) {
+      const exit = document.exitFullscreen || doc.webkitExitFullscreen
+      try {
+        exit && exit.call(document)
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [game])
+
   useEffect(() => {
     const nodes = Array.from(document.querySelectorAll<HTMLElement>('.gp-show'))
     if (!nodes.length) return
@@ -647,7 +678,7 @@ export default function App() {
   let content
   if (game) {
     content = (
-      <div className="gp-frame">
+      <div className="gp-frame" ref={frameRef}>
         <button className="gp-frame-back" aria-label="Back" onClick={() => go(returnTo)}>
           <ArrowLeft size={20} />
         </button>

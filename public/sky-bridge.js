@@ -577,8 +577,11 @@ function makeDeck(laneCount){
   const safe = [];
   const power = [];
   const broken = [];
+  /* a row is wide enough to stand on: at least two lanes hold every step, so a
+     player is not dropping through the bridge on nearly every tap */
+  const hold = Math.min(laneCount, Math.max(2, Math.ceil(laneCount / 2)));
   for (let c = 0; c < COLS; c++){
-    safe.push(rndInt(laneCount));
+    safe.push(shuffle(Array.from({ length: laneCount }, (_, i) => i)).slice(0, hold));
     power.push(null);
     broken.push(new Set());
   }
@@ -593,7 +596,7 @@ function paintBridge(p){
   if (!deck) return;
   tiles.forEach((row) => row.forEach((t) => {
     const c = t.col, l = t.lane;
-    const isSafe = l === deck.safe[c];
+    const isSafe = deck.safe[c].includes(l);
     const revealed = isSafe && c < p.step;
     const hasPower = revealed && deck.power[c] && !deck.taken.has(c);
 
@@ -805,6 +808,7 @@ function makePlayer(hero, order){
     lives: 3,
     step: 0,
     lane: 1,
+    safeLane: 1,
     across: false,
     alive: true,
     deck: null,
@@ -1298,8 +1302,15 @@ function buildEarth(){
 /* ── deck helpers ────────────────────────────────────────── */
 function deckSpot(p){
   if (!p.deck || p.step <= 0) return new THREE.Vector3(0, 0, START_ROW_Z);
-  const lane = p.deck.safe[p.step - 1];
+  const lane = p.safeLane;
   return new THREE.Vector3(LANE_X[lane], 0, COL_Z[p.step - 1]);
+}
+
+/* the holding lane of a row that is closest to where the player stands */
+function nearestSafe(p, col){
+  const options = p.deck.safe[col] || [];
+  if (!options.length) return p.safeLane;
+  return options.reduce((best, l) => (Math.abs(l - p.safeLane) < Math.abs(best - p.safeLane) ? l : best), options[0]);
 }
 
 function waitSpot(i, total){
@@ -1399,6 +1410,7 @@ async function attempt(tile){
 
 async function heroSafe(p, tile){
   p.step = tile.col + 1;
+  p.safeLane = tile.lane;
   tile.reveal = true;
   tile.mat.color.set('#49e58c');
   tile.mat.emissive.set('#2bd07a');
@@ -1421,7 +1433,22 @@ async function heroSafe(p, tile){
   }
 
   await sleep(200);
-  endTurn();
+  keepTurn(p);
+}
+
+/* a player keeps the turn for as long as the bridge holds them */
+function keepTurn(p){
+  if (state.phase !== 'bridge') return;
+  state.busy = false;
+  state.activeCol = p.step;
+  state.follow = p;
+  state.camMode = 'bridge';
+  state.hint = null;
+  setPhase('BRIDGE · ' + p.name);
+  paintBridge(p);
+  renderPowers();
+  renderCards();
+  setPrompt('Still your turn — tap the glowing tile');
 }
 
 async function collectPower(p, row){
@@ -1429,7 +1456,7 @@ async function collectPower(p, row){
   const def = POWER[type];
   p.deck.taken.add(row);
 
-  const tile = tiles[row].find((t) => t.lane === p.deck.safe[row]);
+  const tile = tiles[row].find((t) => t.lane === p.safeLane);
   if (tile) tile.badge.visible = false;
 
   banner(`Power! ${def.label}`, 'good', 1500);
@@ -1608,8 +1635,8 @@ async function runPower(p, type, target){
     banner('+1 life', 'good', 1300);
     await sleep(750);
   } else if (type === 'hint'){
-    hintRow(p);
-    banner('Only two tiles left', 'info', 1300);
+    const left = hintRow(p);
+    banner(`Only ${left} ${left === 1 ? 'tile' : 'tiles'} will hold you`, 'info', 1400);
     await sleep(600);
   } else if (type === 'skip'){
     await skipStep(p);
@@ -1628,27 +1655,26 @@ async function runPower(p, type, target){
 
 function hintRow(p){
   const row = p.step;
-  if (row >= COLS) return;
-  const lanes = LANE_X.length;
-  const safe = p.deck.safe[row];
-  const decoys = shuffle(Array.from({ length: lanes }, (_, i) => i).filter((l) => l !== safe));
-  const keep = new Set([safe, decoys[0]]);
+  if (row >= COLS) return 0;
+  const keep = new Set(p.deck.safe[row]);
   tiles[row].forEach((t) => {
     if (t.fallen || keep.has(t.lane)) return;
     makePuff(t.group.position.x, 0.4, t.group.position.z, 0.7);
     t.group.visible = false;
   });
   state.hint = { player: p.id, row };
+  return keep.size;
 }
 
 async function skipStep(p){
   if (p.step >= COLS){ endTurn(); return; }
   const col = p.step;
-  const lane = p.deck.safe[col];
+  const lane = nearestSafe(p, col);
   const dest = new THREE.Vector3(LANE_X[lane], 0, COL_Z[col]);
   setHeroMode(p.rig, 'run');
   await moveTo(p, dest, 640, 1.5);
   p.lane = lane;
+  p.safeLane = lane;
   p.step = col + 1;
   const tile = tiles[col].find((t) => t.lane === lane);
   if (tile){
@@ -1667,7 +1693,7 @@ async function skipStep(p){
     return;
   }
   await sleep(120);
-  endTurn();
+  keepTurn(p);
 }
 
 async function pushPlayer(actor, target){

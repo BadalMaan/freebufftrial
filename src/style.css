@@ -1688,6 +1688,13 @@ img {
   height: calc(100vh - 44px);
 }
 
+.gp-frame:fullscreen,
+.gp-frame:-webkit-full-screen {
+  height: 100vh;
+  padding: 8px;
+  background: var(--cream-light);
+}
+
 .gp-frame-body {
   flex: 1 1 auto;
   min-width: 0;
