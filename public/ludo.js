@@ -250,10 +250,13 @@ function computeLayout() {
   if (!wrap || !shell) return null;
   const aw = wrap.clientWidth, ah = wrap.clientHeight;
   if (aw < 120 || ah < 120) return null;
-  shell.style.width = `${aw}px`;
-  shell.style.height = `${ah}px`;
-  const w = aw - 16;                 // .board-frame keeps 8px of wooden edge
-  const h = ah - 16;
+  /* the board stays square and centres in the game area, so every square of
+     the 15x15 grid is a square and the paths read at their true width */
+  const side = Math.min(aw, ah);
+  shell.style.width = `${side}px`;
+  shell.style.height = `${side}px`;
+  const w = side - 16;               // .board-frame keeps 8px of wooden edge
+  const h = side - 16;
   if (MAP_ID === 5) return wheelLayout(w, h);
   const cw = w / 15, ch = h / 15;
   const at = (col, row) => ({ x: (col + 0.5) * cw, y: (row + 0.5) * ch });
@@ -301,103 +304,100 @@ function paintBoard() {
   </defs>`);
 
   /* the plate the whole map sits on */
-  out.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="#fffdf6"/>`);
+  out.push(`<rect x="0" y="0" width="${w}" height="${h}" fill="#f7f2e2"/>`);
 
-  /* squares spread across the road they travel along, so the track is a wide
-     avenue: growth happens across the run, never along it */
-  const GROW = 0.06;
-  const ROAD = 0.42;
-  const sq = (c, r, fill, stroke, extra, gx = GROW, gy = GROW) => {
-    const x0 = Math.max(0, X(c) - cw * gx);
-    const y0 = Math.max(0, Y(r) - ch * gy);
-    const x1 = Math.min(w, X(c) + cw * (1 + gx));
-    const y1 = Math.min(h, Y(r) + ch * (1 + gy));
-    return `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" rx="${(m * 0.1).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.7, m * 0.03)}"/>${extra || ''}`;
-  };
+  /* every square is exactly one cell: the 15x15 grid reads cleanly and the
+     track, the lanes and the yards never overlap one another */
+  const pad = m * 0.055;
+  const box = (c, r) => ({
+    x: X(c) + pad,
+    y: Y(r) + pad,
+    w: cw - pad * 2,
+    h: ch - pad * 2
+  });
+  const pave = (b, fill, stroke, extra) =>
+    `<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.11).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${Math.max(0.8, m * 0.038)}"/>${extra || ''}`;
 
-  /* the four yards: compact panels, so the track around them reads wide */
+  /* the four home yards: compact panels tucked into their corners */
   YARDS.forEach((yd, i) => {
     const pal = PALETTE[i];
-    const bed = Math.min(cw, ch) * 0.92;
-    const x = X(yd.col) + bed, y = Y(yd.row) + bed;
-    const sW = cw * 6 - bed * 2, sH = ch * 6 - bed * 2;
+    const yx = X(yd.col) + m * 0.12, yy = Y(yd.row) + m * 0.12;
+    const yw = cw * 6 - m * 0.24, yh = ch * 6 - m * 0.24;
+    const fx = yx + m * 0.5, fy = yy + m * 0.5;
+    const fw = yw - m, fh = yh - m;
     const pl = state.players[i];
-    out.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${sW.toFixed(1)}" height="${sH.toFixed(1)}" rx="${m * 0.46}" fill="url(#pc${i})" filter="url(#boardShadow)"/>`);
-    out.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${sW.toFixed(1)}" height="${sH.toFixed(1)}" rx="${m * 0.46}" fill="url(#pcGloss)"/>`);
-    out.push(`<rect x="${x + m * 0.45}" y="${y + m * 0.45}" width="${sW - m * 0.9}" height="${sH - m * 0.9}" rx="${m * 0.36}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="${m * 0.11}"/>`);
-    out.push(`<rect x="${x + m * 0.95}" y="${y + m * 0.95}" width="${sW - m * 1.9}" height="${sH - m * 1.9}" rx="${m * 0.34}" fill="#fffdf7" stroke="${pal.d}" stroke-width="${m * 0.05}" stroke-opacity=".26"/>`);
 
-    const pad = m * 0.78;
-    const pX = x + pad, pY = y + pad, pW = sW - pad * 2, pH = sH - pad * 2;
-    const cx = x + sW / 2, cy = y + sH / 2;
+    out.push(`<rect x="${yx.toFixed(1)}" y="${yy.toFixed(1)}" width="${yw.toFixed(1)}" height="${yh.toFixed(1)}" rx="${(m * 0.5).toFixed(1)}" fill="url(#pc${i})" filter="url(#boardShadow)"/>`);
+    out.push(`<rect x="${yx.toFixed(1)}" y="${yy.toFixed(1)}" width="${yw.toFixed(1)}" height="${yh.toFixed(1)}" rx="${(m * 0.5).toFixed(1)}" fill="url(#pcGloss)"/>`);
+    out.push(`<rect x="${fx.toFixed(1)}" y="${fy.toFixed(1)}" width="${fw.toFixed(1)}" height="${fh.toFixed(1)}" rx="${(m * 0.4).toFixed(1)}" fill="#fffdf8" stroke="${pal.d}" stroke-opacity=".2" stroke-width="${Math.max(0.8, m * 0.03)}"/>`);
+
+    /* four empty seats, the way a ludo base looks */
+    const r = Math.min(fw, fh) * 0.105;
+    [[0.3, 0.31], [0.7, 0.31], [0.3, 0.64], [0.7, 0.64]].forEach((seat) => {
+      const cx = fx + fw * seat[0], cy = fy + fh * seat[1];
+      out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="#fff" stroke="${pal.c}" stroke-opacity=".5" stroke-width="${(m * 0.05).toFixed(1)}"/>`);
+      out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 0.32).toFixed(1)}" fill="${pal.c}" opacity=".16"/>`);
+    });
+
+    /* the player's name, small, along the bottom of the yard */
     if (pl) {
-      const hgt = Math.min(pH * 0.72, pW * 0.5);
-      out.push(heroAt(pl.hero, cx, pY + pH * 0.72, hgt));
       const nm = String(pl.name || `Player ${i + 1}`).trim().slice(0, 14).toUpperCase();
-      const fs = Math.max(7, Math.min(pH * 0.18, (pW * 0.86) / Math.max(4, nm.length * 0.62)));
-      out.push(`<text x="${cx}" y="${(pY + pH * 0.95).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.08).toFixed(1)}" fill="${pal.d}" paint-order="stroke" stroke="#fffdf7" stroke-width="${(fs * 0.14).toFixed(1)}">${esc(nm)}</text>`);
-    } else {
-      out.push(`<circle cx="${cx}" cy="${cy}" r="${Math.min(pW, pH) * 0.22}" fill="${pal.tint}" opacity=".8"/>`);
-      out.push(`<circle cx="${cx}" cy="${cy}" r="${Math.min(pW, pH) * 0.1}" fill="${pal.c}" opacity=".28"/>`);
+      const fs = Math.max(7, Math.min(fh * 0.075, (fw * 0.62) / Math.max(3.4, nm.length * 0.6)));
+      out.push(`<text x="${(fx + fw / 2).toFixed(1)}" y="${(fy + fh * 0.925).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.1).toFixed(1)}" fill="${pal.d}" paint-order="stroke" stroke="#fffdf8" stroke-width="${(fs * 0.2).toFixed(1)}">${esc(nm)}</text>`);
     }
   });
 
-  /* the 52 track squares */
+  /* the 52 track squares, one clean square per cell */
   RING_CELLS.forEach((pos, i) => {
     const c = pos[0], r = pos[1];
-    const prev = RING_CELLS[(i + RING_CELLS.length - 1) % RING_CELLS.length];
-    const next = RING_CELLS[(i + 1) % RING_CELLS.length];
-    const gx = prev[0] === c || next[0] === c ? ROAD : 0;
-    const gy = prev[1] === r || next[1] === r ? ROAD : 0;
+    const b = box(c, r);
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    const side = Math.min(b.w, b.h);
+
     const owner = STARTS.indexOf(i);
-    let fill = '#fffdf7', stroke = '#e4dece', extra = '';
+    let fill = '#fffdf9', stroke = '#dbcfb2', extra = '';
     if (owner >= 0) {
       fill = `url(#pc${owner})`;
       stroke = PALETTE[owner].d;
-      const p = mid(c, r);
-      extra += `<circle cx="${p.x}" cy="${p.y}" r="${m * 0.19}" fill="none" stroke="#fff" stroke-width="${m * 0.06}" opacity=".8"/>`;
+      extra += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(side * 0.17).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.05).toFixed(1)}" opacity=".8"/>`;
     }
     if (SUPER.has(i)) {
-      const p = mid(c, r);
       fill = '#f8f2ff';
       stroke = '#d7c2f2';
-      const cardW = cw * (1 + gx * 2), cardH = ch * (1 + gy * 2);
-      extra += `<rect x="${(X(c) + cw / 2 - cardW * 0.36).toFixed(1)}" y="${(Y(r) + ch / 2 - cardH * 0.36).toFixed(1)}" width="${(cardW * 0.72).toFixed(1)}" height="${(cardH * 0.72).toFixed(1)}" rx="${m * 0.22}" fill="url(#supGrad)" stroke="#a678e0" stroke-width="${m * 0.055}" filter="url(#supGlow)"/>`;
-      extra += `<text x="${p.x}" y="${p.y + m * 0.02}" font-size="${m * 0.5}" text-anchor="middle" dominant-baseline="central" fill="#5d3a86">⚡</text>`;
+      const cardW = b.w * 0.72, cardH = b.h * 0.72;
+      extra += `<rect x="${(cx - cardW / 2).toFixed(1)}" y="${(cy - cardH / 2).toFixed(1)}" width="${cardW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="${(m * 0.22).toFixed(1)}" fill="url(#supGrad)" stroke="#a678e0" stroke-width="${(m * 0.055).toFixed(1)}" filter="url(#supGlow)"/>`;
+      extra += `<text x="${cx.toFixed(1)}" y="${(cy + m * 0.02).toFixed(1)}" font-size="${(side * 0.52).toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="#5d3a86">⚡</text>`;
     } else if (PUNISH.has(i)) {
-      const p = mid(c, r);
       fill = '#ffece2';
       stroke = '#f0b795';
-      extra += `<text x="${p.x}" y="${p.y}" font-size="${m * 0.55}" text-anchor="middle" dominant-baseline="central">🌀</text>`;
+      extra += `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="${(side * 0.55).toFixed(1)}" text-anchor="middle" dominant-baseline="central">🌀</text>`;
     } else if (BOOST.has(i)) {
-      const p = mid(c, r);
       fill = '#e6f5ff';
       stroke = '#a3cfea';
-      extra += `<text x="${p.x}" y="${p.y}" font-size="${m * 0.55}" text-anchor="middle" dominant-baseline="central">🚀</text>`;
+      extra += `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="${(side * 0.55).toFixed(1)}" text-anchor="middle" dominant-baseline="central">🚀</text>`;
     }
-    out.push(sq(c, r, fill, stroke, extra, gx, gy));
+
+    out.push(pave(b, fill, stroke, extra));
   });
 
   /* arrows pointing into each colour's home lane */
   [[0, 7, 0], [7, 0, 90], [14, 7, 180], [7, 14, 270]].forEach((arrow) => {
     const p = mid(arrow[0], arrow[1]);
-    const s = m * 0.26;
+    const s = Math.min(cw, ch) * 0.22;
     out.push(`<g transform="translate(${p.x} ${p.y}) rotate(${arrow[2]})">
-      <path d="M${-s} ${-s} L${s * 0.6} 0 L${-s} ${s}" fill="none" stroke="#8e8878" stroke-width="${m * 0.085}" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M${-s} ${-s} L${s * 0.6} 0 L${-s} ${s}" fill="none" stroke="#8e8878" stroke-width="${m * 0.08}" stroke-linecap="round" stroke-linejoin="round"/>
     </g>`);
   });
 
-  /* the home columns: just as wide as the track, with chevrons to the centre */
+  /* the home columns: the same width as the track, chevrons to the centre */
   HOME_LANES.forEach((lane, i) => {
-    const horiz = lane[0][1] === lane[lane.length - 1][1];
-    const gx = horiz ? 0 : ROAD;
-    const gy = horiz ? ROAD : 0;
     lane.forEach((c) => {
-      const p = mid(c[0], c[1]);
-      out.push(sq(c[0], c[1], `url(#pc${i})`, PALETTE[i].d,
-        `<g transform="translate(${p.x} ${p.y}) rotate(${[0, 90, 180, 270][i]})" opacity=".65">
-          <path d="M${-m * 0.15} ${-m * 0.17} L${m * 0.13} 0 L${-m * 0.15} ${m * 0.17}" fill="none" stroke="#fff" stroke-width="${m * 0.07}" stroke-linecap="round" stroke-linejoin="round"/>
-        </g>`, gx, gy));
+      const b = box(c[0], c[1]);
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      out.push(pave(b, `url(#pc${i})`, PALETTE[i].d,
+        `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${[0, 90, 180, 270][i]})" opacity=".7">
+          <path d="M${(-m * 0.13).toFixed(1)} ${(-m * 0.15).toFixed(1)} L${(m * 0.11).toFixed(1)} 0 L${(-m * 0.13).toFixed(1)} ${(m * 0.15).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.06).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>`));
     });
   });
 
