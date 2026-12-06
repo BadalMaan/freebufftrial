@@ -159,6 +159,10 @@
   .counts button.sel{background:linear-gradient(#ffe066,#ffc61a);color:#7a4c00;box-shadow:0 4px 0 #d99a00}
   .counts button.sel span{color:#a06d00}
   .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .modes.three{grid-template-columns:repeat(3,1fr);gap:6px}
+  .modes.three button{padding:10px 7px 11px}
+  .modes.three button b{font-size:14px;gap:3px}
+  .modes.three button span{font-size:7.5px;letter-spacing:.4px}
   .modes button{
     padding:11px 12px 12px;border:0;border-radius:16px;cursor:pointer;text-align:left;
     background:#eef7fd;color:#2b5b7c;box-shadow:0 4px 0 #cfe6f4;transition:.14s ease;
@@ -231,6 +235,8 @@
       <p class="sub">Every player gets their own bridge and keeps the turn until a tile gives way. 3 lives each.</p>
       <div class="count-label">MODE</div>
       <div class="modes" id="modes"></div>
+      <div class="count-label">DIFFICULTY</div>
+      <div class="modes three" id="levels"></div>
       <div class="count-label">PLAYERS</div>
       <div class="counts" id="counts"></div>
       <div class="roster" id="roster"></div>
@@ -248,6 +254,7 @@
     </div>
   </div>
 </div>
+<script src="/fullscreen.js"></script>
 <script type="module" src="/sky-bridge.js"></script>
 </body>
 </html>

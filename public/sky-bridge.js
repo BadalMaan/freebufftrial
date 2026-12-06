@@ -96,6 +96,14 @@ const HEROES = [
   { key: 'princess',  name: 'Princess',  tint: '#ff5fa2' }
 ];
 
+/* how many lanes hold each of the six rows: the easy bridge always leaves two
+   ways across, normal mixes them, hard is the classic one-way crawl */
+const DIFFICULTIES = {
+  easy:   { name: 'EASY',   note: 'two ways across every row', hold: [2, 2, 2, 2, 2, 2] },
+  normal: { name: 'NORMAL', note: '2 · 1 · 2 · 2 · 1 · 1 hold', hold: [2, 1, 2, 2, 1, 1] },
+  hard:   { name: 'HARD',   note: 'mostly one lane per row', hold: [1, 1, 1, 2, 1, 1] }
+};
+
 const POWER_LIST = ['push', 'skip', 'hint', 'life', 'knock'];
 const POWER = {
   push:  { icon: '⟲', label: 'Push back 2', color: '#ff8a4c', target: true,  blurb: 'a rival slides back two steps' },
@@ -578,15 +586,15 @@ function buildBridge(laneCount){
 }
 
 /* ── the deck of one player ──────────────────────────────── */
-function makeDeck(laneCount){
+function makeDeck(laneCount, difficulty){
+  const pattern = (DIFFICULTIES[difficulty] || DIFFICULTIES.normal).hold;
   const safe = [];
   const power = [];
   const broken = [];
-  /* a row is wide enough to stand on: at least two lanes hold every step, so a
-     player is not dropping through the bridge on nearly every tap */
-  const hold = Math.min(laneCount, Math.max(2, Math.ceil(laneCount / 2)));
+  const lanes = Array.from({ length: laneCount }, (_, i) => i);
   for (let c = 0; c < COLS; c++){
-    safe.push(shuffle(Array.from({ length: laneCount }, (_, i) => i)).slice(0, hold));
+    const hold = clamp(pattern[c] || 1, 1, laneCount);
+    safe.push(shuffle(lanes).slice(0, hold));
     power.push(null);
     broken.push(new Set());
   }
@@ -841,6 +849,7 @@ function clearPlayers(){
 /* ── state ───────────────────────────────────────────────── */
 const state = {
   mode: 'easy',
+  difficulty: 'normal',
   count: 3,
   lanes: 3,
   phase: 'home',
@@ -968,11 +977,13 @@ function updateCamera(dt, elapsed){
     camLook.set(0, 3.0, -30);
     camOffset.set(Math.sin(a) * 15 + 10, 8.5 + Math.sin(a * 0.8) * 1.4, Math.cos(a) * 15 + 17);
   } else if (state.camMode === 'bridge'){
-    camLook.set(p.x * 0.5, 0.5, p.z - 6.8);
-    camOffset.set(0, 6.8, 10.4);
+    /* far enough back that the hero, the row ahead and the next two rows are
+       all in frame — the runner used to sit below the bottom edge */
+    camLook.set(p.x * 0.5, 0.9, p.z - 3.1);
+    camOffset.set(0, 8.5, 12.5);
   } else if (state.camMode === 'search'){
-    camLook.set(p.x * 0.4, 1.2, p.z - 9.0);
-    camOffset.set(0, 7.4, 14.6);
+    camLook.set(p.x * 0.4, 1.0, p.z - 3.6);
+    camOffset.set(0, 8.2, 13.4);
   } else if (state.camMode === 'result'){
     camLook.set(p.x, p.y + 1.35, p.z - 1.2);
     camOffset.set(0, 1.3, 6.2);
@@ -2028,6 +2039,20 @@ function renderModes(){
   });
 }
 
+function renderLevels(){
+  const list = ['easy', 'normal', 'hard'];
+  $('#levels').innerHTML = list.map((id) => {
+    const d = DIFFICULTIES[id];
+    return `<button data-d="${id}" class="${state.difficulty === id ? 'sel' : ''}"><b>${d.name}</b><span>${d.note}</span></button>`;
+  }).join('');
+  $('#levels').querySelectorAll('button').forEach((b) => {
+    b.onclick = () => {
+      state.difficulty = b.dataset.d;
+      renderLevels();
+    };
+  });
+}
+
 function renderCounts(){
   $('#counts').innerHTML = [2, 3, 4, 5].map((n) =>
     `<button data-n="${n}" class="${state.count === n ? 'sel' : ''}">${n}<span>PLAYERS</span></button>`
@@ -2055,7 +2080,7 @@ function startGame(){
   const lanes = clamp(state.count, 3, 5);
   state.lanes = lanes;
   buildBridge(lanes);
-  state.players.forEach((p) => { p.deck = makeDeck(lanes); });
+  state.players.forEach((p) => { p.deck = makeDeck(lanes, state.difficulty); });
 
   state.players.forEach((p, i) => {
     const spot = waitSpot(i, state.players.length);
@@ -2098,6 +2123,7 @@ function startGame(){
   renderCards();
   renderPowers();
   renderModes();
+  renderLevels();
   banner(`${state.players[0].name} starts!`, 'info', 1500);
   snapCamera();
   setTimeout(() => beginTurn(), beat(700));
@@ -2354,6 +2380,7 @@ const plane = buildPlane();
 const earth = buildEarth();
 
 renderModes();
+renderLevels();
 renderCounts();
 renderRoster();
 resize();
