@@ -254,13 +254,12 @@ function computeLayout() {
   if (!wrap || !shell) return null;
   const aw = wrap.clientWidth, ah = wrap.clientHeight;
   if (aw < 120 || ah < 120) return null;
-  /* the board stays square and centres in the game area, so every square of
-     the 15x15 grid is a square and the paths read at their true width */
-  const side = Math.min(aw, ah);
-  shell.style.width = `${side}px`;
-  shell.style.height = `${side}px`;
-  const w = side - 16;               // .board-frame keeps 8px of wooden edge
-  const h = side - 16;
+  /* the board fills the whole game area — a wide rectangle across the screen —
+     so the walking path runs wide in every direction and nothing is wasted */
+  shell.style.width = `${aw}px`;
+  shell.style.height = `${ah}px`;
+  const w = aw - 16;                 // .board-frame keeps 8px of wooden edge
+  const h = ah - 16;
   if (MAP_ID === 5) return wheelLayout(w, h);
   const cw = w / 15, ch = h / 15;
   const at = (col, row) => ({ x: (col + 0.5) * cw, y: (row + 0.5) * ch });
@@ -273,7 +272,7 @@ function computeLayout() {
     return p;
   });
 
-  return { w, h, cw, ch, at, path: paths, cr: Math.min(cw, ch) * 0.5 };
+  return { w, h, cw, ch, at, path: paths, cr: Math.min(cw * 0.5, ch * 0.6) };
 }
 
 function ringIndexOf(plIdx, p) {
@@ -340,26 +339,15 @@ function paintBoard() {
       }
     }
 
-    /* the player's box */
-    out.push(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" rx="${(m * 0.44).toFixed(1)}" fill="url(#pc${i})" filter="url(#boardShadow)"/>`);
-    out.push(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" rx="${(m * 0.44).toFixed(1)}" fill="url(#pcGloss)"/>`);
-
-    const cardW = r.w * 0.84, cardH = r.h * 0.84;
-    const cX = r.x + (r.w - cardW) / 2, cY = r.y + (r.h - cardH) / 2;
-    out.push(`<rect x="${cX.toFixed(1)}" y="${cY.toFixed(1)}" width="${cardW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="${(Math.min(cardW, cardH) * 0.18).toFixed(1)}" fill="#fffdf7" stroke="${pal.d}" stroke-opacity=".26" stroke-width="${Math.max(0.9, m * 0.04)}"/>`);
-
-    if (pl) {
-      const cx = cX + cardW / 2;
-      const hgt = Math.min(cardH * 0.56, cardW * 0.74);
-      out.push(heroAt(pl.hero, cx, cY + cardH * 0.64, hgt));
-      const nm = String(pl.name || `Player ${i + 1}`).trim().slice(0, 14).toUpperCase();
-      const fs = Math.max(7, Math.min(cardH * 0.15, (cardW * 0.86) / Math.max(4, nm.length * 0.6)));
-      out.push(`<text x="${cx.toFixed(1)}" y="${(cY + cardH * 0.9).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.08).toFixed(1)}" fill="${pal.d}" paint-order="stroke" stroke="#fffdf7" stroke-width="${(fs * 0.18).toFixed(1)}">${esc(nm)}</text>`);
-    } else {
-      const cx = cX + cardW / 2, cy = cY + cardH / 2;
-      out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(Math.min(cardW, cardH) * 0.2).toFixed(1)}" fill="${pal.tint}" opacity=".75"/>`);
-      out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(Math.min(cardW, cardH) * 0.09).toFixed(1)}" fill="${pal.c}" opacity=".25"/>`);
-    }
+    /* nothing boxed here any more: the corner is path, and the player's
+       character simply stands on it with the name written under the feet */
+    if (!pl) return;
+    const cx = r.x + r.w / 2;
+    const hgt = Math.min(r.h * 0.6, r.w * 0.56);
+    out.push(heroAt(pl.hero, cx, r.y + r.h * 0.62, hgt));
+    const nm = String(pl.name || `Player ${i + 1}`).trim().slice(0, 14).toUpperCase();
+    const fs = Math.max(8, Math.min(r.h * 0.15, (r.w * 0.9) / Math.max(4, nm.length * 0.58)));
+    out.push(`<text x="${cx.toFixed(1)}" y="${(r.y + r.h * 0.88).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.08).toFixed(1)}" fill="${pal.d}" paint-order="stroke" stroke="#fffdf7" stroke-width="${(fs * 0.2).toFixed(1)}">${esc(nm)}</text>`);
   });
 
   /* the 52 track squares, one clean square per cell */
@@ -742,18 +730,19 @@ function layoutAll(snap) {
   syncRollBox();
 }
 
-/* ── the player's box: small, sitting in the outer corner of its quadrant ── */
+/* ── where a player's character stands in its corner of the path ── */
 function yardRectOf(pi) {
   const yd = YARDS[pi];
   if (!L || !yd) return null;
   const { cw, ch } = L;
-  const padX = cw * 0.16, padY = ch * 0.16;
-  const bw = cw * 3, bh = ch * 3;
+  const s = Math.min(cw * 2.4, ch * 3.4);
+  const padX = cw * 0.45, padY = ch * 0.3;
   return {
-    x: yd.col > 7 ? (yd.col + 6) * cw - bw - padX : yd.col * cw + padX,
-    y: yd.row > 7 ? (yd.row + 6) * ch - bh - padY : yd.row * ch + padY,
-    w: bw,
-    h: bh
+    x: yd.col > 7 ? (yd.col + 6) * cw - s - padX : yd.col * cw + padX,
+    /* the bottom corners keep clear of the full-screen pill under them */
+    y: yd.row > 7 ? (yd.row + 6) * ch - s - ch * 0.75 : yd.row * ch + padY,
+    w: s,
+    h: s
   };
 }
 
