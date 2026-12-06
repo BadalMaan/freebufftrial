@@ -22,7 +22,12 @@ import { createHeroRig, setHeroMode, updateHeroRig } from './maze-heroes.js';
 
 /* ── helpers ─────────────────────────────────────────────── */
 const $ = (sel) => document.querySelector(sel);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* one dial for the whole game: every walk, fall, power, re-deal and flight is
+   timed off PACE, so each beat can be read instead of flashing past */
+const PACE = 1.6;
+const beat = (ms) => Math.round(ms * PACE);
+const sleep = (ms) => new Promise((r) => setTimeout(r, beat(ms)));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const rndInt = (n) => Math.floor(Math.random() * n);
@@ -625,7 +630,7 @@ async function dealBridge(p){
   const list = tiles.flat();
   let t0 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / 190);
+    const k = Math.min(1, (performance.now() - t0) / beat(190));
     list.forEach((t) => {
       t.group.position.y = -3.4 * k * k;
       t.group.scale.setScalar(Math.max(0.02, 1 - k));
@@ -638,7 +643,7 @@ async function dealBridge(p){
 
   t0 = performance.now();
   while (true){
-    const el = (performance.now() - t0) / 1000;
+    const el = (performance.now() - t0) / (1000 * PACE);
     let done = true;
     list.forEach((t) => {
       const local = clamp((el - t.seq * 0.02) / 0.34, 0, 1);
@@ -868,7 +873,7 @@ function banner(text, kind, hold){
   bannerEl.textContent = text;
   bannerEl.className = 'banner show ' + (kind || 'info');
   clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), hold || 1900);
+  bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), beat(hold || 1900));
 }
 
 function setPrompt(text){
@@ -887,14 +892,14 @@ function warn(text){
     promptEl.classList.remove('warn');
     if (state.phase === 'bridge') setPrompt('Tap the glowing tile');
     if (state.phase === 'search') setPrompt('Tap a mystery crate');
-  }, 1300);
+  }, beat(1300));
 }
 
 function setPhase(text){ $('#phase').textContent = text; }
 
 function hearts(n){
   const total = Math.max(3, n);
-  return Array.from({ length: total }, () => '<i class="on">♥</i>').join('');
+  return Array.from({ length: total }, (_, i) => `<i${i < n ? ' class="on"' : ''}>♥</i>`).join('');
 }
 
 function renderCards(){
@@ -906,9 +911,10 @@ function renderCards(){
         ? '<span class="tag">SAFE</span>'
         : '';
     const pw = p.powers.length ? `<span class="pwcount">✦${p.powers.length}</span>` : '';
+    const walked = on ? `<span class="steps">${p.step}/${COLS}</span>` : '';
     return `<div class="pcard${on ? ' turn' : ''}${p.alive ? '' : ' out'}" data-pid="${p.id}">`
       + `<span class="dot" style="background:${p.tint}"></span><b>${p.name}</b>`
-      + `<span class="hearts">${hearts(p.lives)}</span>${pw}${tag}</div>`;
+      + `<span class="hearts">${hearts(p.lives)}</span>${pw}${walked}${tag}</div>`;
   }).join('');
 }
 
@@ -978,7 +984,7 @@ function updateCamera(dt, elapsed){
   lookGoal.copy(camLook);
   camGoal.copy(camLook).addScaledVector(camOffset, fit);
 
-  const k = 1 - Math.pow(0.00004, dt);
+  const k = 1 - Math.pow(0.0008, dt);
   camera.position.lerp(camGoal, k);
   lookCur.lerp(lookGoal, k);
   camera.lookAt(lookCur);
@@ -998,7 +1004,7 @@ async function moveTo(p, dest, dur, arc = 0.4){
   const from = p.rig.root.position.clone();
   const t0 = performance.now();
   while (true){
-    const t = Math.min(1, (performance.now() - t0) / dur);
+    const t = Math.min(1, (performance.now() - t0) / beat(dur));
     const e = t * t * (3 - 2 * t);
     p.rig.root.position.set(
       from.x + (dest.x - from.x) * e,
@@ -1022,7 +1028,7 @@ async function beamIn(p){
   scene.add(ring);
   const t0 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / 400);
+    const k = Math.min(1, (performance.now() - t0) / beat(400));
     const e = easeOut(k);
     root.scale.setScalar(0.3 + 0.7 * e);
     ring.material.opacity = 0.55 * (1 - k);
@@ -1043,7 +1049,7 @@ async function vanish(p){
   const from = root.position.clone();
   const t0 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / 280);
+    const k = Math.min(1, (performance.now() - t0) / beat(280));
     root.scale.setScalar(Math.max(0.01, 1 - 0.85 * k));
     root.position.y = from.y + k * 1.1;
     await frame();
@@ -1362,7 +1368,7 @@ async function beginTurn(){
   renderPowers();
   renderCards();
   setPrompt('Tap the glowing tile');
-  banner(`${p.name}'s bridge`, 'info', 1100);
+  banner(`${p.name}'s turn`, 'info', 1100);
 }
 
 function endTurn(){
@@ -1432,7 +1438,7 @@ async function heroSafe(p, tile){
     return;
   }
 
-  await sleep(200);
+  await sleep(320);
   keepTurn(p);
 }
 
@@ -1470,7 +1476,7 @@ async function collectPower(p, row){
 
   const t0 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / 720);
+    const k = Math.min(1, (performance.now() - t0) / beat(720));
     sprite.position.y = 1.6 + k * 2.6;
     sprite.material.opacity = 1 - k;
     sprite.scale.setScalar(1.7 + k * 0.9);
@@ -1503,7 +1509,7 @@ async function tileFalls(p, tile){
   const from = p.rig.root.position.clone();
   const t0 = performance.now();
   while (true){
-    const t = Math.min(1, (performance.now() - t0) / 950);
+    const t = Math.min(1, (performance.now() - t0) / beat(950));
     p.rig.root.position.set(from.x, from.y - t * t * 12, from.z + t * 0.9);
     p.rig.root.rotation.z = t * 1.7;
     p.rig.root.rotation.x = t * 0.9;
@@ -1529,7 +1535,7 @@ async function tileFalls(p, tile){
   }
 
   banner(`${p.name} fell — ${p.lives} ${p.lives === 1 ? 'life' : 'lives'} left`, 'bad', 1600);
-  await sleep(650);
+  await sleep(420);
 
   const spot = deckSpot(p);
   p.rig.root.rotation.set(0, 0, 0);
@@ -1543,7 +1549,7 @@ async function tileFalls(p, tile){
   setHeroMode(p.rig, 'idle');
   await beamIn(p);
   paintBridge(p);
-  await sleep(180);
+  await sleep(120);
   endTurn();
 }
 
@@ -1733,7 +1739,7 @@ async function knockPlayer(actor, target){
   const start = target.rig.root.position.clone();
   const t0 = performance.now();
   while (true){
-    const t = Math.min(1, (performance.now() - t0) / 850);
+    const t = Math.min(1, (performance.now() - t0) / beat(850));
     target.rig.root.position.set(start.x, start.y - t * t * 11, start.z + t * 0.8);
     target.rig.root.rotation.z = t * 1.8;
     target.rig.root.rotation.x = t * 0.9;
@@ -1806,7 +1812,7 @@ async function openCrate(p, crate){
   const baseY = crate.group.position.y;
   const t0 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / 420);
+    const k = Math.min(1, (performance.now() - t0) / beat(420));
     crate.group.rotation.z = Math.sin(k * 34) * 0.1 * (1 - k);
     crate.group.position.y = baseY + Math.abs(Math.sin(k * 22)) * 0.18 * (1 - k);
     await frame();
@@ -1842,7 +1848,7 @@ async function findPlane(p, crate){
 
   const t0 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / 700);
+    const k = Math.min(1, (performance.now() - t0) / beat(700));
     const e = 1 + 0.9 * Math.sin(Math.PI * k);
     plane.group.scale.setScalar(0.02 + k * e * 0.98);
     if (k >= 1) break;
@@ -1885,14 +1891,14 @@ async function flyHome(p){
   const curve = planeCurve();
 
   const spinT0 = performance.now();
-  while (performance.now() - spinT0 < 480){
+  while (performance.now() - spinT0 < beat(480)){
     plane.prop.rotation.z += 0.9;
     await frame();
   }
 
   makePuff(0, 0.4, -41.5, 1.6);
   const t0 = performance.now();
-  const dur = 5600;
+  const dur = beat(3800);
 
   while (true){
     const k = Math.min(1, (performance.now() - t0) / dur);
@@ -1924,7 +1930,7 @@ async function flyHome(p){
   /* a slow orbit around the plane on the planet */
   const t1 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t1) / 2600);
+    const k = Math.min(1, (performance.now() - t1) / beat(1800));
     const a = -0.6 + k * 1.2;
     const radius = 15 - k * 2;
     camera.position.set(
@@ -1952,7 +1958,7 @@ function revealEarth(){
   const t0 = performance.now();
   (async () => {
     while (true){
-      const k = Math.min(1, (performance.now() - t0) / 2600);
+      const k = Math.min(1, (performance.now() - t0) / beat(2600));
       const e = easeOut(k);
       earth.group.position.y = targetY - 70 * (1 - e);
       earth.group.scale.setScalar(0.82 + 0.18 * e);
@@ -2094,7 +2100,7 @@ function startGame(){
   renderModes();
   banner(`${state.players[0].name} starts!`, 'info', 1500);
   snapCamera();
-  setTimeout(() => beginTurn(), 700);
+  setTimeout(() => beginTurn(), beat(700));
 }
 
 /* ── input ───────────────────────────────────────────────── */
@@ -2219,7 +2225,7 @@ function tick(){
   for (let i = puffs.length - 1; i >= 0; i--){
     const pf = puffs[i];
     pf.t += dt;
-    const k = Math.min(1, pf.t / 0.9);
+    const k = Math.min(1, pf.t / (0.9 * PACE));
     pf.group.scale.setScalar(0.6 + k * 2.6);
     pf.group.children.forEach((c) => { c.material.opacity = 0.75 * (1 - k); });
     if (k >= 1){
@@ -2250,7 +2256,7 @@ function tick(){
   for (let i = rings.length - 1; i >= 0; i--){
     const r = rings[i];
     r.t += dt;
-    const k = Math.min(1, r.t / 0.75);
+    const k = Math.min(1, r.t / (0.75 * PACE));
     const s = 1 + k * 3.2;
     r.m.scale.set(s, s, s);
     r.m.material.opacity = 0.85 * (1 - k);
@@ -2269,7 +2275,7 @@ function tick(){
       return;
     }
     p.shadow.visible = true;
-    updateHeroRig(p.rig, dt * 0.68);
+    updateHeroRig(p.rig, dt * 0.46);
 
     if (!p.moving && !p.spin){
       const k = Math.min(1, dt * 7);
