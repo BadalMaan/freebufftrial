@@ -2029,7 +2029,7 @@ function renderModes(){
     { id: 'extra', name: 'EXTRA', note: 'cross, then find the plane home' }
   ];
   $('#modes').innerHTML = list.map((m) =>
-    `<button data-m="${m.id}" class="${state.mode === m.id ? 'sel' : ''}"><b>${m.name}</b><span>${m.note}</span></button>`
+    `<button data-m="${m.id}" class="${state.mode === m.id ? 'sel' : ''}"><b>${m.name}</b></button>`
   ).join('');
   $('#modes').querySelectorAll('button').forEach((b) => {
     b.onclick = () => {
@@ -2043,7 +2043,7 @@ function renderLevels(){
   const list = ['easy', 'normal', 'hard'];
   $('#levels').innerHTML = list.map((id) => {
     const d = DIFFICULTIES[id];
-    return `<button data-d="${id}" class="${state.difficulty === id ? 'sel' : ''}"><b>${d.name}</b><span>${d.note}</span></button>`;
+    return `<button data-d="${id}" class="${state.difficulty === id ? 'sel' : ''}"><b>${d.name}</b></button>`;
   }).join('');
   $('#levels').querySelectorAll('button').forEach((b) => {
     b.onclick = () => {
@@ -2055,7 +2055,7 @@ function renderLevels(){
 
 function renderCounts(){
   $('#counts').innerHTML = [2, 3, 4, 5].map((n) =>
-    `<button data-n="${n}" class="${state.count === n ? 'sel' : ''}">${n}<span>PLAYERS</span></button>`
+    `<button data-n="${n}" class="${state.count === n ? 'sel' : ''}">${n}</button>`
   ).join('');
   $('#counts').querySelectorAll('button').forEach((b) => {
     b.onclick = () => {
