@@ -855,7 +855,7 @@ function clearPlayers(){
 
 /* ── state ───────────────────────────────────────────────── */
 const state = {
-  mode: 'easy',
+  mode: 'extra',
   difficulty: 'normal',
   count: 3,
   lanes: 3,
@@ -869,7 +869,10 @@ const state = {
   paintedFor: null,
   hint: null,
   planeCrate: 0,
-  cutscene: false
+  cutscene: false,
+  cratesOpen: false,
+  crateDrop: false,
+  picking: null
 };
 
 const activePlayer = () => state.players[state.turn] || null;
@@ -954,7 +957,7 @@ function renderPowers(){
     box.innerHTML = '<span class="pw-empty">A RARE ⟲ TILE IS SOMEWHERE ON THE BRIDGE</span>';
     return;
   }
-  const usable = p.alive && !state.busy && state.phase === 'bridge';
+  const usable = p.alive && !state.busy && !state.picking && state.phase === 'bridge';
   box.innerHTML = p.powers.map((type, i) => {
     const def = POWER[type];
     return `<button class="pw" data-i="${i}" style="--pw:${def.color}" ${usable ? '' : 'disabled'}>`
@@ -991,7 +994,7 @@ function parkRivals(){
     p.rig.root.rotation.set(0, 0, 0);
     setHeroMode(p.rig, 'idle');
     if (p.across){
-      p.rig.root.position.set((p.order - (n - 1) / 2) * 1.5, 0, CROSS_ROW_Z + 2.4);
+      p.rig.root.position.copy(shoreSpot(p));
       p.yaw = Math.PI;
     } else if (p.step > 0){
       p.rig.root.position.copy(deckSpot(p));
@@ -1398,6 +1401,12 @@ function waitSpot(i, total){
   return new THREE.Vector3(k * 1.9, 0, START_ROW_Z + 3.4);
 }
 
+/* the second point past the bridge, where everyone waits for the rest */
+function shoreSpot(p){
+  const n = state.players.length;
+  return new THREE.Vector3((p.order - (n - 1) / 2) * 1.9, 0, CROSS_ROW_Z + 1.3);
+}
+
 /* ── turn flow ───────────────────────────────────────────── */
 async function beginTurn(){
   const p = activePlayer();
@@ -1411,6 +1420,10 @@ async function beginTurn(){
   renderCards();
 
   if (p.across){
+    if (!state.cratesOpen){
+      await waitAtShore(p);
+      return;
+    }
     await searchTurn(p);
     return;
   }
@@ -1630,28 +1643,111 @@ async function crossBridge(p){
   p.step = COLS;
   endPowerUI();
   setHeroMode(p.rig, 'run');
-  const dest = new THREE.Vector3(0, 0, CROSS_ROW_Z + 1.6);
-  await moveTo(p, dest, 900, 0.95);
+  const dest = shoreSpot(p);
+  await moveTo(p, dest, 1100, 0.9);
   p.target.copy(dest);
   p.yaw = Math.PI;
   setHeroMode(p.rig, 'cheer');
   ringPulse(dest, '#ffd75e');
   sparkleBurst(dest.x, 0.8, dest.z, '#ffe9a8', 18, 1.6);
-  banner(`${p.name} crossed the bridge!`, 'good', 1700);
   renderCards();
+  setPhase('ON THE FAR SHORE');
 
   if (state.mode === 'easy'){
+    banner(`${p.name} crossed the bridge!`, 'good', 1700);
     await sleep(1400);
     showResult(p);
     return;
   }
 
-  revealEarth();
-  await sleep(900);
+  const rest = state.players.filter((q) => !q.across);
+  if (rest.length){
+    const who = rest.length === 1 ? rest[0].name : 'the others';
+    banner(`${p.name} is across — waiting for ${who}`, 'good', 1800);
+    await sleep(1000);
+    endTurn();
+    return;
+  }
+
+  banner(`${p.name} crossed — the whole crew is on the shore!`, 'good', 1500);
+  await sleep(600);
+  await revealCrates();
   endTurn();
 }
 
+/* an across player still on the bridge side of the finale: just waits */
+async function waitAtShore(p){
+  /* safety net: if everyone is already across, the crates stage starts now */
+  if (state.players.every((q) => q.across || !q.alive)){
+    state.busy = true;
+    await revealCrates();
+    endTurn();
+    return;
+  }
+  state.phase = 'wait';
+  state.activeCol = null;
+  state.follow = p;
+  state.camMode = 'search';
+  setPhase('WAITING AT THE SHORE');
+  const spot = shoreSpot(p);
+  p.rig.root.position.copy(spot);
+  p.target.copy(spot);
+  p.rig.root.rotation.set(0, 0, 0);
+  p.yaw = Math.PI;
+  setHeroMode(p.rig, 'idle');
+  snapCamera();
+  renderCards();
+  banner(`${p.name} waits at the shore`, 'info', 1100);
+  await sleep(780);
+  endTurn();
+}
+
+/* the whole crew is across — the mystery crates drop in */
+async function revealCrates(){
+  state.cratesOpen = true;
+  state.crateDrop = true;
+  setPhase('MYSTERY CRATES');
+  banner('Mystery crates — one of them holds the plane!', 'info', 2200);
+
+  crates.forEach((c) => {
+    c.opened = false;
+    c.group.visible = true;
+    c.group.scale.setScalar(0.6);
+    c.group.position.set(c.group.position.x, 9.5, CRATE_Z);
+    c.group.rotation.set(0, 0, 0);
+  });
+  revealEarth();
+  await sleep(160);
+
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(1200));
+    crates.forEach((c, i) => {
+      const kk = clamp((k - i * 0.16) / 0.55, 0, 1);
+      const e = easeOut(kk);
+      c.group.position.y = 0.85 + 8.65 * (1 - e);
+      c.group.scale.setScalar(0.6 + 0.4 * e);
+      c.group.rotation.y = (1 - e) * 1.8;
+    });
+    await frame();
+    if (k >= 1) break;
+  }
+
+  crates.forEach((c) => {
+    c.group.position.y = 0.85;
+    c.group.scale.setScalar(1);
+    c.group.rotation.set(0, 0, 0);
+    makePuff(c.group.position.x, 0.25, c.group.position.z, 1.1);
+    ringPulse(new THREE.Vector3(c.group.position.x, 0, c.group.position.z), '#ffd75e');
+  });
+  sparkleBurst(0, 1.2, CRATE_Z, '#ffe9a8', 20, 2.4);
+  state.crateDrop = false;
+  await sleep(620);
+}
+
 function endPowerUI(){
+  state.picking = null;
+  clearPickRings();
   targetsEl.classList.remove('on');
   targetsEl.innerHTML = '';
 }
@@ -1664,6 +1760,7 @@ function tryUsePower(index){
   if (!type) return;
   const def = POWER[type];
 
+  if (state.picking) return;
   if (def.target){
     const others = state.players.filter((q) => q.alive && q !== p && !q.across);
     if (!others.length){ warn('Nobody to use it on'); return; }
@@ -1673,20 +1770,83 @@ function tryUsePower(index){
   usePower(index, type, null);
 }
 
-function openTargets(def, type, index, others){
-  targetsEl.innerHTML = `<div class="tcard" style="--fx:${def.color}"><b>${def.icon} ${def.label}</b><span>${def.blurb}</span>`
-    + `<div class="trow">${others.map((q) => `<button data-id="${q.id}"><span class="dot" style="background:${q.tint}"></span>${q.name}</button>`).join('')}</div>`
-    + '<button class="tcancel">Cancel</button></div>';
-  targetsEl.classList.add('on');
-  targetsEl.querySelectorAll('.trow button').forEach((b) => {
-    b.onclick = () => {
-      const target = state.players.find((q) => q.id === Number(b.dataset.id));
-      endPowerUI();
-      usePower(index, type, target);
-    };
+let pickRings = [];
+
+function clearPickRings(){
+  pickRings.forEach(({ ring, beam }) => {
+    scene.remove(ring);
+    ring.geometry.dispose();
+    ring.material.dispose();
+    scene.remove(beam);
+    beam.geometry.dispose();
+    beam.material.dispose();
   });
+  pickRings = [];
+}
+
+/* the rivals stand where they stand: light each one up and let the player tap
+   that character on the bridge — no name list */
+function openTargets(def, type, index, others){
+  clearPickRings();
+  state.picking = { def, type, index, others };
+
+  others.forEach((q) => {
+    const at = q.rig.root.position;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.02, 0.095, 10, 36),
+      new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(at.x, 0.14, at.z);
+    ring.renderOrder = 10;
+    scene.add(ring);
+
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.12, 3.4, 22, 1, true),
+      new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false })
+    );
+    beam.position.set(at.x, 1.75, at.z);
+    scene.add(beam);
+
+    pickRings.push({ ring, beam, player: q });
+  });
+
+  targetsEl.innerHTML = `<div class="pickbar" style="--fx:${def.color}">`
+    + `<b>${def.icon} ${def.label}</b><em>tap the player to push</em>`
+    + '<button class="tcancel">CANCEL</button></div>';
+  targetsEl.classList.add('on');
   const cancel = targetsEl.querySelector('.tcancel');
-  if (cancel) cancel.onclick = () => endPowerUI();
+  if (cancel) cancel.onclick = () => { endPowerUI(); renderPowers(); };
+  renderPowers();
+}
+
+/* which lit character is under the finger? */
+function pickAt(cx, cy){
+  const pk = state.picking;
+  if (!pk) return null;
+  const rect = canvas.getBoundingClientRect();
+  const reach = Math.max(54, rect.width * 0.1);
+  let best = null;
+  let bestD = Infinity;
+  pk.others.forEach((q) => {
+    const at = q.rig.root.position.clone();
+    at.y += 1.05;
+    at.project(camera);
+    if (at.z > 1) return;
+    const sx = rect.left + (at.x * 0.5 + 0.5) * rect.width;
+    const sy = rect.top + (-at.y * 0.5 + 0.5) * rect.height;
+    const d = Math.hypot(cx - sx, cy - sy);
+    if (d <= reach && d < bestD){ bestD = d; best = q; }
+  });
+  return best;
+}
+
+function pickUnder(event){
+  const target = pickAt(event.clientX, event.clientY);
+  if (!target) return;
+  const pk = state.picking;
+  endPowerUI();
+  usePower(pk.index, pk.type, target);
 }
 
 function usePower(index, type, target){
@@ -1756,7 +1916,7 @@ async function searchTurn(p){
   state.camMode = 'search';
   setPhase('FIND THE PLANE');
 
-  const spot = new THREE.Vector3((p.order - (state.players.length - 1) / 2) * 1.2, 0, CROSS_ROW_Z + 2.0);
+  const spot = shoreSpot(p);
   p.rig.root.position.copy(spot);
   p.target.copy(spot);
   p.rig.root.rotation.set(0, 0, 0);
@@ -1771,7 +1931,7 @@ async function searchTurn(p){
   renderPowers();
   renderCards();
   setPrompt('Tap a mystery crate');
-  banner(`${p.name} — find the plane`, 'info', 1600);
+  banner(`${p.name} — pick a crate`, 'info', 1600);
 }
 
 async function openCrate(p, crate){
@@ -1984,8 +2144,8 @@ function showResult(winner){
 /* ── setup screens ───────────────────────────────────────── */
 function renderModes(){
   const list = [
-    { id: 'easy', name: 'EASY', note: 'cross the bridge first to win' },
-    { id: 'extra', name: 'EXTRA', note: 'cross, then find the plane home' }
+    { id: 'extra', name: 'EXTRA', note: 'cross, wait for the rest, open a crate, fly home' },
+    { id: 'easy', name: 'EASY', note: 'first across the bridge wins' }
   ];
   $('#modes').innerHTML = list.map((m) =>
     `<button data-m="${m.id}" class="${state.mode === m.id ? 'sel' : ''}"><b>${m.name}</b></button>`
@@ -2052,7 +2212,7 @@ function startGame(){
 
   crates.forEach((c) => {
     c.opened = false;
-    c.group.visible = state.mode === 'extra';
+    c.group.visible = false;
     c.group.scale.setScalar(1);
     c.group.position.y = 0.85;
     c.group.rotation.set(0, 0, 0);
@@ -2075,6 +2235,11 @@ function startGame(){
   state.hint = null;
   state.cutscene = false;
   state.planeCrate = rndInt(3);
+  state.cratesOpen = false;
+  state.crateDrop = false;
+  state.picking = null;
+  clearPickRings();
+  endPowerUI();
   state.camMode = 'bridge';
   state.follow = state.players[0];
 
@@ -2123,6 +2288,7 @@ function crateUnder(event){
 }
 
 canvas.addEventListener('pointerdown', (event) => {
+  if (state.picking){ pickUnder(event); return; }
   if (state.busy) return;
   if (state.phase === 'bridge'){
     const tile = tileUnder(event);
@@ -2134,6 +2300,12 @@ canvas.addEventListener('pointerdown', (event) => {
 });
 
 canvas.addEventListener('pointermove', (event) => {
+  if (state.picking){
+    hoverTile = null;
+    hoverCrate = null;
+    canvas.style.cursor = pickAt(event.clientX, event.clientY) ? 'pointer' : 'default';
+    return;
+  }
   if (state.phase === 'bridge' && !state.busy){
     hoverTile = tileUnder(event);
     hoverCrate = null;
@@ -2299,8 +2471,20 @@ function tick(){
     if (t.badge.visible) t.badge.position.y = 1.35 + Math.sin(elapsed * 2.4 + t.col) * 0.12;
   }));
 
+  if (state.picking){
+    pickRings.forEach(({ ring, beam }, i) => {
+      const s = 1 + Math.sin(elapsed * 4.2 + i) * 0.11;
+      ring.scale.set(s, s, 1);
+      ring.rotation.z = elapsed * 1.6;
+      ring.material.opacity = 0.55 + Math.sin(elapsed * 5 + i) * 0.28;
+      beam.rotation.y = elapsed * 0.9;
+      beam.material.opacity = 0.13 + Math.sin(elapsed * 3.2 + i) * 0.07;
+      beam.position.set(ring.position.x, 1.75, ring.position.z);
+    });
+  }
+
   crates.forEach((c, i) => {
-    if (!c.group.visible) return;
+    if (!c.group.visible || state.crateDrop) return;
     const on = state.phase === 'search' && !state.busy;
     c.group.position.y = 0.85 + (on ? Math.sin(elapsed * 1.6 + i * 1.4) * 0.06 : 0);
     c.ring.material.opacity = on ? 0.35 + Math.sin(elapsed * 3 + i) * 0.16 : 0.16;

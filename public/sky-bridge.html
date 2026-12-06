@@ -47,21 +47,26 @@
     box-shadow:0 4px 0 #c2540c,0 9px 18px rgba(150,60,0,.25);
   }
   .hud-top{display:flex;flex-direction:column;gap:7px;align-items:flex-start;max-width:100%}
-  .powers{display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto;max-width:100%}
-  .pw{
-    display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;padding:6px 11px 7px;border-radius:13px;
-    color:#0d3350;background:rgba(255,255,255,.96);
-    font:800 11px 'Baloo 2',sans-serif;letter-spacing:.3px;
-    box-shadow:0 3px 0 var(--pw,#7cc4e8),0 8px 18px rgba(12,60,102,.18);
-    transition:transform .12s ease,box-shadow .12s ease;
-    animation:pwPop .42s cubic-bezier(.2,1.7,.5,1) both;
+  /* the power lives in the top middle, big enough to read at a glance */
+  .powers{
+    position:absolute;left:50%;top:clamp(64px,9.5vh,104px);transform:translateX(-50%);
+    display:flex;gap:10px;flex-wrap:wrap;justify-content:center;
+    pointer-events:auto;max-width:min(92vw,720px);
   }
-  .pw span{font-size:14px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
-  .pw:active{transform:translateY(2px);box-shadow:0 1px 0 var(--pw,#7cc4e8)}
-  .pw[disabled]{opacity:.5;cursor:default}
+  .pw{
+    display:inline-flex;align-items:center;gap:10px;border:0;cursor:pointer;padding:13px 24px 14px;border-radius:20px;
+    color:#0d3350;background:linear-gradient(#ffffff,#e9f6ff);
+    font:800 clamp(16px,2vw,19px) 'Baloo 2',sans-serif;letter-spacing:.4px;
+    box-shadow:0 5px 0 var(--pw,#7cc4e8),0 5px 0 4px rgba(255,255,255,.55),0 16px 32px rgba(12,60,102,.28);
+    transition:transform .12s ease,box-shadow .12s ease;
+    animation:pwPop .52s cubic-bezier(.2,1.7,.5,1) both;
+  }
+  .pw span{font-size:clamp(22px,2.6vw,26px);line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+  .pw:active{transform:translateY(3px);box-shadow:0 2px 0 var(--pw,#7cc4e8)}
+  .pw[disabled]{opacity:.55;cursor:default}
   .pw-empty{
-    padding:5px 10px 6px;border-radius:12px;background:rgba(255,255,255,.55);
-    font:800 10px 'Baloo 2',sans-serif;letter-spacing:.3px;color:#3d6480;
+    padding:7px 14px 8px;border-radius:14px;background:rgba(255,255,255,.62);
+    font:800 11px 'Baloo 2',sans-serif;letter-spacing:.4px;color:#3d6480;text-align:center;
   }
   @keyframes pwPop{from{opacity:0;transform:scale(.6) translateY(6px)}to{opacity:1;transform:none}}
 
@@ -102,26 +107,24 @@
   @keyframes fxIn{from{opacity:0;transform:scale(.72) translateY(16px)}to{opacity:1;transform:none}}
   @keyframes fxSpin{from{transform:scale(.4) rotate(-18deg);opacity:0}to{transform:none;opacity:1}}
 
+  /* the push picker: no list — the players themselves light up on the bridge */
   .targets{
-    position:absolute;inset:0;z-index:5;display:none;place-items:center;padding:14px;
-    background:rgba(9,44,86,.34);backdrop-filter:blur(2px);pointer-events:auto;
+    position:absolute;inset:0;z-index:5;display:none;pointer-events:none;
   }
-  .targets.on{display:grid;animation:cardIn .2s ease both}
-  .tcard{
-    width:min(360px,100%);padding:18px 18px 14px;border-radius:26px;text-align:center;background:#fff;
-    border:3px solid var(--fx,#7cc4e8);
-    box-shadow:0 10px 0 rgba(80,140,190,.4),0 0 0 8px rgba(255,255,255,.28),0 24px 50px rgba(8,44,80,.35);
+  .targets.on{display:block}
+  .pickbar{
+    position:absolute;left:50%;top:clamp(158px,27vh,250px);transform:translateX(-50%);
+    display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;
+    padding:11px 14px 12px 18px;border-radius:18px;max-width:92vw;
+    background:#fff;border:3px solid var(--fx,#7cc4e8);
+    box-shadow:0 8px 0 rgba(80,140,190,.35),0 0 0 7px rgba(255,255,255,.3),0 22px 44px rgba(8,44,80,.32);
+    pointer-events:auto;animation:cardIn .22s ease both;
   }
-  .tcard b{display:block;font:800 20px 'Baloo 2',sans-serif;color:#123a58}
-  .tcard>span{display:block;margin-top:2px;font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#8aa6bb}
-  .trow{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:11px}
-  .trow button{
-    display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;padding:9px 13px 10px;border-radius:14px;
-    background:#f1f8fd;color:#123a58;font:800 13px 'Baloo 2',sans-serif;box-shadow:0 4px 0 #d3e7f4;transition:.12s;
-  }
-  .trow button:active{transform:translateY(3px);box-shadow:0 1px 0 #d3e7f4}
-  .trow .dot{width:9px;height:9px;border-radius:50%}
-  .tcancel{margin-top:11px;border:0;background:none;color:#7d97ab;font:800 11px 'Baloo 2',sans-serif;letter-spacing:.6px;cursor:pointer;text-transform:uppercase}
+  .pickbar b{font:800 clamp(15px,2vw,18px) 'Baloo 2',sans-serif;color:#123a58}
+  .pickbar em{font:900 9.5px 'Inter',sans-serif;font-style:normal;letter-spacing:1.4px;color:#8aa6bb;text-transform:uppercase}
+  .pickbar .tcancel{border:0;background:#f1f8fd;color:#4b7c9c;font:800 11px 'Baloo 2',sans-serif;
+    letter-spacing:.6px;cursor:pointer;text-transform:uppercase;padding:7px 11px 8px;border-radius:11px}
+  .pickbar .tcancel:active{transform:translateY(2px)}
 
   .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:8px}
   .banner{
@@ -215,6 +218,7 @@
 
   @media (max-width:560px){
     .players{gap:4px;max-width:100%;margin-left:0;order:3;flex-basis:100%;justify-content:flex-start}
+    .powers{top:clamp(98px,14vh,132px)}
     .pcard{padding:4px 7px 5px;font-size:10px}
     .phase,.hud-btn{font-size:11px;padding:8px 11px 9px}
     .card{right:0}
@@ -237,8 +241,8 @@
         <div class="phase" id="phase">BRIDGE</div>
         <div class="players" id="players"></div>
       </div>
-      <div class="powers" id="powers"></div>
     </div>
+    <div class="powers" id="powers"></div>
     <div class="mid"><div class="banner" id="banner"></div></div>
     <div class="prompt" id="prompt"></div>
     <div class="targets" id="targets"></div>
