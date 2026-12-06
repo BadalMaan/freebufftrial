@@ -869,6 +869,7 @@ const state = {
   paintedFor: null,
   hint: null,
   planeCrate: 0,
+  planeFinder: null,
   cutscene: false,
   cratesOpen: false,
   crateDrop: false,
@@ -1200,9 +1201,11 @@ const crates = [];
 const crateHits = [];
 
 function buildCrates(){
-  [-3.6, 0, 3.6].forEach((x, i) => {
+  /* one crate per player (2-5): each player gets to walk up and pick one */
+  for (let i = 0; i < 5; i++){
     const g = new THREE.Group();
-    g.position.set(x, 0.85, CRATE_Z);
+    g.position.set((i - 2) * 3.4, 0.85, CRATE_Z);
+    g.visible = false;
 
     const box = slab(1.8, 1.6, 1.8, 0.26, '#e3b072', { rough: 0.78 });
     g.add(box);
@@ -1231,7 +1234,7 @@ function buildCrates(){
     scene.add(g);
     g.traverse((o) => { if (o.isMesh){ o.userData.crate = i; crateHits.push(o); } });
     crates.push({ index: i, group: g, ring, badge, opened: false });
-  });
+  }
 }
 
 function buildPlanePad(){
@@ -1714,14 +1717,20 @@ async function waitAtShore(p){
 async function revealCrates(){
   state.cratesOpen = true;
   state.crateDrop = true;
+  state.planeFinder = null;
+  const n = Math.min(state.players.length, crates.length);
+  state.planeCrate = rndInt(n);
+  const gap = n <= 3 ? 3.4 : n === 4 ? 2.7 : 2.2;
   setPhase('MYSTERY CRATES');
   banner('Mystery crates — one of them holds the plane!', 'info', 2200);
 
-  crates.forEach((c) => {
-    c.opened = false;
-    c.group.visible = true;
+  crates.forEach((c, i) => {
+    const on = i < n;
+    c.opened = !on;
+    c.group.visible = on;
+    if (!on) return;
     c.group.scale.setScalar(0.6);
-    c.group.position.set(c.group.position.x, 9.5, CRATE_Z);
+    c.group.position.set((i - (n - 1) / 2) * gap, 9.5, CRATE_Z);
     c.group.rotation.set(0, 0, 0);
   });
   revealEarth();
@@ -1731,6 +1740,7 @@ async function revealCrates(){
   while (true){
     const k = Math.min(1, (performance.now() - t0) / beat(1200));
     crates.forEach((c, i) => {
+      if (!c.group.visible) return;
       const kk = clamp((k - i * 0.16) / 0.55, 0, 1);
       const e = easeOut(kk);
       c.group.position.y = 0.85 + 8.65 * (1 - e);
@@ -1742,6 +1752,7 @@ async function revealCrates(){
   }
 
   crates.forEach((c) => {
+    if (!c.group.visible) return;
     c.group.position.y = 0.85;
     c.group.scale.setScalar(1);
     c.group.rotation.set(0, 0, 0);
@@ -1987,20 +1998,49 @@ async function openCrate(p, crate){
   crate.group.rotation.z = 0;
   crate.group.position.y = baseY;
   crate.opened = true;
+  crate.group.visible = false;
 
   if (crate.index === state.planeCrate){
-    crate.group.visible = false;
-    await findPlane(p, crate);
+    /* no reveal yet — everyone still gets their own pick first */
+    state.planeFinder = p;
+    makePuff(crate.group.position.x, baseY, crate.group.position.z, 1.4);
+    ringPulse(new THREE.Vector3(crate.group.position.x, 0, crate.group.position.z), '#ffd75e');
+    banner(`${p.name} — something heavy in this one…`, 'info', 1800);
+    await sleep(950);
+    await afterCrate();
     return;
   }
 
   makePuff(crate.group.position.x, baseY, crate.group.position.z, 1.4);
   sparkleBurst(crate.group.position.x, baseY + 0.6, crate.group.position.z, '#ffffff', 12, 1.3);
-  crate.group.visible = false;
   banner('Just clouds…', 'bad', 1300);
   await sleep(750);
-  state.busy = false;
-  endTurn();
+  await afterCrate();
+}
+
+/* keep handing out crate turns until every box has been picked */
+async function afterCrate(){
+  if (crates.some((c) => c.group.visible && !c.opened)){
+    state.busy = false;
+    endTurn();
+    return;
+  }
+  await crateFinale();
+}
+
+/* everybody has chosen — now the plane comes out and flies home */
+async function crateFinale(){
+  const finder = state.planeFinder || state.players.find((q) => q.across) || state.players[0];
+  state.busy = true;
+  state.phase = 'plane';
+  state.follow = finder;
+  state.camMode = 'search';
+  setPhase('THE PLANE!');
+  clearPrompt();
+  renderCards();
+  banner(`Everyone picked — ${finder.name} had the plane!`, 'good', 2600);
+  await sleep(1250);
+  await findPlane(finder, null);
 }
 
 async function findPlane(p, crate){
