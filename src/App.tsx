@@ -47,7 +47,7 @@ type Skill = { id: SkillId; title: string; tone: string; Icon: typeof Mic; bands
 const SUPERHERO: Game = {
   id: 'superhero',
   title: 'Superhero Fight',
-  img: '/images/global-super-hero-poster.png',
+  img: '/images/games/superhero-fight.jpg',
   src: '/arena.html',
   tag: 'Fun',
 }

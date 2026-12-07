@@ -2453,9 +2453,13 @@ function buildBrute() {
   const fighters = [];
   let spread = 3.35;
   function applySpread(f) {
-    f.baseX = -f.toward * spread;
+    // 2 vs 2 stands the partner half a step behind and inside its team leader,
+    // so four champions read as two pairs facing each other instead of a line.
+    const rank = f.rank || 0;
+    f.baseX = -f.toward * spread * (rank ? .52 : .94);
+    f.baseZ = FIGHTER_Z + rank * 1.45;
     f.baseRot = f.toward * FACE_TURN;
-    f.root.position.set(f.baseX, 0, FIGHTER_Z);
+    f.root.position.set(f.baseX, 0, f.baseZ);
     f.root.rotation.set(0, f.baseRot, 0);
     f.sX = f.baseX; f.sY = 0; f.sRz = 0; f.sRx = 0; f.sRy = f.baseRot;
   }
@@ -2477,7 +2481,7 @@ function buildBrute() {
     return tex;
   })();
 
-  function makeFighter(index, charId, asset) {
+  function makeFighter(index, charId, asset, role) {
     const model = instantiate(asset, charId);
     const root = new THREE.Group();
     // Yaw first, then pitch and roll around the fighter's own axes. With the
@@ -2487,9 +2491,10 @@ function buildBrute() {
     root.add(model);
     scene.add(root);
     const clips = asset.clips;
-    const toward = index === 0 ? 1 : -1;
+    const toward = role ? role[0] : (index === 0 ? 1 : -1);
+    const rank = role ? role[1] : 0;
     const f = {
-      root, model, index, charId, modelId: modelOf(charId), clips,
+      root, model, index, charId, modelId: modelOf(charId), clips, rank, baseZ: FIGHTER_Z,
       mixer: new THREE.AnimationMixer(model),
       action: null, currentClip: null, poseKey: '', pose: '',
       idle: chooseClip(clips, [/^idle$/i]),
@@ -2547,7 +2552,10 @@ function buildBrute() {
     camera.lookAt(0, 3.72, 0);
     camera.updateProjectionMatrix();
     const halfW = Math.tan(camera.fov * Math.PI / 360) * (camera.position.z - FIGHTER_Z) * aspect;
-    const stance = aspect >= 1.6 ? .68 : .6;
+    // Four champions need a wider frame than a duel: the same spread would push
+    // the partners out of shot.
+    const four = fighters.length > 2;
+    const stance = four ? (aspect >= 1.6 ? .54 : .48) : (aspect >= 1.6 ? .68 : .6);
     spread = Math.max(1.2, Math.min(9.5, halfW * stance));
     fighters.forEach((f) => { if (f) applySpread(f); });
   }
@@ -2624,7 +2632,6 @@ function buildBrute() {
   function currentIds() {
     try {
       if (typeof window.gshGetCharacters === 'function') return window.gshGetCharacters();
-      if (typeof game !== 'undefined') return [game.p1.characterId, game.p2.characterId];
     } catch (_) { /* fall through */ }
     return ['giant', 'wizard'];
   }
@@ -2632,7 +2639,8 @@ function buildBrute() {
   async function refreshFighters(ids) {
     const models = ids.map(modelOf);
     abortUnused(models);
-    if (fighters[0] && fighters[1] && fighters[0].charId === ids[0] && fighters[1].charId === ids[1]) return;
+    const same = fighters.length === ids.length && ids.every((id, i) => fighters[i] && fighters[i].charId === id);
+    if (same) return;
     const token = ++fighterToken;
     let loaded;
     try { loaded = await Promise.all(models.map(loadCharacter)); } catch (e) {
@@ -2641,8 +2649,11 @@ function buildBrute() {
     }
     if (token !== fighterToken) return; // a newer selection already took over
     fighters.forEach((f) => { if (f) scene.remove(f.root); });
-    fighters[0] = makeFighter(0, ids[0], loaded[0]);
-    fighters[1] = makeFighter(1, ids[1], loaded[1]);
+    fighters.length = 0;
+    // Two ids are a duel (left, right); four are a 2 vs 2 (left lead, left
+    // partner, right lead, right partner).
+    const roles = ids.length > 2 ? [[1, 0], [1, 1], [-1, 0], [-1, 1]] : [[1, 0], [-1, 0]];
+    ids.forEach((id, i) => { fighters[i] = makeFighter(i, id, loaded[i], roles[i]); });
     resize();
     window.gsh3dReady = true;
     window.gsh3dProgress = 1;
@@ -2912,7 +2923,7 @@ function buildBrute() {
   const handLocal = new THREE.Vector3(), handWorld = new THREE.Vector3();
   const propWorld = new THREE.Vector3(), propQuat = new THREE.Quaternion(), rootQuat = new THREE.Quaternion();
   const handY = new THREE.Vector3(), barrelAxis = new THREE.Vector3(0, 0, 1);
-  const anchors = { p1: { x: 0, y: 0 }, p2: { x: 0, y: 0 } };
+  const anchors = { p1: { x: 0, y: 0 }, p1m: { x: 0, y: 0 }, p2: { x: 0, y: 0 }, p2m: { x: 0, y: 0 } };
 
   const arenaScreenEl = document.getElementById('arenaScreen');
   const onArenaScreen = () => !!arenaScreenEl && !arenaScreenEl.classList.contains('hidden');
@@ -3002,7 +3013,12 @@ function buildBrute() {
       }
 
       fighters.forEach((f, i) => {
-        const qState = (i === 0 ? state.p1 : state.p2) || {};
+        // Each body reads the beat of its own team's champion: the partner mirrors
+        // the team's fall and hurt, but plays its own released power.
+        const sideKey = f.toward === 1 ? 'p1' : 'p2';
+        const qState = (f.rank === 1
+          ? (state[sideKey + 'm'] || state[sideKey])
+          : state[sideKey]) || {};
         // Debug hook: window.gsh3dFallDemo = <seconds since the blow> replays the
         // knockdown frozen at that instant, so the collapse can be judged beat by
         // beat without waiting for a match. Set it to null to hand control back.
@@ -3011,7 +3027,7 @@ function buildBrute() {
         });
         const toward = f.toward;
         const sig = STYLES[f.charId] || STYLES[modelOf(f.charId)] || STYLES.warrior;
-        const winner = state.winnerSide === (i + 1);
+        const winner = state.winnerSide === (f.toward === 1 ? 1 : 2);
         let x = f.baseX, y = 0, rx = 0, rz = 0, ry = f.baseRot, pose = 'idle';
         // The knockdown and the recovery are clocked by the page's fall timer so
         // the authored limb track cannot slide out of step with the body's arc.
@@ -3269,7 +3285,7 @@ function buildBrute() {
         f.sRz += (rz - f.sRz) * kRoot;
         f.sRx += (rx - f.sRx) * kRoot;
         f.sRy += (ry - f.sRy) * Math.min(1, kRoot * .85);
-        f.root.position.set(f.sX, f.sY, FIGHTER_Z);
+        f.root.position.set(f.sX, f.sY, f.baseZ == null ? FIGHTER_Z : f.baseZ);
         f.root.rotation.set(f.sRx, f.sRy, f.sRz);
         if (f.shadow) {
           // The blob is a child of the root, so cancel the root's rotation and
@@ -3317,7 +3333,9 @@ function buildBrute() {
         // Reuse the published anchor objects: a fresh {x,y} pair per fighter per
         // frame is small, but it is still steady garbage on a 60-120 Hz loop.
         handWorld.copy(handLocal).applyMatrix4(f.root.matrixWorld).project(camera);
-        const anchor = i === 0 ? anchors.p1 : anchors.p2;
+        const anchor = f.toward === 1
+          ? (f.rank === 1 ? anchors.p1m : anchors.p1)
+          : (f.rank === 1 ? anchors.p2m : anchors.p2);
         anchor.x = clamp(handWorld.x * .5 + .5, 0, 1);
         anchor.y = clamp(-handWorld.y * .5 + .5, 0, 1);
       });

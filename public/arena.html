@@ -274,8 +274,6 @@
   /* Cinematic grade + impact flash for the clash. */
   #arenaVignette{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;transition:opacity .5s ease;background:radial-gradient(ellipse at 50% 52%,rgba(2,8,16,0) 38%,rgba(2,8,16,.26) 80%,rgba(2,8,16,.46) 100%)}
   #arenaVignette.on{opacity:1}
-  #arenaFlash{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 52%,#ffffff,#dff1ff 44%,rgba(255,255,255,0) 80%);transition:opacity .2s ease}
-  #arenaFlash.hit{transition:none}
 
   /* A locked pick stays a mystery card: the power is never shown before the clash. */
   .power-slot-btn.mystery-slot{background:linear-gradient(180deg,#f4fbff,#d6ebfb)!important;border:1px dashed #78aed2!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.85),0 3px 9px rgba(9,38,64,.16)!important}
@@ -424,6 +422,35 @@
     #arenaScreen header{padding:5px 7px!important}
   }
 </style>
+
+<style id="team-clash-2v2">
+  /* ---------- 1 vs 1 / 2 vs 2 switch ---------- */
+  .mode-btn{font:900 10px/1 Orbitron,Inter,sans-serif;letter-spacing:.1em;padding:7px 13px;border-radius:11px;border:1px solid #c8dcef;background:linear-gradient(180deg,#fff,#eef6ff);color:#215a80;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,background .2s ease,color .2s ease}
+  .mode-btn:hover{transform:translateY(-1px);box-shadow:0 6px 14px rgba(22,72,110,.14)}
+  .mode-btn.active{background:linear-gradient(150deg,#1a9ae8,#1157b6);border-color:#0d7fd0;color:#fff;box-shadow:0 6px 16px rgba(17,87,182,.32)}
+
+  /* ---------- Team partner picker (2 vs 2 only) ---------- */
+  .mate-block{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed #cbdeee}
+  body.mode-2v2 .mate-block{display:block}
+  /* The partner needs the room, so the live 3D preview card steps aside. */
+  body.mode-2v2 .p-preview{display:none}
+  body.mode-2v2 main > div{overflow-y:auto}
+
+  /* ---------- Second power row (2 vs 2 only) ---------- */
+  .mate-slots{display:none!important}
+  body.mode-2v2 .mate-slots{display:grid!important}
+  body.mode-2v2 .power-slot-btn,body.mode-2v2 .power-slot-btn.has-art{height:52px!important;min-height:52px!important}
+  body.mode-2v2 #p1SlotsContainer,body.mode-2v2 #p2SlotsContainer,
+  body.mode-2v2 #p1MateSlotsContainer,body.mode-2v2 #p2MateSlotsContainer{height:52px}
+  body.mode-2v2 .power-slot-btn .slot-art,body.mode-2v2 .slot-reel-card .slot-art{width:30px;height:34px}
+  body.mode-2v2 .power-slot-btn .slot-art-name,body.mode-2v2 .slot-reel-card .slot-art-name{font-size:6.4px}
+  body.mode-2v2 .power-slot-btn .slot-mystery{font-size:19px}
+  @media(max-height:860px){
+    body.mode-2v2 .power-slot-btn,body.mode-2v2 .power-slot-btn.has-art{height:42px!important;min-height:42px!important}
+    body.mode-2v2 #p1SlotsContainer,body.mode-2v2 #p2SlotsContainer,
+    body.mode-2v2 #p1MateSlotsContainer,body.mode-2v2 #p2MateSlotsContainer{height:42px}
+  }
+</style>
 </head>
 <body class="w-screen h-dvh overflow-hidden bg-slate-100 text-slate-900 flex flex-col">
 
@@ -471,7 +498,7 @@
       </div>
     </div>
 
-    <div class="relative z-10 text-[11px] text-slate-500 font-medium">
+    <div id="posterFooterNote" class="relative z-10 text-[11px] text-slate-500 font-medium">
       Two players • Same screen • 0–100% Power Lines
     </div>
   </section>
@@ -493,10 +520,19 @@
           CHOOSE YOUR CHAMPIONS
         </div>
       </div>
-      <div class="px-2.5 py-1 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 font-bold text-[10px] sm:text-xs uppercase">
+      <div id="modeBadge" class="px-2.5 py-1 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 font-bold text-[10px] sm:text-xs uppercase">
         2 PLAYER CLASH
       </div>
     </header>
+
+    <!-- Match mode: a straight duel, or two champions a side -->
+    <div class="w-full max-w-6xl mx-auto flex items-center justify-center gap-2 shrink-0 my-1.5">
+      <span class="text-[10px] font-black tracking-widest text-slate-400 uppercase">MODE</span>
+      <div id="modePicker" class="flex items-center gap-1.5">
+        <button type="button" data-mode="1v1" class="mode-btn active">&#9876; 1 VS 1</button>
+        <button type="button" data-mode="2v2" class="mode-btn">&#128101; 2 VS 2 TEAMS</button>
+      </div>
+    </div>
 
     <!-- Main Two-Column Champion Cards -->
     <main class="flex-1 min-h-0 w-full max-w-6xl mx-auto my-2 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 items-stretch">
@@ -522,6 +558,16 @@
           </div>
           <div id="p1SuitPills" class="char-pick"></div>
         </div>
+
+        <!-- Team partner (2 vs 2 only) -->
+        <div id="p1MateBlock" class="mate-block">
+          <div class="flex items-center justify-between">
+            <label for="p1MateNameInput" class="text-[10px] font-bold tracking-wider text-slate-500 uppercase">TEAM PARTNER</label>
+            <span id="p1MateBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">SPIDER</span>
+          </div>
+          <input id="p1MateNameInput" type="text" maxlength="16" value="SPIDER" class="w-full mt-1 mb-1 px-3 py-1.5 rounded-xl bg-white border border-slate-300 focus:border-sky-600 focus:ring-2 focus:ring-sky-200 outline-none font-display font-extrabold text-xs text-sky-900 uppercase transition" />
+          <div id="p1MateSuitPills" class="char-pick"></div>
+        </div>
       </div>
 
       <!-- Player 2 Card -->
@@ -546,6 +592,16 @@
           </div>
           <div id="p2SuitPills" class="char-pick"></div>
         </div>
+
+        <!-- Team partner (2 vs 2 only) -->
+        <div id="p2MateBlock" class="mate-block">
+          <div class="flex items-center justify-between">
+            <label for="p2MateNameInput" class="text-[10px] font-bold tracking-wider text-slate-500 uppercase">TEAM PARTNER</label>
+            <span id="p2MateBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800">WARRIOR</span>
+          </div>
+          <input id="p2MateNameInput" type="text" maxlength="16" value="WARRIOR" class="w-full mt-1 mb-1 px-3 py-1.5 rounded-xl bg-white border border-slate-300 focus:border-orange-600 focus:ring-2 focus:ring-orange-200 outline-none font-display font-extrabold text-xs text-orange-900 uppercase transition" />
+          <div id="p2MateSuitPills" class="char-pick"></div>
+        </div>
       </div>
     </main>
 
@@ -568,7 +624,6 @@
   <!-- ===================================================================== -->
   <section id="arenaScreen" class="hidden w-full h-full flex-col justify-between p-2 sm:p-3 overflow-hidden bg-slate-100">
     <div id="arenaVignette" aria-hidden="true"></div>
-    <div id="arenaFlash" aria-hidden="true"></div>
     <!-- Top Power Lines & Round Bar -->
     <header class="w-full max-w-7xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-2 shrink-0">
       <!-- Player 1 Power Line (0 - 100%): a thick bar with the name written inside it -->
@@ -634,6 +689,7 @@
       <!-- Player 1 Slots 1..5 -->
       <div class="flex flex-col gap-1">
         <div id="p1SlotsContainer" class="grid grid-cols-5 gap-1.5"></div>
+        <div id="p1MateSlotsContainer" class="grid grid-cols-5 gap-1.5 mate-slots"></div>
       </div>
 
       <!-- Center Simple Blue ATTACK! Button -->
@@ -646,6 +702,7 @@
       <!-- Player 2 Slots 1..5 -->
       <div class="flex flex-col gap-1">
         <div id="p2SlotsContainer" class="grid grid-cols-5 gap-1.5"></div>
+        <div id="p2MateSlotsContainer" class="grid grid-cols-5 gap-1.5 mate-slots"></div>
       </div>
     </footer>
   </section>
@@ -875,6 +932,13 @@ const p1NameInput = document.getElementById('p1NameInput');
     const p2SuitPills = document.getElementById('p2SuitPills');
     const p1SuitBadge = document.getElementById('p1SuitBadge');
     const p2SuitBadge = document.getElementById('p2SuitBadge');
+    const p1MateSuitPills = document.getElementById('p1MateSuitPills');
+    const p2MateSuitPills = document.getElementById('p2MateSuitPills');
+    const p1MateBadge = document.getElementById('p1MateBadge');
+    const p2MateBadge = document.getElementById('p2MateBadge');
+    const p1MateNameInput = document.getElementById('p1MateNameInput');
+    const p2MateNameInput = document.getElementById('p2MateNameInput');
+    const modeBadge = document.getElementById('modeBadge');
 
     const hudP1Name = document.getElementById('hudP1Name');
     const hudP2Name = document.getElementById('hudP2Name');
@@ -885,10 +949,34 @@ const p1NameInput = document.getElementById('p1NameInput');
     const hudRoundNum = document.getElementById('hudRoundNum');
     const arenaStatusPill = document.getElementById('arenaStatusPill');
     const arenaVignette = document.getElementById('arenaVignette');
-    const arenaFlash = document.getElementById('arenaFlash');
 
     const p1SlotsContainer = document.getElementById('p1SlotsContainer');
     const p2SlotsContainer = document.getElementById('p2SlotsContainer');
+    const p1MateSlotsContainer = document.getElementById('p1MateSlotsContainer');
+    const p2MateSlotsContainer = document.getElementById('p2MateSlotsContainer');
+
+    // ---- Teams ----------------------------------------------------------
+    // p1 / p2 are the two sides. Each side owns a team power line and a main
+    // champion; in 2 vs 2 it also owns a partner (p1m / p2m) with its own
+    // champion pick and its own power pick every round.
+    const FIGHTER_KEYS = ['p1', 'p1m', 'p2', 'p2m'];
+    const activeKeys = () => (game.mode === '2v2' ? FIGHTER_KEYS.slice() : ['p1', 'p2']);
+    const sideKeys = (side) => (game.mode === '2v2'
+      ? (side === 1 ? ['p1', 'p1m'] : ['p2', 'p2m'])
+      : [side === 1 ? 'p1' : 'p2']);
+    const nameInputOf = (key) => (key === 'p1' ? p1NameInput : key === 'p2' ? p2NameInput
+      : key === 'p1m' ? p1MateNameInput : p2MateNameInput);
+    const suitPillsOf = (key) => (key === 'p1' ? p1SuitPills : key === 'p2' ? p2SuitPills
+      : key === 'p1m' ? p1MateSuitPills : p2MateSuitPills);
+    const badgeOf = (key) => (key === 'p1' ? p1SuitBadge : key === 'p2' ? p2SuitBadge
+      : key === 'p1m' ? p1MateBadge : p2MateBadge);
+    const slotContainerOf = (key) => (key === 'p1' ? p1SlotsContainer : key === 'p2' ? p2SlotsContainer
+      : key === 'p1m' ? p1MateSlotsContainer : p2MateSlotsContainer);
+    const teamLabel = (side) => {
+      const p = side === 1 ? game.p1 : game.p2;
+      const m = side === 1 ? game.p1m : game.p2m;
+      return game.mode === '2v2' ? `${p.name} + ${m.name}` : p.name;
+    };
 
 
     const victoryBanner = document.getElementById('victoryBanner');
@@ -904,6 +992,7 @@ const p1NameInput = document.getElementById('p1NameInput');
 
     const game = {
       screen: 'SELECT', // Website dashboard poster -> SELECT -> ARENA
+      mode: '1v1',      // 1v1 | 2v2 — two champions a side, powers pooled
       phase: 'PICKING', // PICKING | READY_TO_ATTACK | CHARGING | TRAVEL_TO_CENTER | CENTER_CLASH | SURGE_HIT | DRAW_PULSE | VICTORY
       round: 1,
       // Every attack increases this. The signature movelist rotates on it, so
@@ -929,7 +1018,8 @@ const p1NameInput = document.getElementById('p1NameInput');
         anim: 'idle',
         hurtTimer: 0,
         fallTimer: 0,
-        recoilX: 0
+        recoilX: 0,
+        recoilTarget: 0
       },
       p2: {
         name: 'WIZARD',
@@ -944,7 +1034,40 @@ const p1NameInput = document.getElementById('p1NameInput');
         anim: 'idle',
         hurtTimer: 0,
         fallTimer: 0,
-        recoilX: 0
+        recoilX: 0,
+        recoilTarget: 0
+      },
+      // 2 vs 2: the second champion on each side. It shares its team's power
+      // line but picks its own power every round, and its own body fights.
+      p1m: {
+        name: 'SPIDER',
+        characterId: 'captain',
+        suitId: 'nova',
+        hero: HERO_SUITS[0],
+        slots: [],
+        arsenal: [],
+        pickedIndex: null,
+        pickedPower: null,
+        anim: 'idle',
+        hurtTimer: 0,
+        fallTimer: 0,
+        recoilX: 0,
+        recoilTarget: 0
+      },
+      p2m: {
+        name: 'WARRIOR',
+        characterId: 'warrior',
+        suitId: 'ember',
+        hero: HERO_SUITS[2],
+        slots: [],
+        arsenal: [],
+        pickedIndex: null,
+        pickedPower: null,
+        anim: 'idle',
+        hurtTimer: 0,
+        fallTimer: 0,
+        recoilX: 0,
+        recoilTarget: 0
       },
       clash: {
         timer: 0,
@@ -1005,8 +1128,9 @@ const p1NameInput = document.getElementById('p1NameInput');
     }
 
     function buildSuitPills() {
-      [1, 2].forEach((playerNum) => {
-        const wrap = playerNum === 1 ? p1SuitPills : p2SuitPills;
+      FIGHTER_KEYS.forEach((key) => {
+        const wrap = suitPillsOf(key);
+        if (!wrap) return;
         wrap.innerHTML = '';
         CHARACTERS.forEach((ch) => {
           const btn = document.createElement('button');
@@ -1014,7 +1138,7 @@ const p1NameInput = document.getElementById('p1NameInput');
           btn.className = 'char-btn';
           btn.dataset.char = ch.id;
           btn.innerHTML = `<span class="char-emoji">${ch.emoji}</span><span>${ch.name}</span><span class="char-tag">${ch.tag}</span>`;
-          btn.addEventListener('click', () => selectCharacter(playerNum, ch.id));
+          btn.addEventListener('click', () => selectCharacter(key, ch.id));
           wrap.appendChild(btn);
         });
       });
@@ -1022,50 +1146,77 @@ const p1NameInput = document.getElementById('p1NameInput');
       refreshSuitSelectionUI();
     }
 
-    function selectCharacter(playerNum, id) {
-      const p = playerNum === 1 ? game.p1 : game.p2;
-      if (p.characterId === id) return;
+    function selectCharacter(key, id) {
+      const p = game[key];
+      if (!p || p.characterId === id) return;
       const ch = getCharacter(id);
       p.characterId = id;
       p.suitId = ch.suitId;
       p.hero = HERO_SUITS.find((s) => s.id === ch.suitId) || HERO_SUITS[0];
-      sfx.playSelect(playerNum === 1 ? 480 : 560);
+      sfx.playSelect(key === 'p1' || key === 'p1m' ? 480 : 560);
       // Every champion answers with its own voice / weapon signature.
       sfx.championCue(id);
       // The champion's own name fills the field so the HUD always matches the fighter.
-      (playerNum === 1 ? p1NameInput : p2NameInput).value = ch.name;
+      nameInputOf(key).value = ch.name;
       refreshSuitSelectionUI();
       syncNamesFromInputs();
       if (typeof window.gshRefresh3D === 'function') window.gshRefresh3D();
     }
 
     function refreshSuitSelectionUI() {
-      const c1 = getCharacter(game.p1.characterId);
-      const c2 = getCharacter(game.p2.characterId);
-      p1SuitBadge.textContent = c1.name;
-      p2SuitBadge.textContent = c2.name;
-
-      [...p1SuitPills.children].forEach((btn) => btn.classList.toggle('active', btn.dataset.char === c1.id));
-      [...p2SuitPills.children].forEach((btn) => btn.classList.toggle('active', btn.dataset.char === c2.id));
+      FIGHTER_KEYS.forEach((key) => {
+        const p = game[key];
+        const wrap = suitPillsOf(key);
+        const badge = badgeOf(key);
+        if (!p) return;
+        const ch = getCharacter(p.characterId);
+        if (badge) badge.textContent = ch.name;
+        if (wrap) [...wrap.children].forEach((btn) => btn.classList.toggle('active', btn.dataset.char === ch.id));
+      });
     }
 
     function syncNamesFromInputs() {
-      const n1 = (p1NameInput.value || '').trim().toUpperCase() || 'PLAYER 1';
-      const n2 = (p2NameInput.value || '').trim().toUpperCase() || 'PLAYER 2';
-      game.p1.name = n1;
-      game.p2.name = n2;
-      hudP1Name.textContent = n1;
-      hudP2Name.textContent = n2;
+      const read = (input, fallback) => ((input && input.value || '').trim().toUpperCase() || fallback);
+      const two = game.mode === '2v2';
+      game.p1.name = read(p1NameInput, 'PLAYER 1');
+      game.p2.name = read(p2NameInput, 'PLAYER 2');
+      game.p1m.name = read(p1MateNameInput, getCharacter(game.p1m.characterId).name);
+      game.p2m.name = read(p2MateNameInput, getCharacter(game.p2m.characterId).name);
+      hudP1Name.textContent = two ? `${game.p1.name} + ${game.p1m.name}` : game.p1.name;
+      hudP2Name.textContent = two ? `${game.p2.name} + ${game.p2m.name}` : game.p2.name;
     }
+
+    // A straight duel or two champions a side. The switch only regroups the UI
+    // and the roll of fighters; both modes share the same clash engine.
+    function setMode(mode) {
+      const next = mode === '2v2' ? '2v2' : '1v1';
+      game.mode = next;
+      const two = next === '2v2';
+      document.body.classList.toggle('mode-2v2', two);
+      document.querySelectorAll('#modePicker .mode-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mode === next);
+      });
+      if (modeBadge) modeBadge.textContent = two ? '2 VS 2 TEAM CLASH' : '2 PLAYER CLASH';
+      const footerNote = document.getElementById('posterFooterNote');
+      if (footerNote) footerNote.textContent = two ? 'Two teams \u2022 Two champions a side \u2022 Powers pooled' : 'Two players \u2022 Same screen \u2022 0\u2013100% Power Lines';
+      syncNamesFromInputs();
+      refreshSuitSelectionUI();
+      renderPowerInventories();
+      renderSlotButtons();
+      if (typeof window.gshRefresh3D === 'function') window.gshRefresh3D();
+      requestAnimationFrame(() => { resizeAllCanvases(); syncHudMetrics(); });
+    }
+    window.gshSetMode = setMode;
 
     // =========================================================================
     // 5. ROUND ROLL, 1-5 SLOTS & ATTACK TRIGGER
     // =========================================================================
-    function characterOf(playerNum) {
-      return getCharacter((playerNum === 1 ? game.p1 : game.p2).characterId);
+    function characterOf(key) {
+      const p = typeof key === 'string' ? game[key] : (key === 1 ? game.p1 : game.p2);
+      return getCharacter(p.characterId);
     }
-    function characterPowers(playerNum) {
-      return characterOf(playerNum).powers
+    function characterPowers(key) {
+      return characterOf(key).powers
         .map(id => POWER_ARSENAL.find(power => power.id === id))
         .filter(Boolean);
     }
@@ -1073,8 +1224,8 @@ const p1NameInput = document.getElementById('p1NameInput');
     // random slots every round, so a champion never opens twice with the same
     // order. Nothing can be read from it — the tiles stay mystery cards until
     // the clash releases one.
-    function rollFivePowers(playerNum) {
-      const powers = characterPowers(playerNum).slice();
+    function rollFivePowers(key) {
+      const powers = characterPowers(key).slice();
       for (let i = powers.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         const tmp = powers[i]; powers[i] = powers[j]; powers[j] = tmp;
@@ -1094,12 +1245,13 @@ const p1NameInput = document.getElementById('p1NameInput');
         // holding, in the order this round shuffled them: the HUD can never read
         // as a fixed list while the slots below are random. Before the first
         // round the slots are empty, so the character's own five stand in.
-        const p = n === 1 ? game.p1 : game.p2;
+        const key = n === 1 ? 'p1' : 'p2';
+        const p = game[key];
         // The band holds the five powers a champion owns in its OWN random order,
         // dealt separately from the slots, so reading across the top can never
         // tell which hidden slot below is holding which power.
         const list = (p.arsenal && p.arsenal.length) ? p.arsenal
-          : (p.slots && p.slots.length ? p.slots : characterPowers(n));
+          : (p.slots && p.slots.length ? p.slots : characterPowers(key));
         root.innerHTML=list.map(pw=>{
           const extra = pw.id==='megapower' ? ' is-mega' : '';
           return `<span class="power-card${extra}" style="--pc:${pw.color}" title="${pw.name}">${powerArtMarkup(pw,'pc-art')}<span class="pc-name">${pw.name}</span></span>`;
@@ -1110,13 +1262,16 @@ const p1NameInput = document.getElementById('p1NameInput');
     // The top arsenal shows the five cards while the players pick, and only shows
     // the released card once the clash starts — then the whole box flushes with
     // that power's colour when the two forces meet in the centre.
-    function setArsenalClashMode(pw1, pw2) {
-      [[1, pw1], [2, pw2]].forEach(([n, pw]) => {
+    function setArsenalClashMode(list1, list2) {
+      // 1 vs 1 releases one card a side; 2 vs 2 releases both champions' cards,
+      // so the band shows the two powers that mix into each team's force.
+      [[1, list1], [2, list2]].forEach(([n, list]) => {
+        const pws = (Array.isArray(list) ? list : [list]).filter(Boolean);
         const box = document.getElementById(`p${n}PowerInventory`);
         const root = box && box.querySelector('.power-list');
-        if (!box || !root || !pw) return;
-        root.innerHTML = `<span class="power-card released-card rel-${pw.id}" style="--pc:${pw.color}" title="${pw.name}">${powerArtMarkup(pw, 'pc-art')}<span class="pc-name">${pw.name}</span></span>`;
-        box.style.setProperty('--rel-color', pw.color);
+        if (!box || !root || !pws.length) return;
+        root.innerHTML = pws.map((pw) => `<span class="power-card released-card rel-${pw.id}" style="--pc:${pw.color}" title="${pw.name}">${powerArtMarkup(pw, 'pc-art')}<span class="pc-name">${pw.name}</span></span>`).join('');
+        box.style.setProperty('--rel-color', pws[0].color);
         box.classList.add('arsenal-clash');
         box.classList.remove('arsenal-clash-hot', 'arsenal-won', 'arsenal-lost');
       });
@@ -1133,18 +1288,11 @@ const p1NameInput = document.getElementById('p1NameInput');
       });
     }
 
-    // Cinematic grade and a single white pop when the breakthrough lands.
+    // Cinematic grade. The white impact pop that used to wash the screen at
+    // every hit is gone: a blow now reads through the shake, the hit-stop and
+    // the coloured burst instead of a white flash.
     function setCine(on) {
       if (arenaVignette) arenaVignette.classList.toggle('on', !!on);
-    }
-    function flashScreen(strength = 1) {
-      if (!arenaFlash) return;
-      arenaFlash.style.opacity = String(Math.min(.86, .42 + strength * .32));
-      arenaFlash.classList.add('hit');
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        arenaFlash.classList.remove('hit');
-        arenaFlash.style.opacity = '0';
-      }));
     }
 
     function startNewRound(resetPowers = false) {
@@ -1158,26 +1306,24 @@ const p1NameInput = document.getElementById('p1NameInput');
 
       game.phase = 'PICKING';
       game.clash.phaseAt = performance.now();
-      game.p1.slots = rollFivePowers(1);
-      game.p2.slots = rollFivePowers(2);
-      // A fresh shuffle from the very first round: the visible band and the
-      // hidden slots are dealt independently, so the mystery tiles below can
-      // never be decoded from the cards above.
-      game.p1.arsenal = rollFivePowers(1);
-      game.p2.arsenal = rollFivePowers(2);
+      const keys = activeKeys();
+      keys.forEach((key) => {
+        game[key].slots = rollFivePowers(key);
+        game[key].arsenal = rollFivePowers(key);
+      });
       clearArsenalClashMode();
       setCine(false);
       renderPowerInventories();
-      game.p1.pickedIndex = null;
-      game.p2.pickedIndex = null;
-      game.p1.pickedPower = null;
-      game.p2.pickedPower = null;
-      game.p1.anim = 'idle';
-      game.p2.anim = 'idle';
-      game.p1.recoilX = 0;
-      game.p2.recoilX = 0;
-      game.p1.fallTimer = 0;
-      game.p2.fallTimer = 0;
+      FIGHTER_KEYS.forEach((key) => {
+        const p = game[key];
+        p.pickedIndex = null;
+        p.pickedPower = null;
+        p.anim = 'idle';
+        p.recoilX = 0;
+        p.recoilTarget = 0;
+        p.fallTimer = 0;
+        p.hurtTimer = 0;
+      });
 
       game.clash.timer = 0;
       game.clash.p1Reach = 0;
@@ -1231,24 +1377,26 @@ const p1NameInput = document.getElementById('p1NameInput');
     }
 
     function renderSlotButtons() {
-      p1SlotsContainer.innerHTML = ''; p2SlotsContainer.innerHTML = '';
       const canPick = game.phase === 'PICKING' && !game.slotsLocked;
-      [1,2].forEach(playerNum=>{
-        const p=playerNum===1?game.p1:game.p2;
-        const container=playerNum===1?p1SlotsContainer:p2SlotsContainer;
-        container.classList.toggle('power-active',p.pickedPower!==null);
+      FIGHTER_KEYS.forEach((key) => {
+        const container = slotContainerOf(key);
+        if (!container) return;
+        container.innerHTML = '';
+        if (activeKeys().indexOf(key) < 0) { container.classList.remove('power-active'); return; }
+        const p = game[key];
+        container.classList.toggle('power-active', p.pickedPower !== null);
         // The locked tile keeps a neutral accent so the power's colour never leaks.
-        container.style.setProperty('--selected-power','#2f7fc0');
-        for(let i=0;i<5;i++){
-          const pw=p.slots[i], selected=p.pickedIndex===i;
-          const btn=document.createElement('button');btn.type='button';btn.disabled=!canPick;
-          btn.className='power-slot-btn py-2 px-1 rounded-xl border font-display font-black text-xs flex flex-col items-center justify-center cursor-pointer '+(selected?'selected-power':'');
+        container.style.setProperty('--selected-power', '#2f7fc0');
+        for (let i = 0; i < 5; i++) {
+          const selected = p.pickedIndex === i;
+          const btn = document.createElement('button'); btn.type = 'button'; btn.disabled = !canPick;
+          btn.className = 'power-slot-btn py-2 px-1 rounded-xl border font-display font-black text-xs flex flex-col items-center justify-center cursor-pointer ' + (selected ? 'selected-power' : '');
           // The resting tiles stay hidden — just the slot number — so the powers are
           // only ever seen while the shuffle strip is spinning. A picked slot shows
           // a mystery card, never its power.
-          if(selected){btn.classList.add('has-art','mystery-slot');btn.innerHTML=`<span class="slot-mystery">?</span><span class="slot-art-name">LOCKED ${i+1}</span>`;}
-          else btn.innerHTML=`<span class="slot-number">${i+1}</span><span class="text-[8px] tracking-widest opacity-65 mt-1">POWER</span>`;
-          btn.addEventListener('click',()=>handleSlotPick(playerNum,i));container.appendChild(btn);
+          if (selected) { btn.classList.add('has-art', 'mystery-slot'); btn.innerHTML = `<span class="slot-mystery">?</span><span class="slot-art-name">LOCKED ${i + 1}</span>`; }
+          else btn.innerHTML = `<span class="slot-number">${i + 1}</span><span class="text-[8px] tracking-widest opacity-65 mt-1">POWER</span>`;
+          btn.addEventListener('click', () => handleSlotPick(key, i)); container.appendChild(btn);
         }
       });
     }
@@ -1270,7 +1418,8 @@ const p1NameInput = document.getElementById('p1NameInput');
     }
     function playSlotReelSequence() {
       const stamp = ++game.slotSequence;
-      const rows = [p1SlotsContainer, p2SlotsContainer];
+      const rowKeys = activeKeys();
+      const rows = rowKeys.map((k) => slotContainerOf(k));
       const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       const spinMs = reduced ? 220 : REEL_SPIN_MS;
       const blurOn = !reduced && QUALITY.tier === 0;
@@ -1282,10 +1431,10 @@ const p1NameInput = document.getElementById('p1NameInput');
       rows.forEach((el, rowIndex) => {
         el.querySelector('.slot-reel')?.remove();
         el.classList.remove('slot-settle', 'slot-final');
-        const p = rowIndex === 0 ? game.p1 : game.p2;
+        const p = game[rowKeys[rowIndex]];
         // A real shuffle: the five powers are reordered for this round, and the
         // strip is five cards wide, so every power stays properly visible as it spins.
-        const pows = (p.slots.length ? p.slots : characterPowers(rowIndex + 1)).slice();
+        const pows = (p.slots.length ? p.slots : characterPowers(rowKeys[rowIndex])).slice();
         for (let i = pows.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           const tmp = pows[i]; pows[i] = pows[j]; pows[j] = tmp;
@@ -1381,36 +1530,51 @@ const p1NameInput = document.getElementById('p1NameInput');
       }, spinMs + 180);
     }
 
-    function handleSlotPick(playerNum, slotIndex) {
+    function handleSlotPick(key, slotIndex) {
       if (game.phase !== 'PICKING' || game.slotsLocked) return;
-      const p = playerNum === 1 ? game.p1 : game.p2;
+      const p = game[key];
       const chosen = p.slots[slotIndex];
       if (!chosen) return;
 
       p.pickedIndex = slotIndex;
       p.pickedPower = chosen;
-      sfx.playSelect(playerNum === 1 ? 500 : 600);
+      sfx.playSelect(key === 'p1' || key === 'p1m' ? 500 : 600);
 
       renderSlotButtons();
       updateAttackButtonState();
     }
 
     function updateAttackButtonState() {
-      const bothReady =
-        game.phase === 'PICKING' &&
-        !game.slotsLocked &&
-        game.p1.pickedPower !== null &&
-        game.p2.pickedPower !== null;
+      const keys = activeKeys();
+      const allReady = keys.every((key) => game[key].pickedPower !== null);
+      const bothReady = game.phase === 'PICKING' && !game.slotsLocked && allReady;
 
       if (bothReady) {
         game.phase = 'READY_TO_ATTACK';
         attackBtn.disabled = false;
         attackBtn.classList.add('attack-ready-pulse');
-        setStatusPill('BOTH READY — PRESS ATTACK!', true);
+        setStatusPill(game.mode === '2v2' ? 'BOTH TEAMS READY — PRESS ATTACK!' : 'BOTH READY — PRESS ATTACK!', true);
       } else if (game.phase === 'PICKING') {
         attackBtn.disabled = true;
         attackBtn.classList.remove('attack-ready-pulse');
       }
+    }
+
+    // 2 vs 2: each side pools the two powers its champions picked. The heavier
+    // pool breaks through — the stronger mix wins — and the losing team takes
+    // half of what the same breakthrough costs in a 1 vs 1 duel.
+    function resolveTeamClash(list1, list2) {
+      const weight = (pw) => (pw.id === 'megapower' ? 100 : (pw.strength || 78));
+      const sum = (list) => list.reduce((n, pw) => n + (pw ? weight(pw) : 0), 0);
+      const s1 = sum(list1), s2 = sum(list2);
+      let winner = s1 > s2 ? 1 : s2 > s1 ? 2 : 0;
+      if (!winner) {
+        // Equal pools: the single strongest power breaks the deadlock.
+        const best = (list) => Math.max(0, ...list.filter(Boolean).map(weight));
+        winner = best(list1) >= best(list2) ? 1 : 2;
+      }
+      const base = 16 + Math.round(Math.random() * 8);
+      return { winner, damage: Math.max(4, Math.round(base / 2)), kind: 'team', totals: [s1, s2] };
     }
 
     function triggerAttack() {
@@ -1418,6 +1582,7 @@ const p1NameInput = document.getElementById('p1NameInput');
       const pw1 = game.p1.pickedPower;
       const pw2 = game.p2.pickedPower;
       if (!pw1 || !pw2) return;
+      if (game.mode === '2v2' && (!game.p1m.pickedPower || !game.p2m.pickedPower)) return;
 
       attackBtn.disabled = true;
       attackBtn.classList.remove('attack-ready-pulse');
@@ -1432,7 +1597,9 @@ const p1NameInput = document.getElementById('p1NameInput');
       game.clash.appliedDamage = false;
       game.clash.surgeProgress = 0;
 
-      const outcome = resolveElementalClash(pw1, pw2);
+      const outcome = game.mode === '2v2'
+        ? resolveTeamClash([pw1, game.p1m.pickedPower], [pw2, game.p2m.pickedPower])
+        : resolveElementalClash(pw1, pw2);
       game.clash.winnerSide = outcome.winner;
       game.clash.outcomeKind = outcome.kind;
       game.clash.damage = outcome.damage;
@@ -1737,13 +1904,8 @@ const p1NameInput = document.getElementById('p1NameInput');
       ctx.beginPath(); ctx.ellipse(8, headY - 7, 4, 1.4, -.35, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
 
-      // Hurt flash overlay
-      if (hurtTimer > 0) {
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
-        ctx.beginPath();
-        ctx.arc(4, -72, 54, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      // No white damage bubble over the body: the flinch, the shake and the
+      // knockdown carry the hit on their own.
 
       ctx.restore();
       ctx.restore();
@@ -3108,7 +3270,11 @@ const p1NameInput = document.getElementById('p1NameInput');
     // heroes use their own gauntlet positions so powers always launch from a hand.
     // Reused every frame. This used to allocate five fresh objects per call, twice
     // per frame, which is exactly the steady garbage that turns into a hitch.
-    const ANCHOR_SCRATCH = { p1: { x: 0, y: 0 }, p2: { x: 0, y: 0 }, mid: { x: 0, y: 0 } };
+    const ANCHOR_SCRATCH = {
+      p1: { x: 0, y: 0 }, p2: { x: 0, y: 0 },
+      m1: { x: 0, y: 0 }, m2: { x: 0, y: 0 },
+      mid: { x: 0, y: 0 }
+    };
     function getFighterScreenAnchors(w, h) {
       const live = window.gsh3dAnchors;
       const scale = Math.max(1.15, Math.min(2.15, h / 235));
@@ -3117,6 +3283,12 @@ const p1NameInput = document.getElementById('p1NameInput');
       else { out.p1.x = w * 0.175 + 64 * scale; out.p1.y = h * 0.57; }
       if (live && live.p2) { out.p2.x = live.p2.x * w; out.p2.y = live.p2.y * h; }
       else { out.p2.x = w * 0.825 - 64 * scale; out.p2.y = h * 0.57; }
+      // The partners stand a step inside their champion; in a duel they simply
+      // share the champion's anchor and nothing extra is fired.
+      if (live && live.p1m) { out.m1.x = live.p1m.x * w; out.m1.y = live.p1m.y * h; }
+      else { out.m1.x = w * 0.315; out.m1.y = h * 0.53; }
+      if (live && live.p2m) { out.m2.x = live.p2m.x * w; out.m2.y = live.p2m.y * h; }
+      else { out.m2.x = w * 0.685; out.m2.y = h * 0.53; }
       out.mid.x = (out.p1.x + out.p2.x) * 0.5;
       out.mid.y = (out.p1.y + out.p2.y) * 0.5;
       return out;
@@ -3172,6 +3344,35 @@ const p1NameInput = document.getElementById('p1NameInput');
     // =========================================================================
     // 9. COMBAT PHASE SIMULATION & VICTORY CELEBRATION
     // =========================================================================
+    // Both champions of the losing side go down together in 2 vs 2, so a team
+    // hit reads as one blow landing on two bodies.
+    function knockDownSide(side, push) {
+      sideKeys(side).forEach((k) => {
+        const p = game[k];
+        p.hurtTimer = 1.2;
+        p.fallTimer = FALL_DURATION;
+        p.anim = 'fall';
+        p.recoilTarget = side === 1 ? -push : push;
+      });
+      // The winning side takes one small step into the blow.
+      sideKeys(side === 1 ? 2 : 1).forEach((k) => {
+        game[k].recoilTarget = (side === 1 ? 1 : -1) * push * .22;
+      });
+    }
+
+    // Frame-rate independent spring for the knockback, so the shove reads the
+    // same on a 30 fps tablet and a 144 Hz panel instead of snapping out of place.
+    function smoothRecoil(dt) {
+      const k = 1 - Math.exp(-dt * 9.5);
+      const relax = Math.exp(-dt * 1.15);
+      FIGHTER_KEYS.forEach((key) => {
+        const p = game[key];
+        if (!p) return;
+        p.recoilTarget = (p.recoilTarget || 0) * relax;
+        p.recoilX += (p.recoilTarget - p.recoilX) * k;
+      });
+    }
+
     function updateCombat(dt, w, h) {
       // Hit-stop first: while it lasts every phase clock is pushed forward by the
       // frozen time, so the sequence stands still and then resumes without a jump.
@@ -3180,10 +3381,13 @@ const p1NameInput = document.getElementById('p1NameInput');
         game.hitStop = Math.max(0, game.hitStop - frozen);
         if (game.clash.phaseAt != null) game.clash.phaseAt += frozen * 1000;
         game.shake = Math.max(game.shake, 9);
-        game.p1.recoilX *= 0.92;
-        game.p2.recoilX *= 0.92;
         return;
       }
+
+      // Camera shake and knockback settle on real seconds, never on frame count.
+      game.shake *= Math.exp(-dt * 5.5);
+      if (game.shake < .2) game.shake = 0;
+      smoothRecoil(dt);
 
       if (game.phase === 'VICTORY') {
         // The result card waits for the champion's lap to finish. This countdown
@@ -3257,11 +3461,12 @@ const p1NameInput = document.getElementById('p1NameInput');
           game.clash.p2Reach = 1;
           game.shake = 26;
           game.hitStop = HITSTOP_CLASH;
-          flashScreen(.6);
           sfx.playClash();
           // The powers hit first. Only now does each top box reveal which power it
           // was, and a beat later the whole box floods with that power's colour.
-          setArsenalClashMode(game.p1.pickedPower, game.p2.pickedPower);
+          const releasedA = game.mode === '2v2' ? [game.p1.pickedPower, game.p1m.pickedPower] : game.p1.pickedPower;
+          const releasedB = game.mode === '2v2' ? [game.p2.pickedPower, game.p2m.pickedPower] : game.p2.pickedPower;
+          setArsenalClashMode(releasedA, releasedB);
           window.setTimeout(() => {
             if (game.phase === 'CENTER_CLASH' || game.phase === 'SURGE_HIT') heatArsenalClashMode();
           }, 320);
@@ -3317,9 +3522,6 @@ const p1NameInput = document.getElementById('p1NameInput');
           game.clash.appliedDamage = true;
           game.shake = 30;
           game.hitStop = HITSTOP_BLOW;
-          flashScreen(1);
-          shockRings.push({ x: w * .5, y: h * .48, radius: 12, maxRadius: Math.max(w, h) * .5, color: '#e2f3ff', alpha: 1 });
-          shockRings.push({ x: w * .5, y: h * .48, radius: 4, maxRadius: Math.max(w, h) * .34, color: game.p1.pickedPower ? game.p1.pickedPower.core : '#ffffff', alpha: .9 });
           const a=game.p1.pickedPower, b=game.p2.pickedPower;
           // The impact lands on the fighter who actually lost the clash.
           const rows=getFighterScreenAnchors(w,h);
@@ -3337,8 +3539,8 @@ const p1NameInput = document.getElementById('p1NameInput');
           game.p2.power=Math.max(0,game.p2.power-damageToP2);
           // The winner of the clash throws the loser across the terrace.
           const push = Math.min(230, Math.max(96, (w || 900) * 0.19));
-          if(damageToP1>0){game.p1.hurtTimer=1.2;game.p1.fallTimer=FALL_DURATION;game.p1.recoilX=-push;game.p1.anim='fall';game.p2.recoilX=push*.22;}
-          if(damageToP2>0){game.p2.hurtTimer=1.2;game.p2.fallTimer=FALL_DURATION;game.p2.recoilX=push;game.p2.anim='fall';game.p1.recoilX=-push*.22;}
+          if (damageToP1 > 0) knockDownSide(1, push);
+          if (damageToP2 > 0) knockDownSide(2, push);
           if(damageToP1>0 || damageToP2>0){
             sfx.playImpact();
             // The losing fighter hits the floor, then pushes back up.
@@ -3355,9 +3557,11 @@ const p1NameInput = document.getElementById('p1NameInput');
             // The hit cry plays only when a fighter actually takes damage.
             // The loser taunt is reserved for the final match result below.
           }
+          const winnerLabel = teamLabel(game.clash.winnerSide);
           if(outcomeKind==='mega-draw') setStatusPill('MEGAPOWER VS MEGAPOWER — ZERO DAMAGE',true);
-          else if(outcomeKind==='mega') setStatusPill(`MEGAPOWER BREAKTHROUGH — PLAYER ${game.clash.winnerSide} WINS · ${clashDamage}% DAMAGE`,true);
-          else setStatusPill(`CENTRE CLASH — PLAYER ${game.clash.winnerSide} WINS · ${clashDamage}% DAMAGE`,true);
+          else if(outcomeKind==='mega') setStatusPill(`MEGAPOWER BREAKTHROUGH — ${winnerLabel} WINS · ${clashDamage}% DAMAGE`,true);
+          else if(outcomeKind==='team') setStatusPill(`POWERS MIXED — ${winnerLabel} WINS · ${clashDamage}% DAMAGE`,true);
+          else setStatusPill(`CENTRE CLASH — ${winnerLabel} WINS · ${clashDamage}% DAMAGE`,true);
           // The released power stays on screen after the clash: the winner's card
           // burns bright, the beaten one dims, until the next round reshuffles.
           if (game.clash.winnerSide === 1 || game.clash.winnerSide === 2) {
@@ -3413,12 +3617,16 @@ const p1NameInput = document.getElementById('p1NameInput');
       const winP = winnerNum === 1 ? game.p1 : game.p2;
       const loseP = winnerNum === 1 ? game.p2 : game.p1;
 
+      // Both champions of a winning team celebrate; both of the losing team go down.
+      sideKeys(winnerNum).forEach((k) => { game[k].anim = 'win'; game[k].recoilTarget = 0; });
+      sideKeys(winnerNum === 1 ? 2 : 1).forEach((k) => { game[k].anim = 'lose'; });
+      game.clash.winnerSide = winnerNum;
       winP.anim = 'win';
       loseP.anim = 'lose';
       sfx.playWinFanfare();
       sfx.stopCharge();
       window.setTimeout(() => sfx.championCue(winP.characterId), 520);
-      setStatusPill(`${winP.name} WINS!`, true);
+      setStatusPill(`${teamLabel(winnerNum)} WINS!`, true);
 
       const cx = battleCanvas.width * 0.5;
       const cy = battleCanvas.height * 0.45;
@@ -3444,8 +3652,12 @@ const p1NameInput = document.getElementById('p1NameInput');
       }
       spawnImpactBurst(cx, cy + 40, winP.pickedPower || { color: '#fbbf24', core: '#ffffff' });
 
-      victoryWinnerName.textContent = `${winP.name} WINS!`;
-      victorySubtext.textContent = `${winP.name} (${characterOf(winnerNum).name}) defeated ${loseP.name} in Round ${game.round}!`;
+      const winnerLabel = teamLabel(winnerNum);
+      const loserLabel = teamLabel(winnerNum === 1 ? 2 : 1);
+      victoryWinnerName.textContent = `${winnerLabel} WINS!`;
+      victorySubtext.textContent = game.mode === '2v2'
+        ? `Team ${winnerLabel} out-powered team ${loserLabel} in Round ${game.round}!`
+        : `${winP.name} (${characterOf(winnerNum).name}) defeated ${loseP.name} in Round ${game.round}!`;
       const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       victoryStats.innerHTML = [
         `<div class="victory-stat"><b>${Math.round(winP.power)}%</b><i>${esc(winP.name)} POWER</i></div>`,
@@ -3507,10 +3719,15 @@ const p1NameInput = document.getElementById('p1NameInput');
 
       ctx.save();
       if (game.shake > 0.2) {
-        const sx = (Math.random() - 0.5) * game.shake;
-        const sy = (Math.random() - 0.5) * game.shake;
-        ctx.translate(sx, sy);
-        game.shake *= 0.84;
+        // A continuous wobble instead of a fresh random jolt every frame: the
+        // camera keeps moving smoothly through the hit and settles without the
+        // frame-to-frame flicker the old per-frame random offsets gave it.
+        const t = game.time;
+        const amp = game.shake * .55;
+        ctx.translate(
+          (Math.sin(t * 46.3) * .62 + Math.sin(t * 93.7) * .38) * amp,
+          (Math.cos(t * 54.1) * .6 + Math.sin(t * 78.9) * .4) * amp
+        );
       } else {
         game.shake = 0;
       }
@@ -3533,6 +3750,10 @@ const p1NameInput = document.getElementById('p1NameInput');
 
       // Keep the illustrated fighters as a safe fallback until both rigged human GLB models load.
       if (!window.gsh3dReady) {
+        if (game.mode === '2v2') {
+          drawRealisticHero(ctx, w * 0.335, groundY - h * 0.015, scale * .84, 1, game.p1m.hero, game.p1m.anim, game.time, game.p1m.hurtTimer, game.p1m.recoilX, game.p1m.fallTimer);
+          drawRealisticHero(ctx, w * 0.665, groundY - h * 0.015, scale * .84, -1, game.p2m.hero, game.p2m.anim, game.time, game.p2m.hurtTimer, game.p2m.recoilX, game.p2m.fallTimer);
+        }
         drawRealisticHero(ctx, p1X, groundY, scale, 1, game.p1.hero, game.p1.anim, game.time, game.p1.hurtTimer, game.p1.recoilX, game.p1.fallTimer);
         drawRealisticHero(ctx, p2X, groundY, scale, -1, game.p2.hero, game.p2.anim, game.time, game.p2.hurtTimer, game.p2.recoilX, game.p2.fallTimer);
       }
@@ -3544,23 +3765,36 @@ const p1NameInput = document.getElementById('p1NameInput');
       const powerPhase = game.phase === 'CHARGING' || game.phase === 'TRAVEL_TO_CENTER' ||
         game.phase === 'CENTER_CLASH' || game.phase === 'SURGE_HIT' || game.phase === 'DRAW_PULSE';
 
+      // Every champion holding a released power fires it: two beams a side in
+      // 2 vs 2 (the two powers that mix into the team's force), one a side in a duel.
+      const casters = [
+        { key: 'p1', a: a1, side: 1 },
+        { key: 'p2', a: a2, side: 2 }
+      ];
+      if (game.mode === '2v2') {
+        casters.push({ key: 'p1m', a: anchors.m1, side: 1 }, { key: 'p2m', a: anchors.m2, side: 2 });
+      }
       if (powerPhase) {
         if (game.phase === 'CHARGING') {
           // Energy gathers at each raised fist before either power is released.
           const charge = Math.max(0, Math.min(1, game.clash.timer / (CHARGE_TIME * .95)));
-          if (pw1) drawChargeOrb(ctx, a1.x, a1.y, pw1, game.time, charge, 1);
-          if (pw2) drawChargeOrb(ctx, a2.x, a2.y, pw2, game.time, charge, -1);
+          casters.forEach(({ key, a, side }) => {
+            const pw = game[key].pickedPower;
+            if (pw) drawChargeOrb(ctx, a.x, a.y, pw, game.time, charge, side === 1 ? 1 : -1);
+          });
         } else {
           // Both powers leave the hands and travel to meet dead centre.
-          const dir1 = clashMid.x >= a1.x ? 1 : -1;
-          const dir2 = clashMid.x >= a2.x ? 1 : -1;
-          const end1 = a1.x + dir1 * Math.abs(clashMid.x - a1.x) * game.clash.p1Reach;
-          const end2 = a2.x + dir2 * Math.abs(clashMid.x - a2.x) * game.clash.p2Reach;
-          if (pw1 && game.clash.p1Reach > 0.03) drawPowerBeam(ctx, a1.x, end1, a1.y, pw1, game.time);
-          if (pw2 && game.clash.p2Reach > 0.03) drawPowerBeam(ctx, a2.x, end2, a2.y, pw2, game.time);
-          // The element itself leads the attack: phoenix, crystal, cage, barrage...
-          if (pw1 && game.clash.p1Reach > 0.03) drawPowerConstruct(ctx, end1, a1.y, pw1, game.time, .9 + .25 * game.clash.p1Reach, dir1);
-          if (pw2 && game.clash.p2Reach > 0.03) drawPowerConstruct(ctx, end2, a2.y, pw2, game.time, .9 + .25 * game.clash.p2Reach, dir2);
+          casters.forEach(({ key, a, side }) => {
+            const pw = game[key].pickedPower;
+            if (!pw) return;
+            const reach = side === 1 ? game.clash.p1Reach : game.clash.p2Reach;
+            if (reach <= .03) return;
+            const dir = clashMid.x >= a.x ? 1 : -1;
+            const endX = a.x + dir * Math.abs(clashMid.x - a.x) * reach;
+            drawPowerBeam(ctx, a.x, endX, a.y, pw, game.time);
+            // The element itself leads the attack: phoenix, crystal, cage, barrage...
+            drawPowerConstruct(ctx, endX, a.y, pw, game.time, .9 + .25 * reach, dir);
+          });
         }
       }
 
@@ -3775,7 +4009,9 @@ const p1NameInput = document.getElementById('p1NameInput');
       durs: { charge: CHARGE_TIME, travel: TRAVEL_TIME, draw: DRAW_TIME },
       fallTimings: FALL_TIMINGS,
       p1: { anim: 'idle', hurt: 0, fall: 0, recoil: 0, power: null },
-      p2: { anim: 'idle', hurt: 0, fall: 0, recoil: 0, power: null }
+      p2: { anim: 'idle', hurt: 0, fall: 0, recoil: 0, power: null },
+      p1m: { anim: 'idle', hurt: 0, fall: 0, recoil: 0, power: null },
+      p2m: { anim: 'idle', hurt: 0, fall: 0, recoil: 0, power: null }
     };
     function publish3DFrame() {
       frame3D.phase = game.phase;
@@ -3789,13 +4025,15 @@ const p1NameInput = document.getElementById('p1NameInput');
       frame3D.fallMax = FALL_DURATION;
       frame3D.surge = game.clash.surgeProgress;
       frame3D.hitStop = game.hitStop;
-      const a = frame3D.p1, b = frame3D.p2;
-      a.anim = game.p1.anim; a.hurt = game.p1.hurtTimer; a.fall = game.p1.fallTimer; a.recoil = game.p1.recoilX;
-      b.anim = game.p2.anim; b.hurt = game.p2.hurtTimer; b.fall = game.p2.fallTimer; b.recoil = game.p2.recoilX;
-      // The released power id: the 3D layer plays that power's own action for
-      // this champion instead of one shared attack pose.
-      a.power = game.p1.pickedPower ? game.p1.pickedPower.id : null;
-      b.power = game.p2.pickedPower ? game.p2.pickedPower.id : null;
+      // Every body gets its own beat: in 2 vs 2 the two partners read state.p1m /
+      // state.p2m and fight their own picked power beside their champion.
+      [['p1', 'p1'], ['p2', 'p2'], ['p1m', 'p1m'], ['p2m', 'p2m']].forEach(([frameKey, gameKey]) => {
+        const out = frame3D[frameKey], p = game[gameKey];
+        out.anim = p.anim; out.hurt = p.hurtTimer; out.fall = p.fallTimer; out.recoil = p.recoilX;
+        // The released power id: the 3D layer plays that power's own action for
+        // this champion instead of one shared attack pose.
+        out.power = p.pickedPower ? p.pickedPower.id : null;
+      });
       window.gsh3dFrame = frame3D;
     }
 
@@ -3853,6 +4091,15 @@ const p1NameInput = document.getElementById('p1NameInput');
       showScreen('SELECT');
     });
 
+    // ---- Match mode ------------------------------------------------------
+    document.querySelectorAll('#modePicker .mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (game.screen === 'ARENA') return;
+        sfx.playSelect(520);
+        setMode(btn.dataset.mode);
+      });
+    });
+
     backToPosterBtn.addEventListener('click', () => {
       sfx.playSelect(420);
       if (window.parent !== window) {
@@ -3864,6 +4111,8 @@ const p1NameInput = document.getElementById('p1NameInput');
 
     p1NameInput.addEventListener('input', syncNamesFromInputs);
     p2NameInput.addEventListener('input', syncNamesFromInputs);
+    p1MateNameInput.addEventListener('input', syncNamesFromInputs);
+    p2MateNameInput.addEventListener('input', syncNamesFromInputs);
 
     // ---- Full screen play ---------------------------------------------------
     // Entering the arena is a user gesture, so the browser lets the match open
@@ -3959,11 +4208,15 @@ const p1NameInput = document.getElementById('p1NameInput');
     }
 
     // Initialize UI
-    window.gshGetCharacters = () => [game.p1.characterId, game.p2.characterId];
+    window.gshGetCharacters = () => (game.mode === '2v2'
+      ? [game.p1.characterId, game.p1m.characterId, game.p2.characterId, game.p2m.characterId]
+      : [game.p1.characterId, game.p2.characterId]);
     // Which power sits in which slot this round (diagnostic only).
     window.gshSlots = () => [game.p1.slots.map((p) => p.id), game.p2.slots.map((p) => p.id)];
     buildSuitPills();
+    setMode('1v1');
     syncNamesFromInputs();
+    renderSlotButtons();
     resizeAllCanvases();
     requestAnimationFrame(mainLoop);
   </script>
