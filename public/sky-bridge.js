@@ -82,6 +82,9 @@ const CRATE_Z = -37.8;
 let LANE_X = [-LANE_STEP, 0, LANE_STEP];
 
 const HOME_Z = -86, HOME_R = 11.5;
+const WAYS_Z = HOME_Z + 8.6;            /* three ways home, on the house lawn */
+const WAYS_X = [-6.6, 0, 6.6];
+const WAY_NAMES = ['left', 'middle', 'right'];
 
 const EARTH_POS = new THREE.Vector3(-56, -44, -188);
 const EARTH_R = 42;
@@ -752,10 +755,12 @@ function buildHouse(x, z){
   return g;
 }
 
+let houseNode = null;
 function buildHome(){
   const g = new THREE.Group();
   g.add(island(HOME_R, HOME_Z, '#84b85f'));
-  g.add(buildHouse(0, HOME_Z));
+  houseNode = buildHouse(0, HOME_Z);
+  g.add(houseNode);
 
   [[-6.4, 2.6, 1.15], [6.2, 3.2, 1.0], [-3.0, 5.6, 0.9], [4.8, 5.9, 0.85], [-7.6, -1.4, 0.95], [7.4, -1.2, 1.05]]
     .forEach(([x, z, s]) => g.add(pineTree(x, HOME_Z + z, s)));
@@ -774,6 +779,58 @@ function buildHome(){
 
   scene.add(g);
   return g;
+}
+
+/* ── three ways to the house (extra mode's last stage) ───── */
+const ways = [];
+const wayHits = [];
+function buildWays(){
+  WAYS_X.forEach((x, i) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, WAYS_Z);
+    g.visible = false;
+
+    const path = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.16, 9.2), mat('#d8c39b', { rough: 1 }));
+    path.position.set(0, 0.08, -4.8);
+    path.receiveShadow = true;
+    g.add(path);
+
+    [-1.45, 1.45].forEach((dx) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 4.3, 10), mat('#8a6a45', { rough: 0.95 }));
+      post.position.set(dx, 2.15, 0);
+      post.castShadow = true;
+      g.add(post);
+    });
+
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.52, 0.8), mat('#a67c4f', { rough: 0.92 }));
+    lintel.position.set(0, 4.4, 0);
+    lintel.castShadow = true;
+    g.add(lintel);
+
+    const curtain = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.75, 4.0),
+      new THREE.MeshBasicMaterial({ color: '#cfe8ff', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+    );
+    curtain.position.set(0, 2.05, 0);
+    g.add(curtain);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.75, 2.05, 36),
+      new THREE.MeshBasicMaterial({ color: '#ffd75e', transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.2;
+    g.add(ring);
+
+    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('?', '#3f8fd0'), transparent: true, depthWrite: false }));
+    badge.scale.set(1, 1, 1);
+    badge.position.set(0, 5.35, 0);
+    g.add(badge);
+
+    scene.add(g);
+    g.traverse((o) => { if (o.isMesh){ o.userData.way = i; wayHits.push(o); } });
+    ways.push({ index: i, group: g, curtain, ring, badge, pickers: [] });
+  });
 }
 
 /* ── sprites + player rigs ───────────────────────────────── */
@@ -840,6 +897,7 @@ function makePlayer(hero, order){
     across: false,
     alive: true,
     cratePick: null,
+    wayPick: null,
     deck: null,
     powers: [],
     target: new THREE.Vector3(0, 0, START_ROW_Z),
@@ -878,6 +936,8 @@ const state = {
   paintedFor: null,
   hint: null,
   planeCrate: 0,
+  houseWay: 0,
+  waysPicker: null,
   planeFinder: null,
   cutscene: false,
   cratesOpen: false,
@@ -1039,6 +1099,9 @@ function updateCamera(dt, elapsed){
     const away = clamp(span * 1.1 + 11, 15, 52);
     camLook.set(c.x * 0.55, 0.9, c.z + span * 0.26);
     camOffset.set(0, away * 0.74, away * 0.95);
+  } else if (state.camMode === 'ways'){
+    camLook.set(0, 2.6, WAYS_Z - 2.4);
+    camOffset.set(0, 10.6, 18.5);
   } else if (state.camMode === 'home' || !p){
     const a = elapsed * 0.13;
     camLook.set(0, 3.0, -30);
@@ -1210,10 +1273,10 @@ const crates = [];
 const crateHits = [];
 
 function buildCrates(){
-  /* one crate per player (2-6): each player gets to walk up and pick one */
-  for (let i = 0; i < 6; i++){
+  /* always three boxes, however many heroes crossed the bridge */
+  for (let i = 0; i < 3; i++){
     const g = new THREE.Group();
-    g.position.set((i - 2.5) * 3.0, 0.85, CRATE_Z);
+    g.position.set((i - 1) * 3.4, 0.85, CRATE_Z);
     g.visible = false;
 
     const box = slab(1.8, 1.6, 1.8, 0.26, '#e3b072', { rough: 0.78 });
@@ -1722,9 +1785,11 @@ async function revealCrates(){
   state.cratesOpen = true;
   state.crateDrop = true;
   state.planeFinder = null;
-  const n = Math.min(state.players.length, crates.length);
+  // three boxes for everybody: players may share one, and sharing the box the
+  // plane hides in is exactly what makes two players win together
+  const n = 3;
   state.planeCrate = rndInt(n);
-  const gap = n <= 3 ? 3.4 : n === 4 ? 2.7 : n === 5 ? 2.2 : 1.9;
+  const gap = 3.4;
   setPhase('MYSTERY CRATES');
   banner('Everyone pick a box — one of them holds the plane!', 'info', 2400);
   state.players.forEach((p) => { p.cratePick = null; });
@@ -2102,6 +2167,15 @@ async function findPlane(winners, crateIndex){
   ringPulse(new THREE.Vector3(from.x, 0, from.z), '#ffd75e');
   await sleep(450);
 
+  if (state.mode === 'extra'){
+    // extra mode: the plane carries the crew to the house island, where the
+    // last round is choosing one of three ways to find the house
+    await flyVillage(from);
+    state.cutscene = false;
+    await villageStage();
+    return;
+  }
+
   const flyer = winners[0] || state.players.find((q) => q.across) || state.players[0];
   if (flyer){
     setHeroMode(flyer.rig, 'run');
@@ -2114,6 +2188,211 @@ async function findPlane(winners, crateIndex){
 
   await flyHome(flyer, from);
   state.cutscene = false;
+  showResult(winners);
+}
+
+/* the plane lifts the whole crew off to the house island */
+async function flyVillage(from){
+  state.cutscene = true;
+  state.camMode = 'still';
+
+  const land = new THREE.Vector3(0, 0.62, WAYS_Z + 6.4);
+  const curve = new THREE.CatmullRomCurve3([
+    from.clone(),
+    new THREE.Vector3(from.x * 0.6, from.y + 2.4, from.z - 6),
+    new THREE.Vector3(0, 9, -56),
+    new THREE.Vector3(0, 12, HOME_Z + 34),
+    new THREE.Vector3(0, 6, HOME_Z + 20),
+    land
+  ]);
+
+  const t0 = performance.now();
+  const dur = beat(3200);
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / dur);
+    const e = easeInOut(k);
+    const at = curve.getPoint(e);
+    const ahead = curve.getPoint(Math.min(1, e + 0.015));
+    plane.group.position.copy(at);
+    plane.group.rotation.y = Math.atan2(ahead.x - at.x, ahead.z - at.z) + Math.PI;
+    plane.group.rotation.z = -clamp((ahead.x - at.x) * 4, -0.5, 0.5);
+    plane.prop.rotation.z += 1.6;
+
+    const dir = ahead.clone().sub(at);
+    if (dir.lengthSq() < 0.0001) dir.set(0, -0.2, -1);
+    dir.normalize();
+    const follow = at.clone().sub(dir.clone().multiplyScalar(15)).add(new THREE.Vector3(0, 6.4, 0));
+    camera.position.lerp(follow, 0.14);
+    lookCur.lerp(at.clone().add(dir.clone().multiplyScalar(5)), 0.18);
+    camera.lookAt(lookCur);
+    await frame();
+    if (k >= 1) break;
+  }
+
+  plane.group.position.copy(land);
+  plane.group.rotation.set(0, Math.PI, 0);
+  makePuff(land.x, land.y + 0.4, land.z, 1.8);
+  sparkleBurst(land.x, land.y + 1.4, land.z, '#ffe9a8', 18, 2);
+  banner('The house island!', 'good', 2000);
+  await sleep(600);
+
+  /* the crew hops out and the plane taxis off the lawn so it doesn't sit in
+     front of the three ways */
+  const taxi = new THREE.Vector3(land.x + 2, land.y + 5, land.z - 30);
+  const t1 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t1) / beat(1100));
+    plane.group.position.set(
+      land.x + (taxi.x - land.x) * k,
+      land.y + (taxi.y - land.y) * k,
+      land.z + (taxi.z - land.z) * k
+    );
+    plane.group.rotation.y += 0.02;
+    plane.prop.rotation.z += 1.2;
+    await frame();
+    if (k >= 1) break;
+  }
+  plane.group.visible = false;
+  await sleep(420);
+}
+
+/* everyone is on the lawn: each hero picks one of the three ways */
+async function villageStage(){
+  state.phase = 'ways';
+  state.busy = true;
+  state.cutscene = false;
+  state.camMode = 'ways';
+  state.waysPicker = null;
+  state.houseWay = rndInt(3);
+  setPhase('FIND THE HOUSE');
+  if (houseNode) houseNode.visible = false;
+  ways.forEach((w) => {
+    w.group.visible = true;
+    w.group.scale.setScalar(0.02);
+    w.pickers = [];
+    w.curtain.scale.y = 1;
+    w.curtain.position.y = 2.05;
+    w.curtain.material.color.set('#cfe8ff');
+    w.curtain.material.opacity = 0.55;
+    w.badge.visible = true;
+  });
+  snapCamera();
+  banner('Three ways — only one leads to the house!', 'info', 2600);
+
+  const n = state.players.length;
+  state.players.forEach((p, i) => {
+    p.rig.root.visible = true;
+    p.shadow.visible = true;
+    p.tag.visible = true;
+    p.marker.visible = false;
+    setHeroMode(p.rig, 'idle');
+    p.rig.root.position.set((i - (n - 1) / 2) * 2.4, 0, WAYS_Z + 5.2);
+    p.rig.root.rotation.set(0, Math.PI, 0);
+    p.target.copy(p.rig.root.position);
+    p.wayPick = null;
+  });
+
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(800));
+    ways.forEach((w) => w.group.scale.setScalar(0.02 + easeOut(k) * 0.98));
+    await frame();
+    if (k >= 1) break;
+  }
+  makePuff(0, 0.4, WAYS_Z + 4, 1.5);
+  await sleep(650);
+  nextWayTurn();
+}
+
+function nextWayTurn(){
+  const pending = state.players.filter((p) => p.wayPick == null);
+  if (!pending.length){
+    revealHouse();
+    return;
+  }
+  const p = pending[0];
+  state.waysPicker = p;
+  state.busy = false;
+  state.phase = 'ways';
+  setPhase(`WAY · ${p.name}`);
+  banner(`${p.name} — choose a way`, 'info', 1500);
+  setPrompt('Tap a way to the house');
+}
+
+async function chooseWay(way){
+  if (state.phase !== 'ways' || state.busy) return;
+  const p = state.waysPicker;
+  if (!p || p.wayPick != null) return;
+  state.busy = true;
+  clearPrompt();
+  p.wayPick = way.index;
+  way.pickers.push(p);
+  way.curtain.material.color.set(p.tint);
+  way.curtain.material.opacity = 0.72;
+  way.badge.material.map = iconTexture('★', p.tint);
+  way.badge.material.needsUpdate = true;
+  ringPulse(new THREE.Vector3(way.group.position.x, 0.12, way.group.position.z), p.tint);
+  sparkleBurst(way.group.position.x, 2.2, way.group.position.z, p.tint, 12, 1.5);
+  setHeroMode(p.rig, 'cheer');
+  banner(`${p.name} takes the ${WAY_NAMES[way.index]} way`, 'good', 1500);
+  await sleep(880);
+  nextWayTurn();
+}
+
+async function revealHouse(){
+  state.busy = true;
+  state.phase = 'reveal';
+  setPhase('THE HOUSE!');
+  clearPrompt();
+  state.camMode = 'ways';
+
+  // the house always ends up behind a way somebody actually picked, so the
+  // last round always has a winner (and shared ways give shared winners)
+  const picked = state.players.filter((p) => p.wayPick != null).map((p) => p.wayPick);
+  if (picked.length && !picked.includes(state.houseWay)){
+    state.houseWay = picked[rndInt(picked.length)];
+  }
+  const winners = state.players.filter((p) => p.wayPick === state.houseWay);
+  banner('Every way opens…', 'info', 1600);
+  await sleep(520);
+
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(760));
+    ways.forEach((w) => {
+      w.curtain.scale.y = 1 - k;
+      w.curtain.position.y = 2.05 + k * 2.1;
+      w.curtain.material.opacity = 0.55 * (1 - k);
+    });
+    await frame();
+    if (k >= 1) break;
+  }
+
+  if (houseNode){
+    houseNode.visible = true;
+    houseNode.scale.setScalar(0.7);
+  }
+  makePuff(0, 1.2, HOME_Z + 3, 2.4);
+  sparkleBurst(0, 3.2, HOME_Z + 3, '#ffe9a8', 26, 2.8);
+  const t1 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t1) / beat(900));
+    if (houseNode) houseNode.scale.setScalar(0.7 + 0.3 * easeOut(k));
+    await frame();
+    if (k >= 1) break;
+  }
+  if (houseNode) houseNode.scale.setScalar(1);
+
+  const win = ways[state.houseWay];
+  if (win){
+    win.ring.material.color.set('#7ee08a');
+    win.ring.material.opacity = 0.9;
+    win.badge.visible = false;
+  }
+  winners.forEach((w) => setHeroMode(w.rig, 'cheer'));
+  banner(`The ${WAY_NAMES[state.houseWay]} way leads home!`, 'good', 2400);
+  endKind = 'house';
+  await sleep(1100);
   showResult(winners);
 }
 
@@ -2240,19 +2519,27 @@ function showResult(winnersIn){
     });
     $('#resTrophy').textContent = winners.length > 1 ? '🏆🏆' : '🏆';
     $('#resName').textContent = winners.map((w) => w.name).join(' + ');
-    $('#resSub').textContent = winners.length > 1
-      ? 'both picked the plane box — two winners reached Earth!'
-      : 'picked the plane box and flew home to Earth!';
+    if (endKind === 'house'){
+      $('#resSub').textContent = winners.length > 1
+        ? 'both chose the way to the house — two winners found it!'
+        : 'chose the way to the house and found it!';
+    } else {
+      $('#resSub').textContent = winners.length > 1
+        ? 'both picked the plane box — two winners reached Earth!'
+        : 'picked the plane box and flew home to Earth!';
+    }
   } else {
     $('#resTrophy').textContent = '☁️';
-    $('#resName').textContent = 'Nobody home';
-    $('#resSub').textContent = 'everyone fell off the bridge.';
+    $('#resName').textContent = endKind === 'house' ? 'Nobody found it' : 'Nobody home';
+    $('#resSub').textContent = endKind === 'house'
+      ? 'nobody chose the way to the house.'
+      : 'everyone fell off the bridge.';
   }
 
   $('#resRows').innerHTML = state.players.map((p) => {
     const win = winners.some((w) => w.id === p.id);
     const note = win
-      ? '🏆 Home'
+      ? (endKind === 'house' ? '🏠 House' : '🏆 Home')
       : p.across
         ? 'Crossed'
         : `Step ${p.step}/${COLS}`;
@@ -2266,8 +2553,8 @@ function showResult(winnersIn){
 /* ── setup screens ───────────────────────────────────────── */
 function renderModes(){
   const list = [
-    { id: 'extra', name: 'EXTRA', note: 'cross, pick a box, the plane flies home' },
-    { id: 'easy', name: 'EASY', note: 'cross, pick a box, the plane flies home' }
+    { id: 'extra', name: 'EXTRA', note: 'cross, pick a box, fly to the island of three ways' },
+    { id: 'easy', name: 'EASY', note: 'cross, pick a box, the plane flies home to Earth' }
   ];
   $('#modes').innerHTML = list.map((m) =>
     `<button data-m="${m.id}" class="${state.mode === m.id ? 'sel' : ''}"><b>${m.name}</b></button>`
@@ -2346,7 +2633,24 @@ function startGame(){
     c.badge.material.needsUpdate = true;
     c.badge.visible = true;
   });
-  state.players.forEach((p) => { p.cratePick = null; });
+  ways.forEach((w) => {
+    w.group.visible = false;
+    w.group.scale.setScalar(1);
+    w.pickers = [];
+    w.curtain.scale.y = 1;
+    w.curtain.position.y = 2.05;
+    w.curtain.material.color.set('#cfe8ff');
+    w.curtain.material.opacity = 0.55;
+    w.badge.material.map = iconTexture('?', '#3f8fd0');
+    w.badge.material.needsUpdate = true;
+    w.badge.visible = true;
+    w.badge.scale.set(1, 1, 1);
+  });
+  if (houseNode) houseNode.visible = true;
+  endKind = 'plane';
+  state.waysPicker = null;
+  state.houseWay = rndInt(3);
+  state.players.forEach((p) => { p.cratePick = null; p.wayPick = null; });
   plane.group.visible = false;
   plane.group.scale.setScalar(1);
   earth.group.visible = false;
@@ -2364,7 +2668,7 @@ function startGame(){
   state.paintedFor = null;
   state.hint = null;
   state.cutscene = false;
-  state.planeCrate = rndInt(Math.max(3, state.count));
+  state.planeCrate = rndInt(3);
   state.cratesOpen = false;
   state.crateDrop = false;
   state.picking = null;
@@ -2389,6 +2693,8 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let hoverTile = null;
 let hoverCrate = null;
+let hoverWay = null;
+let endKind = 'plane';
 
 function aim(event){
   const rect = canvas.getBoundingClientRect();
@@ -2420,6 +2726,17 @@ function crateUnder(event){
   return null;
 }
 
+function wayUnder(event){
+  aim(event);
+  const hits = raycaster.intersectObjects(wayHits, false);
+  for (const hit of hits){
+    const id = hit.object.userData.way;
+    const way = ways[id];
+    if (way && way.group.visible) return way;
+  }
+  return null;
+}
+
 canvas.addEventListener('pointerdown', (event) => {
   if (state.picking){ pickUnder(event); return; }
   if (state.busy) return;
@@ -2429,6 +2746,9 @@ canvas.addEventListener('pointerdown', (event) => {
   } else if (state.phase === 'search'){
     const crate = crateUnder(event);
     if (crate) openCrate(activePlayer(), crate);
+  } else if (state.phase === 'ways'){
+    const way = wayUnder(event);
+    if (way) chooseWay(way);
   }
 });
 
@@ -2446,10 +2766,17 @@ canvas.addEventListener('pointermove', (event) => {
   } else if (state.phase === 'search' && !state.busy){
     hoverCrate = crateUnder(event);
     hoverTile = null;
+    hoverWay = null;
     canvas.style.cursor = hoverCrate ? 'pointer' : 'default';
+  } else if (state.phase === 'ways' && !state.busy){
+    hoverWay = wayUnder(event);
+    hoverTile = null;
+    hoverCrate = null;
+    canvas.style.cursor = hoverWay ? 'pointer' : 'default';
   } else {
     hoverTile = null;
     hoverCrate = null;
+    hoverWay = null;
     canvas.style.cursor = 'default';
   }
 });
@@ -2457,6 +2784,7 @@ canvas.addEventListener('pointermove', (event) => {
 canvas.addEventListener('pointerleave', () => {
   hoverTile = null;
   hoverCrate = null;
+  hoverWay = null;
   canvas.style.cursor = 'default';
 });
 
@@ -2626,6 +2954,18 @@ function tick(){
     c.badge.scale.setScalar(on && c === hoverCrate ? 1.15 : 0.95);
   });
 
+  ways.forEach((w, i) => {
+    if (!w.group.visible) return;
+    const on = state.phase === 'ways' && !state.busy;
+    w.ring.material.opacity = on ? 0.32 + Math.sin(elapsed * 3 + i) * 0.16 : 0.22;
+    w.ring.rotation.z += dt * 0.5;
+    w.badge.position.y = 5.35 + Math.sin(elapsed * 2.2 + i) * 0.12;
+    if (on) w.badge.scale.setScalar(w === hoverWay ? 1.18 : 0.98);
+    if (w.curtain.scale.y > 0.05){
+      w.curtain.material.opacity = (w.pickers.length ? 0.72 : 0.5) + Math.sin(elapsed * 1.8 + i) * 0.08;
+    }
+  });
+
   for (let i = twisters.length - 1; i >= 0; i--){
     const w = twisters[i];
     w.t += dt;
@@ -2711,6 +3051,7 @@ scene.add(farIsland);
 
 buildBridge(3);
 buildHome();
+buildWays();
 buildPlanePad();
 buildCrates();
 const plane = buildPlane();
