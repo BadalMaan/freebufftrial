@@ -270,8 +270,15 @@
         b.dataset.r = String(r);
         b.dataset.c = String(c);
         b.style.setProperty('--i', String(r * COLS + c));
-        b.textContent = ch;
-        b.setAttribute('aria-label', ch + ', row ' + (r + 1) + ', column ' + (c + 1));
+        const num = document.createElement('span');
+        num.className = 'cell-num';
+        num.textContent = String(r * COLS + c + 1);
+        num.setAttribute('aria-hidden', 'true');
+        const glyph = document.createElement('span');
+        glyph.className = 'cell-glyph';
+        glyph.textContent = ch;
+        b.append(num, glyph);
+        b.setAttribute('aria-label', ch + ', box ' + (r * COLS + c + 1));
         cellEls[r][c] = b;
         frag.appendChild(b);
       }
