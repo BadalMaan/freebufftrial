@@ -4,6 +4,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Say It · Punjabi Picture Naming</title>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800;900&family=Noto+Sans+Gurmukhi:wght@600;700&display=swap" rel="stylesheet"/>
@@ -152,22 +153,16 @@ button{font:inherit;cursor:pointer;color:inherit}
 #play[data-sec=colours]{--accent:#7b61ff;--accent2:#4fd1c5;--halo:#e7e2ff}
 #play[data-sec=words]{--accent:#2f8fd8;--accent2:#8ecbff;--halo:#dceeff}
 
-.stage{position:relative;flex:1;display:grid;place-items:center;padding:10px 18px 4px;overflow:hidden;perspective:1400px}
-.halo{position:absolute;left:50%;top:46%;width:min(760px,94vw);height:min(560px,64vh);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse at 50% 46%,var(--halo) 0%,#ffffff8c 46%,transparent 74%);filter:blur(18px);pointer-events:none}
+/* the card is no longer a card — it is the caption layer over a full-bleed 3D set */
+.stage{position:relative;z-index:2;flex:1;display:flex;align-items:flex-end;justify-content:center;padding:10px 18px 4px;overflow:hidden;perspective:1400px}
 .card{
-  position:relative;width:min(720px,94vw);border-radius:42px;padding:18px 24px 16px;
-  background:linear-gradient(165deg,#fffdf8 0%,#ffffff 42%,#f4fbff 100%);
-  box-shadow:0 34px 80px #25517e33,0 0 0 7px #ffffffb8,0 0 0 8px var(--accent2);
-  transition:box-shadow .3s ease,transform .3s var(--spring);
-  animation:cardIn .5s var(--spring) both;
+  position:relative;width:min(760px,94vw);padding:0 6px 6px;border:0;background:none;box-shadow:none;
+  text-align:center;pointer-events:none;animation:cardIn .5s var(--spring) both;
 }
-@keyframes cardIn{0%{opacity:0;transform:translateY(26px) scale(.96)}100%{opacity:1;transform:none}}
+.card button,.card .sentence{pointer-events:auto}
+@keyframes cardIn{0%{opacity:0;transform:translateY(22px) scale(.97)}100%{opacity:1;transform:none}}
 .card.shake{animation:cardShake .5s ease}
 @keyframes cardShake{0%,100%{transform:translateX(0) rotate(0)}18%{transform:translateX(-9px) rotate(-.8deg)}38%{transform:translateX(8px) rotate(.7deg)}58%{transform:translateX(-6px) rotate(-.5deg)}78%{transform:translateX(4px)}}
-.card-blob{position:absolute;pointer-events:none;border-radius:48% 52% 55% 45%/52% 46% 54% 48%;opacity:.5;filter:blur(1px)}
-.card-blob.b1{width:230px;height:230px;left:-46px;top:-40px;background:radial-gradient(circle at 40% 40%,var(--accent2),transparent 68%);animation:blobFloat 14s ease-in-out infinite alternate}
-.card-blob.b2{width:200px;height:200px;right:-40px;bottom:-34px;background:radial-gradient(circle at 60% 60%,var(--accent),transparent 70%);opacity:.28;animation:blobFloat 18s ease-in-out infinite alternate-reverse}
-@keyframes blobFloat{0%{transform:rotate(0) scale(1)}100%{transform:rotate(26deg) scale(1.1)}}
 .art-wrap{position:relative;width:clamp(190px,32vh,300px);height:clamp(190px,32vh,300px);margin:2px auto 0;z-index:2}
 .art{width:100%;height:100%;transform-origin:50% 82%;filter:drop-shadow(0 22px 20px #20456e33);animation:idle 4.6s ease-in-out infinite}
 .art svg{width:100%;height:100%;display:block;overflow:visible}
@@ -177,8 +172,17 @@ button{font:inherit;cursor:pointer;color:inherit}
 .emoji-sticker{width:100%;height:100%;display:grid;place-items:center;font-size:120px;line-height:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#eaf6ff);box-shadow:inset 0 -12px 30px #cfe6fa}
 .fx{position:absolute;inset:0;z-index:6;pointer-events:none}
 
-.word-line{position:relative;z-index:4;text-align:center;margin-top:-6px}
-.word{font-size:clamp(28px,4.8vw,44px);font-weight:900;letter-spacing:-1.4px;line-height:1;color:#113355;transition:color .3s ease}
+.word-line{position:relative;z-index:4;text-align:center;margin-top:-6px;isolation:isolate}
+#play.has-3d .word-line{padding:10px 0 2px}
+#play.has-3d .word-line:before{content:"";position:absolute;left:50%;bottom:-4px;width:min(560px,86vw);height:150px;transform:translate(-50%,0);z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 82%,#0626176b 0%,#0626173d 46%,transparent 76%);filter:blur(8px)}
+.word{font-size:clamp(28px,4.8vw,44px);font-weight:900;letter-spacing:-1.4px;line-height:1;color:#12303f;transition:color .3s ease}
+#play.has-3d .word{font-size:clamp(34px,6vw,58px);color:#fffdf6;text-shadow:0 2px 0 #0b3a2357,0 14px 34px #072c1a99}
+#play.has-3d .word-sub{color:#eafff4;text-shadow:0 1px 8px #072c1aaa;letter-spacing:2.6px}
+#play.has-3d .answer-line span{color:#c8ffe9;text-shadow:0 2px 0 #0b3a2370,0 0 34px #0f8f6f88}
+#play.has-3d .reveal{color:#f2fff9;text-shadow:0 1px 8px #072c1aaa}
+#play.has-3d .reveal:after{background:linear-gradient(90deg,transparent,#bdf7dd,transparent);opacity:.85}
+#play.has-3d .turn{color:#eafff4;text-shadow:0 1px 8px #072c1aaa}
 .word.hit{animation:wordHit .6s var(--spring)}
 @keyframes wordHit{0%{transform:none}22%{transform:scale(1.14)}48%{transform:scale(.98)}100%{transform:none}}
 .word-sub{margin-top:8px;font-size:9px;font-weight:900;letter-spacing:2.4px;color:#7d97b5}
@@ -289,13 +293,20 @@ button{font:inherit;cursor:pointer;color:inherit}
 @keyframes actFloat{0%{transform:none}30%{transform:translateY(-14%) rotate(-4deg)}60%{transform:translateY(-6%) rotate(4deg)}100%{transform:translateY(-42%) scale(1.2);opacity:0}}
 
 /* ================= live 3d stage ================= */
-.gl{position:absolute;inset:0;width:100%;height:100%;z-index:3;display:none;pointer-events:none}
+.gl{position:absolute;inset:0;width:100%;height:100%;z-index:0;display:none;pointer-events:none}
 #play.has-3d .gl{display:block}
 #play.has-3d .tilt,#play.has-3d .table3d,#play.has-3d .basket,#play.has-3d .sign{display:none!important}
-#play.has-3d .art-wrap{width:clamp(280px,44vh,420px);height:clamp(280px,44vh,420px)}
-#play.has-3d .card[data-scene=words] .art-wrap{width:clamp(230px,34vh,320px);height:clamp(230px,34vh,320px)}
-#play.has-3d .card{background:linear-gradient(165deg,#fffdf8 0%,#ffffff 46%,#eef7ff 100%)}
-#play.has-3d .card-blob{opacity:.35}
+#play.has-3d .art-wrap{position:absolute;inset:0;width:auto;height:auto;margin:0;display:block;pointer-events:none;z-index:1}
+#play.has-3d .art-wrap:before{display:none}
+#play.has-3d .bar,#play.has-3d .score-rail,#play.has-3d .scale-wrap,#play.has-3d .actions,#play.has-3d .turn{position:relative;z-index:3}
+#play.has-3d .bar .tag,#play.has-3d .link,#play.has-3d .teacher,#play.has-3d .timebox,#play.has-3d .score{background:#fffdf8e6;border-color:#ffffff;backdrop-filter:blur(12px)}
+#play.has-3d .scale{background:#fffdf8d9;backdrop-filter:blur(10px)}
+#play.has-3d .scale-meta{color:#2f5a44;text-shadow:0 1px 0 #ffffffb0}
+#play.has-3d .scale-meta b{color:#1c7f5e}
+
+.scene-veil{position:absolute;inset:0;z-index:1;pointer-events:none;display:none;
+  background:radial-gradient(ellipse at 50% 40%,transparent 44%,#0b2a1a1f 100%)}
+#play.has-3d .scene-veil{display:block}
 
 /* ================= real photos ================= */
 .art .photo{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;filter:saturate(1.06) contrast(1.03);-webkit-user-drag:none;user-select:none}
@@ -417,8 +428,10 @@ button{font:inherit;cursor:pointer;color:inherit}
 @keyframes floatPts{0%{opacity:0;transform:translate(-50%,4px) scale(.7)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-34px) scale(1.1)}}
 
 /* ================= actions ================= */
-.actions{display:grid;grid-template-columns:1.45fr 1fr;gap:12px;padding:10px 22px 2px;max-width:720px;width:100%;margin:0 auto}
-.actions button{border-radius:20px;border:0;padding:18px 14px;font-weight:900;font-size:14.5px;letter-spacing:.7px;display:flex;align-items:center;justify-content:center;gap:9px;transition:.18s var(--spring)}
+.actions{display:grid;grid-template-columns:1.45fr 1fr;gap:12px;padding:14px 22px 4px;max-width:720px;width:100%;margin:0 auto}
+.actions button{border-radius:999px;border:0;padding:18px 14px;font-weight:900;font-size:14.5px;letter-spacing:.7px;display:flex;align-items:center;justify-content:center;gap:9px;transition:.18s var(--spring)}
+#play.has-3d .yes{box-shadow:0 18px 38px #0b8f7036,0 0 0 2px #ffffff5c,inset 0 -3px 0 #0a826350}
+#play.has-3d .no{background:#fffdf8f2;border:1.5px solid #ffffff;box-shadow:0 16px 34px #2b5d8c26;backdrop-filter:blur(12px)}
 .actions small{font-size:10px;opacity:.85;letter-spacing:.5px}
 .yes{background:linear-gradient(120deg,#3ed6a8,#12b18f);color:#fff;box-shadow:0 16px 30px #12bfa038}
 .yes:hover{transform:translateY(-3px);box-shadow:0 22px 38px #12bfa04d}
@@ -564,6 +577,8 @@ button{font:inherit;cursor:pointer;color:inherit}
 
 <!-- ================= PLAY ================= -->
 <section id="play" class="screen" data-sec="fruits">
+  <canvas class="gl" id="gl"></canvas>
+  <div class="scene-veil" aria-hidden="true"></div>
   <header class="bar">
     <button id="btnQuit" class="link">← HOME</button>
     <span id="playSection" class="tag">FRUITS</span>
@@ -586,10 +601,7 @@ button{font:inherit;cursor:pointer;color:inherit}
     <div class="scale-meta"><span id="scaleLabel">0 / 10 CLEARED</span><span><b id="scalePct">0%</b> UP THE SCALE</span></div>
   </div>
   <div class="stage" id="stage">
-    <div class="halo"></div>
     <div class="card" id="card">
-      <div class="card-blob b1"></div>
-      <div class="card-blob b2"></div>
       <div class="art-wrap" id="artWrap">
         <div class="table3d" aria-hidden="true">
           <div class="t3-glow"></div>
@@ -597,7 +609,6 @@ button{font:inherit;cursor:pointer;color:inherit}
           <div class="t3-belt"></div>
         </div>
         <div class="tilt"><div class="art" id="art"></div></div>
-        <canvas class="gl" id="gl"></canvas>
         <div class="sign" id="sign"></div>
         <div class="fx" id="fx"></div>
         <div class="act-tag" id="actTag"></div>
@@ -689,7 +700,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 </div>
 
 <script src="/say-art.js"></script>
-<script type="module" src="/say3d.js"></script>
+<script type="module" src="/say-stage.js"></script>
 <script>
 (function(){
   const ADMIN_PASSWORD = 'Arena001';
@@ -1029,7 +1040,10 @@ button{font:inherit;cursor:pointer;color:inherit}
     art.innerHTML = artMarkup(item);
     const S3 = say3d();
     art.innerHTML = S3 ? '' : artMarkup(item);
-    if (S3) { try { S3.show(state.secId, item); } catch (e) {} }
+    if (S3) {
+      try { S3.show(state.secId, item); } catch (e) {}
+      try { if (S3.setHero) S3.setHero(state.turn); } catch (e) {}
+    }
     const scene = state.secId;
     $('card').dataset.scene = scene;
     art.classList.add('enter');
