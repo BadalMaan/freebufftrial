@@ -1,6 +1,6 @@
 /* ══════════════════════════════════════════════════════════════
    WORD HUNT · Punjabi classroom word search — UI
-   16 words (8 hinted + 8 secret) · 2–5 players · teacher judging
+   16 words (8 hinted + 8 secret) · 2–6 players · teacher judging
    ══════════════════════════════════════════════════════════════ */
 'use strict';
 
@@ -20,7 +20,8 @@
     { color: '#db2777', soft: '#fde2f0' },
     { color: '#d97706', soft: '#fdf0d3' },
     { color: '#059669', soft: '#d9f7ea' },
-    { color: '#7c3aed', soft: '#ece4ff' }
+    { color: '#7c3aed', soft: '#ece4ff' },
+    { color: '#0369a1', soft: '#d8ecfb' }
   ];
 
   /* One distinct colour per word (16 words per board). */
@@ -46,6 +47,9 @@
   let selPath = [];
   let anchor = null;
   let dragFrom = null;
+  let moveFrame = 0;
+  let pendingMove = null;
+  let lastCellKey = '';
   let playerCount = 2;
   let savedNames = [];
   let toastTimer = 0;
@@ -158,7 +162,7 @@
   function renderCountPills() {
     const wrap = $('#countPills');
     wrap.innerHTML = '';
-    for (let n = 2; n <= 5; n++) {
+    for (let n = 2; n <= 6; n++) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'pill' + (n === playerCount ? ' active' : '');
@@ -200,7 +204,7 @@
 
   function loadSetup() {
     const saved = readJSON(LS.players, {});
-    if (saved && Number(saved.count)) playerCount = Math.min(5, Math.max(2, Number(saved.count)));
+    if (saved && Number(saved.count)) playerCount = Math.min(6, Math.max(2, Number(saved.count)));
     savedNames = saved && Array.isArray(saved.names) ? saved.names : [];
     renderCountPills();
     renderNameFields();
@@ -365,16 +369,27 @@
   }
 
   /* ── selecting letters ───────────────────────────────────── */
+  /* only the cells that actually changed are touched: on a fast drag the
+     whole path used to be re-classed on every single pointer event */
   function setSel(path) {
     const next = path || [];
-    selPath.forEach(([r, c]) => {
-      if (cellEls[r] && cellEls[r][c]) cellEls[r][c].classList.remove('sel');
+    const prev = selPath;
+    const keep = new Set();
+    next.forEach(([r, c]) => keep.add(r * COLS + c));
+    const had = new Set();
+    prev.forEach(([r, c]) => had.add(r * COLS + c));
+    prev.forEach(([r, c]) => {
+      if (keep.has(r * COLS + c)) return;
+      const el = cellEls[r] && cellEls[r][c];
+      if (el) el.classList.remove('sel');
     });
-    if (next.length !== selPath.length) Sound.tick();
+    next.forEach(([r, c]) => {
+      if (had.has(r * COLS + c)) return;
+      const el = cellEls[r] && cellEls[r][c];
+      if (el) el.classList.add('sel');
+    });
+    if (next.length !== prev.length) Sound.tick();
     selPath = next;
-    selPath.forEach(([r, c]) => {
-      if (cellEls[r] && cellEls[r][c]) cellEls[r][c].classList.add('sel');
-    });
     $('#vWord').textContent = selPath.length
       ? selPath.map(([r, c]) => state.puzzle.grid[r][c]).join('')
       : '—';
@@ -813,6 +828,8 @@
       if (!el) return;
       e.preventDefault();
       Sound.unlock();
+      lastCellKey = '';
+      board.classList.add('dragging');
       const point = { r: Number(el.dataset.r), c: Number(el.dataset.c) };
       const extended = anchor && (anchor.r !== point.r || anchor.c !== point.c)
         ? pathBetween(anchor, point)
@@ -825,20 +842,40 @@
 
     board.addEventListener('pointermove', (e) => {
       if (!dragFrom) return;
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const cell = el && el.closest ? el.closest('.cell') : null;
-      if (!cell || !board.contains(cell)) return;
-      const point = { r: Number(cell.dataset.r), c: Number(cell.dataset.c) };
-      const path = pathBetween(dragFrom, point);
-      if (path) setSel(path);
+      pendingMove = e;
+      if (moveFrame) return;
+      moveFrame = window.requestAnimationFrame(() => {
+        moveFrame = 0;
+        const ev = pendingMove;
+        if (!ev || !dragFrom) return;
+        const el = document.elementFromPoint(ev.clientX, ev.clientY);
+        const cell = el && el.closest ? el.closest('.cell') : null;
+        if (!cell || !board.contains(cell)) return;
+        const point = { r: Number(cell.dataset.r), c: Number(cell.dataset.c) };
+        const key = point.r + ':' + point.c;
+        if (key === lastCellKey) return;
+        lastCellKey = key;
+        const path = pathBetween(dragFrom, point);
+        if (path) setSel(path);
+      });
     });
 
     board.addEventListener('pointerup', () => {
+      if (moveFrame) { window.cancelAnimationFrame(moveFrame); moveFrame = 0; }
+      pendingMove = null;
+      lastCellKey = '';
+      board.classList.remove('dragging');
       if (!dragFrom) return;
       dragFrom = null;
       evaluate();
     });
-    board.addEventListener('pointercancel', () => { dragFrom = null; });
+    board.addEventListener('pointercancel', () => {
+      if (moveFrame) { window.cancelAnimationFrame(moveFrame); moveFrame = 0; }
+      pendingMove = null;
+      lastCellKey = '';
+      board.classList.remove('dragging');
+      dragFrom = null;
+    });
     board.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
@@ -911,7 +948,7 @@
       if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
       if (e.key === 'Escape') { clearSel(); return; }
       if (e.key === 'Backspace') { e.preventDefault(); clearOne(); return; }
-      if (/^[1-5]$/.test(e.key)) {
+      if (/^[1-6]$/.test(e.key)) {
         const index = Number(e.key) - 1;
         if (state.players[index]) {
           state.active = index;

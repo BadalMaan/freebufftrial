@@ -307,7 +307,7 @@
 
   function buildTeams() {
     const row = (side) => [0, 1, 2]
-      .map((i) => `<div class="hero" style="--d:${(i * 0.34).toFixed(2)}s;--tilt:${i % 2 ? -5 : -6.5}deg;${side === 'red' ? 'transform:scaleX(-1)' : ''}">${heroSVG(side, i)}</div>`)
+      .map((i) => `<div class="hero" style="--d:${(i * 0.34).toFixed(2)}s;--tilt:${i % 2 ? -5 : -6.5}deg;${side === 'red' ? 'transform:scaleX(-1)' : ''}"><div class="hero__bob">${heroSVG(side, i)}</div></div>`)
       .join('');
     $('#figBlue').innerHTML = row('blue');
     $('#figRed').innerHTML = row('red');
@@ -445,7 +445,8 @@
       el.grid.innerHTML = team.choices.map((w, i) => {
         const right = team.solved && w.g === team.target.g;
         const wrong = team.wrong.has(w.g);
-        return `<button type="button" class="choice${right ? ' right' : ''}${wrong ? ' wrong' : ''}" data-i="${i}"${team.solved ? ' disabled' : ''}>${esc(w.g)}</button>`;
+        return `<button type="button" class="choice${right ? ' right' : ''}${wrong ? ' wrong' : ''}" data-i="${i}"${team.solved ? ' disabled' : ''}>`
+          + `<span class="choice-n">${i + 1}</span>${esc(w.g)}</button>`;
       }).join('');
       $$('.choice', el.grid).forEach((btn) => {
         btn.addEventListener('click', (event) => {

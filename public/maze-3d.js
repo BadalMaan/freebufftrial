@@ -1404,11 +1404,11 @@ const state = {
   kids: false
 };
 
-const DEFAULT_HEROES = ['pirate', 'astronaut', 'robot', 'zombie', 'princess'];
+const DEFAULT_HEROES = ['pirate', 'astronaut', 'robot', 'zombie', 'princess', 'pirate'];
 const setup = {
   count: 1,
   kids: false,
-  players: Array.from({ length: 5 }, (_, i) => ({ name: `Player ${i + 1}`, hero: DEFAULT_HEROES[i] }))
+  players: Array.from({ length: 6 }, (_, i) => ({ name: `Player ${i + 1}`, hero: DEFAULT_HEROES[i] }))
 };
 
 /* ══════════════════════════════════════════════════════════════
@@ -1614,10 +1614,19 @@ function disposePlayers(){
 
 async function createPlayers(){
   const specs = setup.players.slice(0, setup.count);
+  // two racers cannot be the same hero, so a sixth slot borrows one hero of
+  // its own from the list before falling back to a repeat
+  const picking = specs.map((s) => s.hero);
+  specs.forEach((s, i) => {
+    if (picking.indexOf(s.hero) !== i){
+      const free = HERO_LIST.find((h) => !picking.slice(0, i).includes(h.id) && !picking.slice(i + 1).includes(h.id));
+      if (free) picking[i] = free.id;
+    }
+  });
   const built = [];
   for (let i = 0; i < specs.length; i++){
     const slot = specs[i];
-    const heroId = HERO_BY_ID[slot.hero] ? slot.hero : HERO_LIST[i % HERO_LIST.length].id;
+    const heroId = HERO_BY_ID[picking[i]] ? picking[i] : HERO_LIST[i % HERO_LIST.length].id;
     const spec = HERO_BY_ID[heroId];
     const name = (slot.name || '').trim() || `Player ${i + 1}`;
     const hero = await instantiateHero(heroId, name, spec.color);
