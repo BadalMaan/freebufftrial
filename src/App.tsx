@@ -79,6 +79,13 @@ const HERO_MAZE: Game = {
 }
 const MAZE: Game = { id: 'maze', title: 'Maze', img: '/images/maze-escape-poster.jpg', src: '/maze-3d.html', tag: 'Speaking' }
 const SAY_IT: Game = { id: 'say-it', title: 'Say It', img: '/images/games/say-it.jpg', src: '/say-it.html', tag: 'Speaking' }
+const FILL_LEARN: Game = {
+  id: 'fill-and-learn',
+  title: 'Fill & Learn',
+  img: '/images/games/fill-and-learn.svg',
+  src: '/fill-and-learn.html',
+  tag: 'Speaking',
+}
 const TUG: Game = { id: 'tug-of-war', title: 'Tug of War', img: '/images/games/tug-of-war.jpg', src: '/tug-of-war.html', tag: 'Reading · Writing' }
 const SNAKES: Game = {
   id: 'snakes',
@@ -111,7 +118,7 @@ const SKILLS: Skill[] = [
     tone: 'sage',
     Icon: Mic,
     bands: [
-      { id: '5-8', label: '5-8 Years', games: [HERO_MAZE, SAY_IT] },
+      { id: '5-8', label: '5-8 Years', games: [FILL_LEARN, HERO_MAZE, SAY_IT] },
       { id: '8+', label: '8+ Years', games: [MAZE] },
     ],
   },
