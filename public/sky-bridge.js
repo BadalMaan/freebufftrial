@@ -456,8 +456,8 @@ scene.add(rimLight);
 /* ── clouds + far rocks ──────────────────────────────────── */
 const drifters = [];
 function buildSky(){
-  const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true, opacity: 0.95, depthWrite: false });
-  for (let i = 0; i < 26; i++){
+  const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true, opacity: 0.9, depthWrite: false });
+  for (let i = 0; i < 9; i++){
     const g = new THREE.Group();
     const blobs = 5 + Math.floor(Math.random() * 4);
     for (let b = 0; b < blobs; b++){
@@ -466,10 +466,11 @@ function buildSky(){
       s.scale.y = 0.58;
       g.add(s);
     }
+    /* parked far out around the horizon, never over the walkway */
     const ang = Math.random() * Math.PI * 2;
-    const radius = 90 + Math.random() * 110;
-    g.position.set(Math.cos(ang) * radius, rand(-6, 40), -46 + Math.sin(ang) * radius);
-    g.scale.setScalar(rand(0.9, 2.2));
+    const radius = 150 + Math.random() * 90;
+    g.position.set(Math.cos(ang) * radius, rand(6, 42), -46 + Math.sin(ang) * radius);
+    g.scale.setScalar(rand(0.9, 1.7));
     g.userData.drift = rand(0.3, 1.1);
     drifters.push(g);
     scene.add(g);
@@ -2986,7 +2987,6 @@ function tick(){
     }
   }
 
-  updateCloudStream(dt);
   if (plane.group.visible) plane.prop.rotation.z += dt * 9;
   if (earth.group.visible) earth.globe.rotation.y += dt * 0.03;
 
@@ -2994,48 +2994,10 @@ function tick(){
   renderer.render(scene, camera);
 }
 
-/* ── weather ─────────────────────────────────────────────── */
-/* clouds roll in off the sea and cross the walkway while the match is played */
-const cloudStream = [];
-function buildCloudStream(){
-  const cloudMat = new THREE.MeshStandardMaterial({
-    color: '#ffffff', roughness: 1, transparent: true, opacity: 0.94, depthWrite: false
-  });
-  for (let i = 0; i < 14; i++){
-    const g = new THREE.Group();
-    const blobs = 3 + Math.floor(Math.random() * 4);
-    for (let b = 0; b < blobs; b++){
-      const s = new THREE.Mesh(new THREE.SphereGeometry(rand(1.1, 2.3), 12, 9), cloudMat);
-      s.position.set((b - blobs / 2) * 1.7 + rand(-0.4, 0.4), rand(0, 0.8), rand(-0.8, 0.8));
-      s.scale.y = 0.6;
-      g.add(s);
-    }
-    g.scale.setScalar(rand(0.7, 1.15));
-    g.position.set(rand(-22, 22), rand(3, 9), rand(-110, -8));
-    g.userData.speed = rand(5, 10);
-    g.userData.seed = rand(0, 9);
-    scene.add(g);
-    cloudStream.push(g);
-  }
-}
-function updateCloudStream(dt){
-  cloudStream.forEach((c) => {
-    // the cloud rolls forward along the bridge, then wraps back up the sky
-    c.position.z += c.userData.speed * dt;
-    c.position.x += Math.sin(elapsed * 0.3 + c.userData.seed) * 1.7 * dt;
-    // stop before the camera so a cloud never fogs the players on the shore
-    if (c.position.z > -6){
-      c.position.z = rand(-118, -92);
-      c.position.x = rand(-22, 22);
-      c.position.y = rand(3, 9);
-      c.userData.speed = rand(5, 10);
-    }
-  });
-}
-
 /* ── boot ────────────────────────────────────────────────── */
+/* the sky keeps only the far-away scenery clouds: nothing drifts near the
+   bridge, so no weather ever crosses the path or hides a tile */
 buildSky();
-buildCloudStream();
 scene.add(island(START_R, 0, '#86b862'));
 [[-5.8, 3.0, 0.9], [5.5, 4.0, 1.0], [-2.8, 6.2, 0.78], [3.2, 6.5, 0.86]].forEach(([x, z, s]) => {
   scene.add(pineTree(x, z, s));
