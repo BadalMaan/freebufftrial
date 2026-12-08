@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,7 +39,10 @@ import {
   renameClass,
   renameStudent,
   saveClassCode,
+  setStudentPoints,
   studentTotal,
+  exportAll,
+  importAll,
   type BoardRow,
   type Klass,
   type Student,
@@ -131,7 +141,10 @@ function sheen(event: ReactPointerEvent<HTMLButtonElement>) {
   event.currentTarget.style.setProperty('--my', `${Math.round(event.clientY - rect.top)}px`)
 }
 
+const MEDALS = ['🥇', '🥈', '🥉']
+
 function Board({ rows }: { rows: BoardRow[] }) {
+  const top = Math.max(1, ...rows.map(row => row.points))
   return (
     <div className="gp-table">
       <div className="gp-table-head">
@@ -139,16 +152,26 @@ function Board({ rows }: { rows: BoardRow[] }) {
         <span>Player</span>
         <span>Points</span>
       </div>
-      {rows.map((row, index) => (
-        <div className="gp-table-row" key={`${row.name}-${index}`}>
-          <span className={`gp-rank gp-rank-${index + 1}`}>{index + 1}</span>
-          <span className="gp-player">
-            <span className="gp-avatar">{initials(row.name)}</span>
-            <b>{row.name}</b>
-          </span>
-          <strong>{row.points.toLocaleString()}</strong>
-        </div>
-      ))}
+      {rows.map((row, index) => {
+        // The leader's line is full; everyone behind fills in proportion.
+        const share = Math.max(6, Math.round((row.points / top) * 100))
+        return (
+          <div className={`gp-table-row gp-place-${index + 1}`} key={`${row.id || row.name}-${index}`}>
+            <span className="gp-bar" style={{ width: `${share}%` }} aria-hidden="true" />
+            <span className={`gp-rank gp-rank-${index + 1}`}>{index < 3 ? MEDALS[index] : index + 1}</span>
+            <span className="gp-player">
+              <span className="gp-avatar">{initials(row.name)}</span>
+              <span className="gp-name-wrap">
+                <b className="gp-name">{row.name}</b>
+                <span className="gp-sub">
+                  {index === 0 ? 'Champion' : `${share}% of the top score`}
+                </span>
+              </span>
+            </span>
+            <strong className="gp-points">{row.points.toLocaleString()}</strong>
+          </div>
+        )
+      })}
       {!rows.length && <p className="gp-empty">Nobody here yet.</p>}
     </div>
   )
@@ -292,6 +315,8 @@ function TeacherPanel({
   const [settingsNote, setSettingsNote] = useState('')
   const [confirmGone, setConfirmGone] = useState(false)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [custom, setCustom] = useState<Record<string, string>>({})
+  const [backupNote, setBackupNote] = useState('')
 
   const roster = klass.students
     .map(student => ({ ...student, points: studentTotal(student.id) }))
@@ -341,6 +366,43 @@ function TeacherPanel({
     onClassGone()
   }
 
+  const applyCustom = (student: Student, mode: 'set' | 'add') => {
+    const raw = (custom[student.id] || '').trim()
+    if (!raw) return
+    const value = Math.round(Number(raw))
+    if (!Number.isFinite(value)) return
+    if (mode === 'set') setStudentPoints(student.id, value)
+    else addPoints(student.id, value)
+    setCustom(prev => ({ ...prev, [student.id]: '' }))
+    onChange()
+  }
+
+  const downloadBackup = () => {
+    const blob = new Blob([exportAll()], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `global-playground-scores-${new Date().toISOString().slice(0, 10)}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+    setBackupNote('Backup downloaded.')
+    window.setTimeout(() => setBackupNote(''), 3000)
+  }
+
+  const restoreBackup = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const ok = importAll(String(reader.result || ''))
+      setBackupNote(ok ? 'Scores restored.' : 'That file could not be read.')
+      window.setTimeout(() => setBackupNote(''), 3200)
+      if (ok) onChange()
+    }
+    reader.readAsText(file)
+    event.target.value = ''
+  }
+
   const askRemove = (student: Student) => {
     if (confirmId === student.id) {
       removeStudent(klass.id, student.id)
@@ -376,7 +438,8 @@ function TeacherPanel({
 
       <div className="gp-roster">
         {roster.map(student => (
-          <div className="gp-roster-row" key={student.id}>
+          <div className="gp-roster-item" key={student.id}>
+          <div className="gp-roster-row">
             <span className="gp-player">
               <span className="gp-avatar">{initials(student.name)}</span>
               {editingId === student.id ? (
@@ -431,8 +494,51 @@ function TeacherPanel({
               </button>
             </span>
           </div>
+            <div className="gp-custom">
+              <span className="gp-custom-label">
+                <Sparkles size={13} /> Custom score
+              </span>
+              <input
+                type="number"
+                className="gp-custom-input"
+                value={custom[student.id] || ''}
+                placeholder="e.g. 120"
+                aria-label={`Custom score for ${student.name}`}
+                onChange={event => setCustom(prev => ({ ...prev, [student.id]: event.target.value }))}
+                onKeyDown={event => {
+                  if (event.key === 'Enter') applyCustom(student, 'add')
+                }}
+              />
+              <button type="button" className="gp-custom-btn" onClick={() => applyCustom(student, 'add')}>
+                + Add
+              </button>
+              <button type="button" className="gp-custom-btn is-set" onClick={() => applyCustom(student, 'set')}>
+                Set total
+              </button>
+            </div>
+          </div>
         ))}
         {!roster.length && <p className="gp-empty">No students yet — add the first one above.</p>}
+      </div>
+
+      <div className="gp-backup">
+        <div className="gp-backup-copy">
+          <b>Keep these scores safe</b>
+          <span>
+            Classes and every day's points live on this computer. Download a copy to store it for months, and
+            restore it on any computer.
+          </span>
+        </div>
+        <div className="gp-backup-actions">
+          <button type="button" onClick={downloadBackup}>
+            Download backup
+          </button>
+          <label className="gp-backup-upload">
+            Restore
+            <input type="file" accept="application/json,.json" onChange={restoreBackup} />
+          </label>
+        </div>
+        {backupNote && <span className="gp-backup-note">{backupNote}</span>}
       </div>
 
       <form className="gp-teacher-code" onSubmit={handleSettings}>
@@ -612,6 +718,19 @@ export default function App() {
     setBandId(picked.bands[0].id)
     setPage(picked.id === 'speaking' ? 'ages' : 'skill')
   }
+
+  // A window on another tab (or a browser restore) can write the saved scores:
+  // pick the new values up instead of showing a stale board.
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key && !event.key.startsWith('gp_')) return
+      const list = loadClasses()
+      setClassList(list)
+      if (!supabase) setGlobalRows(globalBoard())
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
 
   const refreshClasses = () => {
     const list = loadClasses()

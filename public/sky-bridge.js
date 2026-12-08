@@ -92,7 +92,8 @@ const HEROES = [
   { key: 'astronaut', name: 'Astronaut', tint: '#ff9f1c' },
   { key: 'robot',     name: 'Robot',     tint: '#7b879b' },
   { key: 'zombie',    name: 'Zombie',    tint: '#4fc93f' },
-  { key: 'princess',  name: 'Princess',  tint: '#ff5fa2' }
+  { key: 'princess',  name: 'Princess',  tint: '#ff5fa2' },
+  { key: 'robot',     name: 'Knight',    tint: '#5b8def' }
 ];
 
 /* how many lanes hold each of the six rows: the easy bridge always leaves two
@@ -615,6 +616,12 @@ function paintBridge(p){
   if (!deck) return;
   tiles.forEach((row) => row.forEach((t) => {
     const c = t.col, l = t.lane;
+    // A tile that was tumbling off the bridge belongs to the last player's
+    // board: stop its fall here, or it keeps spinning and sinking while the
+    // next player walks the fresh deck.
+    const drop = falling.findIndex((f) => f.group === t.group);
+    if (drop >= 0) falling.splice(drop, 1);
+    t.group.position.y = 0;
     const isSafe = deck.safe[c].includes(l);
     const revealed = isSafe && c < p.step;
     const hasPower = revealed && deck.power[c] && !deck.taken.has(c);
@@ -627,6 +634,7 @@ function paintBridge(p){
     t.group.visible = !t.fallen;
     t.group.position.set(LANE_X[l], 0, COL_Z[c]);
     t.group.rotation.set(0, 0, 0);
+    t.group.scale.setScalar(1);
     t.group.scale.setScalar(1);
     t.powerTint = taken ? taken.color : null;
     t.mat.color.set(taken ? taken.color : revealed ? '#49e58c' : LANE_COLORS[l]);
@@ -831,6 +839,7 @@ function makePlayer(hero, order){
     safeLane: 1,
     across: false,
     alive: true,
+    cratePick: null,
     deck: null,
     powers: [],
     target: new THREE.Vector3(0, 0, START_ROW_Z),
@@ -1201,10 +1210,10 @@ const crates = [];
 const crateHits = [];
 
 function buildCrates(){
-  /* one crate per player (2-5): each player gets to walk up and pick one */
-  for (let i = 0; i < 5; i++){
+  /* one crate per player (2-6): each player gets to walk up and pick one */
+  for (let i = 0; i < 6; i++){
     const g = new THREE.Group();
-    g.position.set((i - 2) * 3.4, 0.85, CRATE_Z);
+    g.position.set((i - 2.5) * 3.0, 0.85, CRATE_Z);
     g.visible = false;
 
     const box = slab(1.8, 1.6, 1.8, 0.26, '#e3b072', { rough: 0.78 });
@@ -1483,6 +1492,8 @@ function endTurn(){
     const idx = (state.turn + k) % n;
     const p = state.players[idx];
     if (!p.alive) continue;
+    // A player who already chose a box sits the crate round out.
+    if (state.cratesOpen && p.across && p.cratePick != null) continue;
     state.turn = idx;
     beginTurn();
     return;
@@ -1664,13 +1675,6 @@ async function crossBridge(p){
   renderCards();
   setPhase('ON THE FAR SHORE');
 
-  if (state.mode === 'easy'){
-    banner(`${p.name} crossed the bridge!`, 'good', 1700);
-    await sleep(1400);
-    showResult(p);
-    return;
-  }
-
   const rest = state.players.filter((q) => !q.across);
   if (rest.length){
     const who = rest.length === 1 ? rest[0].name : 'the others';
@@ -1720,18 +1724,23 @@ async function revealCrates(){
   state.planeFinder = null;
   const n = Math.min(state.players.length, crates.length);
   state.planeCrate = rndInt(n);
-  const gap = n <= 3 ? 3.4 : n === 4 ? 2.7 : 2.2;
+  const gap = n <= 3 ? 3.4 : n === 4 ? 2.7 : n === 5 ? 2.2 : 1.9;
   setPhase('MYSTERY CRATES');
-  banner('Mystery crates — one of them holds the plane!', 'info', 2200);
+  banner('Everyone pick a box — one of them holds the plane!', 'info', 2400);
+  state.players.forEach((p) => { p.cratePick = null; });
 
   crates.forEach((c, i) => {
     const on = i < n;
-    c.opened = !on;
+    c.opened = false;
     c.group.visible = on;
     if (!on) return;
     c.group.scale.setScalar(0.6);
     c.group.position.set((i - (n - 1) / 2) * gap, 9.5, CRATE_Z);
     c.group.rotation.set(0, 0, 0);
+    c.ring.material.color.set('#ffd75e');
+    c.badge.material.map = iconTexture('?', '#ff9d2e');
+    c.badge.material.needsUpdate = true;
+    c.badge.visible = true;
   });
   revealEarth();
   await sleep(160);
@@ -1981,7 +1990,7 @@ async function searchTurn(p){
 
 async function openCrate(p, crate){
   if (state.phase !== 'search' || state.busy || !p || !p.across) return;
-  if (crate.opened) return;
+  if (p.cratePick != null) return;
   state.busy = true;
   clearPrompt();
   renderPowers();
@@ -1997,30 +2006,36 @@ async function openCrate(p, crate){
   }
   crate.group.rotation.z = 0;
   crate.group.position.y = baseY;
-  crate.opened = true;
-  crate.group.visible = false;
-
-  if (crate.index === state.planeCrate){
-    /* no reveal yet — everyone still gets their own pick first */
-    state.planeFinder = p;
-    makePuff(crate.group.position.x, baseY, crate.group.position.z, 1.4);
-    ringPulse(new THREE.Vector3(crate.group.position.x, 0, crate.group.position.z), '#ffd75e');
-    banner(`${p.name} — something heavy in this one…`, 'info', 1800);
-    await sleep(950);
-    await afterCrate();
-    return;
+  // The box stays on the sand wearing every picker's colour: two players are
+  // allowed to choose the same crate, and that is what makes two winners.
+  p.cratePick = crate.index;
+  const picks = state.players.filter((q) => q.cratePick === crate.index);
+  if (picks.length > 1){
+    const mark = new THREE.Mesh(
+      new THREE.TorusGeometry(0.3, 0.055, 8, 20),
+      new THREE.MeshBasicMaterial({ color: p.tint, transparent: true, opacity: 0.95, depthWrite: false })
+    );
+    mark.rotation.x = -Math.PI / 2;
+    mark.position.set(0.55, 0.92, 0.35 + (picks.length - 2) * 0.42);
+    crate.group.add(mark);
   }
+  crate.ring.material.color.set(p.tint);
+  crate.ring.material.opacity = 0.9;
+  crate.badge.material.map = iconTexture('★', p.tint);
+  crate.badge.material.needsUpdate = true;
 
-  makePuff(crate.group.position.x, baseY, crate.group.position.z, 1.4);
-  sparkleBurst(crate.group.position.x, baseY + 0.6, crate.group.position.z, '#ffffff', 12, 1.3);
-  banner('Just clouds…', 'bad', 1300);
-  await sleep(750);
+  makePuff(crate.group.position.x, baseY, crate.group.position.z, 1.3);
+  ringPulse(new THREE.Vector3(crate.group.position.x, 0, crate.group.position.z), p.tint);
+  sparkleBurst(crate.group.position.x, baseY + 0.6, crate.group.position.z, p.tint, 12, 1.3);
+  banner(`${p.name} picks box ${crate.index + 1}`, 'good', 1500);
+  await sleep(760);
   await afterCrate();
 }
 
-/* keep handing out crate turns until every box has been picked */
+/* keep handing out crate turns until every player on the shore has a box */
 async function afterCrate(){
-  if (crates.some((c) => c.group.visible && !c.opened)){
+  const pending = state.players.filter((q) => q.across && q.cratePick == null);
+  if (pending.length){
     state.busy = false;
     endTurn();
     return;
@@ -2028,9 +2043,20 @@ async function afterCrate(){
   await crateFinale();
 }
 
-/* everybody has chosen — now the plane comes out and flies home */
+/* everybody has chosen — the plane opens the box it was hiding in and we see
+   exactly who was standing on that box (one winner, or two if they shared it) */
 async function crateFinale(){
-  const finder = state.planeFinder || state.players.find((q) => q.across) || state.players[0];
+  // The plane always ends up in a box somebody actually chose, so the finale
+  // never fizzles: if nobody picked the hiding place it moves to a picked box
+  // (and when two players share that box, both of them fly home).
+  const chosen = state.players
+    .filter((q) => q.across && q.cratePick != null)
+    .map((q) => q.cratePick);
+  if (chosen.length && !chosen.includes(state.planeCrate)){
+    state.planeCrate = chosen[rndInt(chosen.length)];
+  }
+  const winners = state.players.filter((q) => q.across && q.cratePick === state.planeCrate);
+  const finder = winners[0] || state.players.find((q) => q.across) || state.players[0];
   state.busy = true;
   state.phase = 'plane';
   state.follow = finder;
@@ -2038,18 +2064,29 @@ async function crateFinale(){
   setPhase('THE PLANE!');
   clearPrompt();
   renderCards();
-  banner(`Everyone picked — ${finder.name} had the plane!`, 'good', 2600);
+  const names = winners.map((w) => w.name).join(' + ');
+  banner(`Everyone picked — box ${state.planeCrate + 1} had the plane: ${names}!`, 'good', 2800);
   await sleep(1250);
-  await findPlane(finder, null);
+  await findPlane(winners, state.planeCrate);
 }
 
-async function findPlane(p, crate){
+async function findPlane(winners, crateIndex){
   state.phase = 'plane';
   setPhase('A PLANE!');
   banner('A plane! ✈', 'good', 1800);
 
+  const crate = crates[crateIndex];
+  const from = crate
+    ? new THREE.Vector3(crate.group.position.x, 0.62, crate.group.position.z)
+    : new THREE.Vector3(0, 0.62, -41.5);
+
+  if (crate){
+    crate.badge.visible = false;
+    crate.ring.material.opacity = 0.35;
+  }
+
   plane.group.visible = true;
-  plane.group.position.set(0, 0.62, -41.5);
+  plane.group.position.copy(from);
   plane.group.scale.setScalar(0.02);
 
   const t0 = performance.now();
@@ -2061,26 +2098,32 @@ async function findPlane(p, crate){
     await frame();
   }
   plane.group.scale.setScalar(1);
-  sparkleBurst(0, 1, -41.5, '#ffe9a8', 22, 2.4);
-  ringPulse(new THREE.Vector3(0, 0, -41.5), '#ffd75e');
+  sparkleBurst(from.x, 1, from.z, '#ffe9a8', 22, 2.4);
+  ringPulse(new THREE.Vector3(from.x, 0, from.z), '#ffd75e');
   await sleep(450);
 
-  setHeroMode(p.rig, 'run');
-  await moveTo(p, new THREE.Vector3(3.2, 0, -39.4), 900, 0.4);
-  p.rig.root.visible = false;
-  p.shadow.visible = false;
-  p.tag.visible = false;
-  p.marker.visible = false;
+  const flyer = winners[0] || state.players.find((q) => q.across) || state.players[0];
+  if (flyer){
+    setHeroMode(flyer.rig, 'run');
+    await moveTo(flyer, new THREE.Vector3(from.x + 3.2, 0, from.z + 2.1), 900, 0.4);
+    flyer.rig.root.visible = false;
+    flyer.shadow.visible = false;
+    flyer.tag.visible = false;
+    flyer.marker.visible = false;
+  }
 
-  await flyHome(p);
+  await flyHome(flyer, from);
   state.cutscene = false;
-  showResult(p);
+  showResult(winners);
 }
 
-function planeCurve(){
+function planeCurve(from){
+  const start = from ? from.clone() : new THREE.Vector3(0, 0.62, -41.5);
+  start.y = Math.max(0.62, start.y);
   return new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.62, -41.5),
-    new THREE.Vector3(0, 2.4, -47),
+    start,
+    new THREE.Vector3(start.x * 0.5, start.y + 2.4, Math.min(start.z, -41.5) - 5.5),
+    new THREE.Vector3(0, 4.6, -50),
     new THREE.Vector3(0.5, 8, -56),
     new THREE.Vector3(0, 15, -70),
     new THREE.Vector3(-6, 18, -88),
@@ -2090,11 +2133,11 @@ function planeCurve(){
   ]);
 }
 
-async function flyHome(p){
+async function flyHome(p, from){
   state.cutscene = true;
   state.camMode = 'still';
 
-  const curve = planeCurve();
+  const curve = planeCurve(from);
 
   const spinT0 = performance.now();
   while (performance.now() - spinT0 < beat(480)){
@@ -2175,7 +2218,10 @@ function revealEarth(){
 }
 
 /* ── result ──────────────────────────────────────────────── */
-function showResult(winner){
+function showResult(winnersIn){
+  // one winner, two winners who shared a box, or nobody at all
+  const winners = (Array.isArray(winnersIn) ? winnersIn : winnersIn ? [winnersIn] : []).filter(Boolean);
+  const winner = winners[0] || null;
   state.phase = 'over';
   state.activeCol = null;
   state.busy = true;
@@ -2186,15 +2232,17 @@ function showResult(winner){
   setPhase('GAME OVER');
   renderPowers();
 
-  if (winner){
-    setHeroMode(winner.rig, 'cheer');
-    winner.rig.root.visible = true;
-    winner.shadow.visible = true;
-    $('#resTrophy').textContent = '🏆';
-    $('#resName').textContent = winner.name;
-    $('#resSub').textContent = state.mode === 'extra'
-      ? 'found the plane and flew home to Earth!'
-      : 'crossed the bridge first!';
+  if (winners.length){
+    winners.forEach((w) => {
+      setHeroMode(w.rig, 'cheer');
+      w.rig.root.visible = true;
+      w.shadow.visible = true;
+    });
+    $('#resTrophy').textContent = winners.length > 1 ? '🏆🏆' : '🏆';
+    $('#resName').textContent = winners.map((w) => w.name).join(' + ');
+    $('#resSub').textContent = winners.length > 1
+      ? 'both picked the plane box — two winners reached Earth!'
+      : 'picked the plane box and flew home to Earth!';
   } else {
     $('#resTrophy').textContent = '☁️';
     $('#resName').textContent = 'Nobody home';
@@ -2202,7 +2250,7 @@ function showResult(winner){
   }
 
   $('#resRows').innerHTML = state.players.map((p) => {
-    const win = winner && p.id === winner.id;
+    const win = winners.some((w) => w.id === p.id);
     const note = win
       ? '🏆 Home'
       : p.across
@@ -2218,8 +2266,8 @@ function showResult(winner){
 /* ── setup screens ───────────────────────────────────────── */
 function renderModes(){
   const list = [
-    { id: 'extra', name: 'EXTRA', note: 'cross, wait for the rest, open a crate, fly home' },
-    { id: 'easy', name: 'EASY', note: 'first across the bridge wins' }
+    { id: 'extra', name: 'EXTRA', note: 'cross, pick a box, the plane flies home' },
+    { id: 'easy', name: 'EASY', note: 'cross, pick a box, the plane flies home' }
   ];
   $('#modes').innerHTML = list.map((m) =>
     `<button data-m="${m.id}" class="${state.mode === m.id ? 'sel' : ''}"><b>${m.name}</b></button>`
@@ -2247,7 +2295,7 @@ function renderLevels(){
 }
 
 function renderCounts(){
-  $('#counts').innerHTML = [2, 3, 4, 5].map((n) =>
+  $('#counts').innerHTML = [2, 3, 4, 5, 6].map((n) =>
     `<button data-n="${n}" class="${state.count === n ? 'sel' : ''}">${n}</button>`
   ).join('');
   $('#counts').querySelectorAll('button').forEach((b) => {
@@ -2270,7 +2318,9 @@ function startGame(){
   clearPlayers();
   state.players = HEROES.slice(0, state.count).map((h, i) => makePlayer(h, i));
 
-  const lanes = clamp(state.count, 3, 5);
+  // Every field is the same 3 x 6 grid, however many players are on the sky:
+  // three lanes wide, six rows deep.
+  const lanes = 3;
   state.lanes = lanes;
   buildBridge(lanes);
   state.players.forEach((p) => { p.deck = makeDeck(lanes, state.difficulty); });
@@ -2290,7 +2340,13 @@ function startGame(){
     c.group.scale.setScalar(1);
     c.group.position.y = 0.85;
     c.group.rotation.set(0, 0, 0);
+    c.ring.material.color.set('#ffd75e');
+    c.ring.material.opacity = 0.5;
+    c.badge.material.map = iconTexture('?', '#ff9d2e');
+    c.badge.material.needsUpdate = true;
+    c.badge.visible = true;
   });
+  state.players.forEach((p) => { p.cratePick = null; });
   plane.group.visible = false;
   plane.group.scale.setScalar(1);
   earth.group.visible = false;
@@ -2308,7 +2364,7 @@ function startGame(){
   state.paintedFor = null;
   state.hint = null;
   state.cutscene = false;
-  state.planeCrate = rndInt(3);
+  state.planeCrate = rndInt(Math.max(3, state.count));
   state.cratesOpen = false;
   state.crateDrop = false;
   state.picking = null;
@@ -2357,7 +2413,9 @@ function crateUnder(event){
   for (const hit of hits){
     const id = hit.object.userData.crate;
     const crate = crates[id];
-    if (crate && !crate.opened && crate.group.visible) return crate;
+    // A box another player already chose can still be chosen again — sharing a
+    // box is exactly how two players both get to Earth.
+    if (crate && crate.group.visible) return crate;
   }
   return null;
 }
@@ -2588,6 +2646,7 @@ function tick(){
     }
   }
 
+  updateCloudStream(dt);
   if (plane.group.visible) plane.prop.rotation.z += dt * 9;
   if (earth.group.visible) earth.globe.rotation.y += dt * 0.03;
 
@@ -2595,8 +2654,48 @@ function tick(){
   renderer.render(scene, camera);
 }
 
+/* ── weather ─────────────────────────────────────────────── */
+/* clouds roll in off the sea and cross the walkway while the match is played */
+const cloudStream = [];
+function buildCloudStream(){
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff', roughness: 1, transparent: true, opacity: 0.94, depthWrite: false
+  });
+  for (let i = 0; i < 14; i++){
+    const g = new THREE.Group();
+    const blobs = 3 + Math.floor(Math.random() * 4);
+    for (let b = 0; b < blobs; b++){
+      const s = new THREE.Mesh(new THREE.SphereGeometry(rand(1.1, 2.3), 12, 9), cloudMat);
+      s.position.set((b - blobs / 2) * 1.7 + rand(-0.4, 0.4), rand(0, 0.8), rand(-0.8, 0.8));
+      s.scale.y = 0.6;
+      g.add(s);
+    }
+    g.scale.setScalar(rand(0.7, 1.15));
+    g.position.set(rand(-22, 22), rand(3, 9), rand(-110, -8));
+    g.userData.speed = rand(5, 10);
+    g.userData.seed = rand(0, 9);
+    scene.add(g);
+    cloudStream.push(g);
+  }
+}
+function updateCloudStream(dt){
+  cloudStream.forEach((c) => {
+    // the cloud rolls forward along the bridge, then wraps back up the sky
+    c.position.z += c.userData.speed * dt;
+    c.position.x += Math.sin(elapsed * 0.3 + c.userData.seed) * 1.7 * dt;
+    // stop before the camera so a cloud never fogs the players on the shore
+    if (c.position.z > -6){
+      c.position.z = rand(-118, -92);
+      c.position.x = rand(-22, 22);
+      c.position.y = rand(3, 9);
+      c.userData.speed = rand(5, 10);
+    }
+  });
+}
+
 /* ── boot ────────────────────────────────────────────────── */
 buildSky();
+buildCloudStream();
 scene.add(island(START_R, 0, '#86b862'));
 [[-5.8, 3.0, 0.9], [5.5, 4.0, 1.0], [-2.8, 6.2, 0.78], [3.2, 6.5, 0.86]].forEach(([x, z, s]) => {
   scene.add(pineTree(x, z, s));
