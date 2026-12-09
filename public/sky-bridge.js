@@ -88,7 +88,7 @@ let LANE_X = [-LANE_STEP, 0, LANE_STEP];
 
 const HOME_Z = -86, HOME_R = 11.5;
 const WAYS_Z = HOME_Z + 8.6;            /* three ways home, on the house lawn */
-const WAYS_X = [-6.6, 0, 6.6];
+const WAYS_X = [-5.4, 0, 5.4];
 const WAY_NAMES = ['left', 'middle', 'right'];
 
 const EARTH_POS = new THREE.Vector3(-56, -44, -188);
@@ -790,53 +790,179 @@ function buildHome(){
 /* ── three ways to the house (extra mode's last stage) ───── */
 const ways = [];
 const wayHits = [];
+const WAY_COLORS = ['#1fb9ee', '#f2a91b', '#9a63f5'];
+
+/* back to the untouched gate: shut silk, no light, no picks */
+function resetWay(w){
+  w.phase = 'idle';
+  w.pickers.length = 0;
+  w.curtain.scale.set(1, 1, 1);
+  w.curtain.position.y = 2.05;
+  w.curtain.material.color.set(w.color);
+  w.curtain.material.opacity = 0.74;
+  w.badge.visible = true;
+  w.badge.scale.setScalar(1.35);
+  w.badge.material.map = iconTexture('?', w.color);
+  w.badge.material.needsUpdate = true;
+  w.column.visible = false;
+  w.column.material.color.set(w.color);
+  w.column.material.opacity = 0;
+  w.trail.visible = false;
+  w.trail.scale.z = 0.01;
+  w.trail.material.opacity = 0;
+  w.trail.material.color.set(w.color);
+  w.glow.material.color.set(w.color);
+  w.glow.material.opacity = 0.22;
+  w.glow.scale.set(5.4, 5.4, 1);
+  w.lanterns.forEach((l) => l.material.color.set(w.color));
+  w.ring.material.color.set('#ffd75e');
+  w.ring.material.opacity = 0.4;
+}
+
 function buildWays(){
   WAYS_X.forEach((x, i) => {
+    const hue = WAY_COLORS[i];
     const g = new THREE.Group();
     g.position.set(x, 0, WAYS_Z);
     g.visible = false;
 
-    const path = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.16, 9.2), mat('#d8c39b', { rough: 1 }));
+    /* two stone steps, so each gate sits on the grass and not on the sky */
+    [[2.8, 0.18, 1.6, 0.09], [2.4, 0.18, 1.4, 0.23]].forEach(([w, h, d, y]) => {
+      const s = slab(w, h, d, 0.12, '#cfc7b6', { rough: 0.98 });
+      s.position.y = y;
+      s.receiveShadow = true;
+      g.add(s);
+    });
+
+    /* the walk the winner takes: warm sand with a light strip that wakes up */
+    const path = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.16, 9.2), mat('#e2d0a8', { rough: 1 }));
     path.position.set(0, 0.08, -4.8);
     path.receiveShadow = true;
     g.add(path);
 
-    [-1.45, 1.45].forEach((dx) => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 4.3, 10), mat('#8a6a45', { rough: 0.95 }));
+    const trailGeo = new THREE.BoxGeometry(1.8, 0.05, 8.6);
+    trailGeo.translate(0, 0, -4.3);
+    const trail = new THREE.Mesh(
+      trailGeo,
+      new THREE.MeshBasicMaterial({ color: hue, transparent: true, opacity: 0, depthWrite: false })
+    );
+    trail.position.set(0, 0.21, -0.9);
+    trail.scale.z = 0.01;
+    g.add(trail);
+
+    [-1.2, 1.2].forEach((dx) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 4.3, 14), mat('#8a6a45', { rough: 0.95 }));
       post.position.set(dx, 2.15, 0);
       post.castShadow = true;
       g.add(post);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.31, 14, 10), mat('#a67c4f', { rough: 0.9 }));
+      cap.position.set(dx, 4.35, 0);
+      cap.castShadow = true;
+      g.add(cap);
     });
 
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.52, 0.8), mat('#a67c4f', { rough: 0.92 }));
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.52, 0.8), mat('#a67c4f', { rough: 0.92 }));
     lintel.position.set(0, 4.4, 0);
     lintel.castShadow = true;
     g.add(lintel);
 
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.24, 1.35), mat('#6f5034', { rough: 0.9 }));
+    roof.position.set(0, 4.78, 0);
+    roof.castShadow = true;
+    g.add(roof);
+
+    /* coloured silk between the posts, with a soft glow behind it */
     const curtain = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.75, 4.0),
-      new THREE.MeshBasicMaterial({ color: '#cfe8ff', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.PlaneGeometry(2.3, 4.0),
+      new THREE.MeshBasicMaterial({ color: hue, transparent: true, opacity: 0.74, side: THREE.DoubleSide, depthWrite: false })
     );
     curtain.position.set(0, 2.05, 0);
     g.add(curtain);
 
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: BLOB_TEX, color: hue, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    glow.scale.set(5.4, 5.4, 1);
+    glow.position.set(0, 2.2, -0.4);
+    g.add(glow);
+
+    /* two lanterns under the roof */
+    const lanterns = [];
+    [-1.26, 1.26].forEach((dx) => {
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshBasicMaterial({ color: hue }));
+      l.position.set(dx, 3.98, 0.45);
+      g.add(l);
+      lanterns.push(l);
+    });
+
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(1.75, 2.05, 36),
+      new THREE.RingGeometry(1.5, 1.8, 40),
       new THREE.MeshBasicMaterial({ color: '#ffd75e', transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.2;
     g.add(ring);
 
-    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('?', '#3f8fd0'), transparent: true, depthWrite: false }));
-    badge.scale.set(1, 1, 1);
-    badge.position.set(0, 5.35, 0);
+    /* a tall shaft of light: it shows while a way is taken and when it opens */
+    const column = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.72, 1.15, 24, 22, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: hue, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
+      })
+    );
+    column.position.set(0, 12, 0);
+    column.visible = false;
+    g.add(column);
+
+    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('?', hue), transparent: true, depthWrite: false }));
+    badge.scale.set(1.35, 1.35, 1);
+    badge.position.set(0, 5.45, 0);
     g.add(badge);
 
     scene.add(g);
-    g.traverse((o) => { if (o.isMesh){ o.userData.way = i; wayHits.push(o); } });
-    ways.push({ index: i, group: g, curtain, ring, badge, pickers: [] });
+    /* only the gate answers a tap — never the light shaft or the walk */
+    g.traverse((o) => {
+      if (o.isMesh && o !== trail && o !== column){ o.userData.way = i; wayHits.push(o); }
+    });
+    ways.push({ index: i, group: g, curtain, ring, badge, glow, lanterns, column, trail, color: hue, phase: 'idle', pickers: [] });
   });
+}
+
+/* trees, bushes and flower beds, so the last stage is a real place */
+let waysLawn = null;
+function buildWaysLawn(){
+  const g = new THREE.Group();
+  g.visible = false;
+
+  [[-10.0, -88.6, 1.0], [10.0, -88.6, 0.95], [-7.6, -93.2, 0.86], [7.6, -93.2, 0.9], [-3.0, -95.2, 0.78], [3.0, -95.2, 0.8]]
+    .forEach(([x, z, s]) => g.add(pineTree(x, z, s)));
+  [[-3.0, -79.0, 0.8], [3.0, -79.0, 0.8], [-3.2, -83.4, 0.95], [3.2, -83.4, 0.95], [-8.4, -81.2, 0.8], [8.4, -81.2, 0.8]]
+    .forEach(([x, z, s]) => g.add(bush(x, z, s)));
+
+  const petalGeo = new THREE.SphereGeometry(0.12, 8, 6);
+  [[-3.0, -80.2], [3.0, -80.2], [-3.2, -85.4], [3.2, -85.4]].forEach(([cx, cz]) => {
+    for (let k = 0; k < 9; k++){
+      const a = (k / 9) * Math.PI * 2;
+      const r = 0.55 + (k % 2) * 0.35;
+      const m = new THREE.Mesh(petalGeo, mat(['#ff7aa8', '#ffd75e', '#8fe3ff', '#ffffff'][k % 4], { rough: 0.6 }));
+      m.position.set(cx + Math.cos(a) * r, 0.16, cz + Math.sin(a) * r);
+      g.add(m);
+    }
+  });
+
+  /* soft clouds under and behind the island, so the stage is not a void */
+  [[-12, -13, -70, 13], [10, -15, -74, 15], [-3, -17, -66, 16], [13, 4.5, -95, 8], [-13, 5.6, -96, 7]]
+    .forEach(([x, y, z, s]) => {
+      const c = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: BLOB_TEX, color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false
+      }));
+      c.position.set(x, y, z);
+      c.scale.set(s, s * 0.58, 1);
+      g.add(c);
+    });
+
+  scene.add(g);
+  waysLawn = g;
 }
 
 /* ── sprites + player rigs ───────────────────────────────── */
@@ -948,6 +1074,7 @@ const state = {
   visibleCrates: [],
   names: [],
   houseWay: 0,
+  waysHouse: null,
   waysPicker: null,
   planeFinder: null,
   cutscene: false,
@@ -1111,8 +1238,20 @@ function updateCamera(dt, elapsed){
     camLook.set(c.x * 0.55, 0.9, c.z + span * 0.26);
     camOffset.set(0, away * 0.74, away * 0.95);
   } else if (state.camMode === 'ways'){
-    camLook.set(0, 2.6, WAYS_Z - 2.4);
-    camOffset.set(0, 10.6, 18.5);
+    if (state.waysHouse != null){
+      /* the last look: the winning way, its lit path and the house */
+      const hx = WAYS_X[state.waysHouse] || 0;
+      /* high enough to see the house over the roof of its gate */
+      camLook.set(hx * 0.5, 2.2, HOME_Z + 9);
+      camOffset.set(hx * 0.22, 14.5, 19.5);
+    } else {
+      /* frame all three gates on any screen shape, narrow phones included */
+      const halfSpan = 7.5;
+      const vFov = (camera.fov * Math.PI) / 180;
+      const need = clamp(halfSpan / (Math.tan(vFov / 2) * aspect), 15, 40) / fit;
+      camLook.set(0, 2.1, WAYS_Z - 2.6);
+      camOffset.set(0, need * 0.78, need * 0.94);
+    }
   } else if (state.camMode === 'home' || !p){
     const a = elapsed * 0.13;
     camLook.set(0, 3.0, -30);
@@ -2356,17 +2495,19 @@ async function villageStage(){
   /* only the champions who found a plane hunt the house */
   const cast = (state.houseCast && state.houseCast.length ? state.houseCast : state.players).slice();
   state.houseCast = cast;
-  if (houseNode){ houseNode.visible = false; houseNode.position.x = 0; }
+  if (houseNode){
+    houseNode.visible = false;
+    houseNode.position.set(0, 0, HOME_Z);
+    houseNode.scale.setScalar(1);
+  }
   ways.forEach((w) => {
     w.group.visible = true;
     w.group.scale.setScalar(0.02);
-    w.pickers = [];
-    w.curtain.scale.y = 1;
-    w.curtain.position.y = 2.05;
-    w.curtain.material.color.set('#cfe8ff');
-    w.curtain.material.opacity = 0.55;
-    w.badge.visible = true;
+    w.phase = 'idle';
+    resetWay(w);
   });
+  if (waysLawn) waysLawn.visible = true;
+  state.waysHouse = null;
   snapCamera();
   banner('Three ways — only one leads to the house!', 'info', 2600);
 
@@ -2386,7 +2527,7 @@ async function villageStage(){
     p.tag.visible = true;
     p.marker.visible = false;
     setHeroMode(p.rig, 'idle');
-    p.rig.root.position.set((i - (n - 1) / 2) * 2.9, 0, WAYS_Z + 5.2);
+    p.rig.root.position.set((i - (n - 1) / 2) * 2.9, 0, WAYS_Z + 3.4);
     p.rig.root.rotation.set(0, Math.PI, 0);
     p.target.copy(p.rig.root.position);
     p.wayPick = null;
@@ -2415,6 +2556,8 @@ function nextWayTurn(){
   state.waysPicker = p;
   state.busy = false;
   state.phase = 'ways';
+  /* a crown over the hero whose turn it is, so nobody guesses */
+  cast.forEach((q) => { q.marker.visible = q === p; });
   setPhase(`WAY · ${p.name}`);
   banner(`${p.name} — choose a way`, 'info', 1500);
   setPrompt('Tap a way to the house');
@@ -2428,24 +2571,53 @@ async function chooseWay(way){
   clearPrompt();
   p.wayPick = way.index;
   way.pickers.push(p);
+  banner(`${p.name} takes the ${WAY_NAMES[way.index]} way`, 'info', 1500);
+
+  /* the hero walks up under the arch */
+  setHeroMode(p.rig, 'run');
+  p.yaw = Math.PI;
+  await moveTo(p, new THREE.Vector3(way.group.position.x, 0, WAYS_Z + 2.7), 620, 0.3);
+
+  /* the silk shivers open and closes again in the hero's colour */
+  way.phase = 'pick';
   way.curtain.material.color.set(p.tint);
-  way.curtain.material.opacity = 0.72;
-  way.badge.material.map = iconTexture('★', p.tint);
+  way.trail.material.color.set(p.tint);
+  way.glow.material.color.set(p.tint);
+  way.column.material.color.set(p.tint);
+  way.column.visible = true;
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(820));
+    const split = Math.sin(Math.PI * k);
+    way.curtain.scale.x = 1 - split * 0.88;
+    way.column.material.opacity = 0.2 * split;
+    way.glow.material.opacity = 0.35 + split * 0.45;
+    await frame();
+    if (k >= 1) break;
+  }
+  way.curtain.scale.x = 1;
+  way.column.visible = false;
+  way.column.material.opacity = 0;
+  way.phase = 'idle';
+
+  way.badge.material.map = iconTexture((p.name.trim()[0] || '?').toUpperCase(), p.tint);
   way.badge.material.needsUpdate = true;
-  ringPulse(new THREE.Vector3(way.group.position.x, 0.12, way.group.position.z), p.tint);
-  sparkleBurst(way.group.position.x, 2.2, way.group.position.z, p.tint, 12, 1.5);
   setHeroMode(p.rig, 'cheer');
-  banner(`${p.name} takes the ${WAY_NAMES[way.index]} way`, 'good', 1500);
-  await sleep(880);
+  ringPulse(new THREE.Vector3(way.group.position.x, 0.12, way.group.position.z), p.tint);
+  sparkleBurst(way.group.position.x, 2.3, way.group.position.z, p.tint, 16, 1.7);
+  makePuff(way.group.position.x, 0.25, way.group.position.z + 1.6, 0.9);
+  await sleep(600);
   nextWayTurn();
 }
 
 async function revealHouse(){
   state.busy = true;
   state.phase = 'reveal';
+  state.cutscene = false;
   setPhase('THE HOUSE!');
   clearPrompt();
   state.camMode = 'ways';
+  state.waysHouse = null;
 
   // the house always ends up behind a way somebody actually picked, so the
   // last round always has a winner (and shared ways give shared winners)
@@ -2455,59 +2627,108 @@ async function revealHouse(){
     state.houseWay = picked[rndInt(picked.length)];
   }
   const winners = cast.filter((p) => p.wayPick === state.houseWay);
-  banner('Every way opens…', 'info', 1600);
-  await sleep(520);
+  const win = ways[state.houseWay] || ways[0];
+  banner('Every way opens…', 'info', 1500);
+  await sleep(430);
 
-  /* the house walks over to the gate that leads to it, so it never appears in
-     the same place twice */
-  if (houseNode){
-    houseNode.visible = true;
-    houseNode.scale.setScalar(0.7);
-    const fromX = houseNode.position.x;
-    const toX = WAYS_X[state.houseWay] || 0;
-    const walk = performance.now();
-    while (true){
-      const k = Math.min(1, (performance.now() - walk) / beat(640));
-      houseNode.position.x = fromX + (toX - fromX) * easeInOut(k);
-      await frame();
-      if (k >= 1) break;
-    }
-  }
-
+  /* the three silks lift together, a wave from the left */
   const t0 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / beat(760));
-    ways.forEach((w) => {
-      w.curtain.scale.y = 1 - k;
-      w.curtain.position.y = 2.05 + k * 2.1;
-      w.curtain.material.opacity = 0.55 * (1 - k);
+    const k = Math.min(1, (performance.now() - t0) / beat(900));
+    ways.forEach((w, i) => {
+      const kk = easeInOut(clamp((k - i * 0.1) / 0.76, 0, 1));
+      w.phase = 'open';
+      w.curtain.scale.y = 1 - kk;
+      w.curtain.position.y = 2.05 + kk * 2.06;
+      w.column.visible = true;
+      w.column.material.opacity = 0.09 * Math.sin(Math.PI * Math.min(1, kk * 1.25));
+      w.glow.material.opacity = 0.3 + 0.3 * Math.sin(Math.PI * kk);
     });
     await frame();
     if (k >= 1) break;
   }
+  ways.forEach((w) => { w.curtain.material.opacity = 0; w.column.material.opacity = 0.03; w.column.visible = false; });
 
-  const houseX = (houseNode && houseNode.position.x) || 0;
-  makePuff(houseX, 1.2, HOME_Z + 3, 2.4);
-  sparkleBurst(houseX, 3.2, HOME_Z + 3, '#ffe9a8', 26, 2.8);
+  /* the light runs along the three ways and settles on the one way home */
+  banner('One of the ways leads to the house…', 'info', 1400);
+  await sleep(240);
+  for (const w of ways){
+    const lit = w === win;
+    w.lanterns.forEach((l) => l.material.color.set(lit ? '#fff4c2' : '#8b96a6'));
+    if (lit){
+      w.phase = 'pick';
+      w.column.visible = true;
+      w.column.material.color.set('#ffe9a8');
+      w.column.material.opacity = 0.14;
+      w.glow.material.color.set('#ffe9a8');
+      w.glow.material.opacity = 0.62;
+      w.ring.material.color.set('#ffe9a8');
+      w.ring.material.opacity = 0.8;
+      ringPulse(new THREE.Vector3(w.group.position.x, 0.12, w.group.position.z), '#ffe9a8');
+      sparkleBurst(w.group.position.x, 2.4, w.group.position.z, '#ffe9a8', 20, 2.1);
+    } else {
+      w.phase = 'dim';
+      w.column.visible = false;
+      w.column.material.opacity = 0;
+      w.glow.material.color.set('#9aa6b4');
+      w.glow.material.opacity = 0.12;
+      w.ring.material.color.set('#8a94a3');
+      w.ring.material.opacity = 0.14;
+      w.badge.visible = false;
+    }
+    await sleep(240);
+  }
+
+  /* the house climbs up behind the winning arch */
+  if (houseNode){
+    houseNode.visible = true;
+    houseNode.position.set(win.group.position.x, -3.4, HOME_Z);
+    houseNode.scale.setScalar(0.02);
+  }
+  win.trail.visible = true;
+  win.trail.material.color.set('#ffe9a8');
   const t1 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t1) / beat(900));
-    if (houseNode) houseNode.scale.setScalar(0.7 + 0.3 * easeOut(k));
+    const k = Math.min(1, (performance.now() - t1) / beat(1050));
+    const e = 1 - Math.pow(1 - k, 3);
+    if (houseNode){
+      houseNode.scale.setScalar(0.02 + e * 0.98);
+      houseNode.position.y = -3.4 * (1 - e);
+    }
+    win.trail.scale.z = 0.01 + e * 0.99;
+    win.trail.material.opacity = 0.42 * e;
     await frame();
     if (k >= 1) break;
   }
-  if (houseNode) houseNode.scale.setScalar(1);
+  if (houseNode){ houseNode.scale.setScalar(1); houseNode.position.y = 0; }
+  win.trail.scale.z = 1;
+  win.trail.material.opacity = 0.42;
+  /* the shaft did its job: it fades so nothing washes out the house */
+  win.column.visible = false;
+  win.column.material.opacity = 0;
+  makePuff(win.group.position.x, 1.0, HOME_Z + 4, 2.2);
+  sparkleBurst(win.group.position.x, 3.4, HOME_Z + 3.5, '#ffe9a8', 28, 2.9);
+  ringPulse(new THREE.Vector3(win.group.position.x, 0.12, HOME_Z + 3.2), '#ffe9a8');
 
-  const win = ways[state.houseWay];
-  if (win){
-    win.ring.material.color.set('#7ee08a');
-    win.ring.material.opacity = 0.9;
-    win.badge.visible = false;
-  }
+  /* the last look is the lit way and the house */
+  state.waysHouse = state.houseWay;
+  ways.forEach((w) => { w.badge.visible = false; });
   winners.forEach((w) => setHeroMode(w.rig, 'cheer'));
-  banner(`The ${WAY_NAMES[state.houseWay]} way leads home!`, 'good', 2400);
+  banner(`The ${WAY_NAMES[state.houseWay]} way leads home!`, 'good', 1700);
+  await sleep(950);
+
+  /* the winners walk up to the arch with the house above it */
+  await Promise.all(winners.map((w, i) => {
+    setHeroMode(w.rig, 'run');
+    w.yaw = Math.PI;
+    return moveTo(w, new THREE.Vector3(
+      win.group.position.x + (i - (winners.length - 1) / 2) * 1.3, 0, WAYS_Z + 0.9
+    ), 900, 0.3);
+  }));
+  winners.forEach((w) => setHeroMode(w.rig, 'cheer'));
+
   endKind = 'house';
-  await sleep(1100);
+  await sleep(720);
   showResult(winners);
 }
 
@@ -2777,16 +2998,11 @@ function startGame(){
   ways.forEach((w) => {
     w.group.visible = false;
     w.group.scale.setScalar(1);
-    w.pickers = [];
-    w.curtain.scale.y = 1;
-    w.curtain.position.y = 2.05;
-    w.curtain.material.color.set('#cfe8ff');
-    w.curtain.material.opacity = 0.55;
-    w.badge.material.map = iconTexture('?', '#3f8fd0');
-    w.badge.material.needsUpdate = true;
-    w.badge.visible = true;
-    w.badge.scale.set(1, 1, 1);
+    w.phase = 'idle';
+    resetWay(w);
   });
+  if (waysLawn) waysLawn.visible = false;
+  state.waysHouse = null;
   if (houseNode){ houseNode.visible = true; houseNode.position.x = 0; }
   state.houseCast = null;
   state.finders = [];
@@ -3104,11 +3320,16 @@ function tick(){
     const on = state.phase === 'ways' && !state.busy;
     w.ring.material.opacity = on ? 0.32 + Math.sin(elapsed * 3 + i) * 0.16 : 0.22;
     w.ring.rotation.z += dt * 0.5;
-    w.badge.position.y = 5.35 + Math.sin(elapsed * 2.2 + i) * 0.12;
-    if (on) w.badge.scale.setScalar(w === hoverWay ? 1.18 : 0.98);
+    w.badge.position.y = 5.45 + Math.sin(elapsed * 2.2 + i) * 0.12;
+    if (on) w.badge.scale.setScalar(w === hoverWay ? 1.55 : 1.35);
     if (w.curtain.scale.y > 0.05){
-      w.curtain.material.opacity = (w.pickers.length ? 0.72 : 0.5) + Math.sin(elapsed * 1.8 + i) * 0.08;
+      w.curtain.material.opacity = (w.pickers.length ? 0.86 : 0.74) + Math.sin(elapsed * 1.8 + i) * 0.06;
     }
+    if (w.phase !== 'open' && w.phase !== 'dim'){
+      w.glow.material.opacity = (w.pickers.length ? 0.45 : 0.22) + Math.sin(elapsed * 2.1 + i) * 0.08;
+    }
+    w.lanterns.forEach((l, k) => { l.scale.setScalar(1 + Math.sin(elapsed * 2.6 + i + k) * 0.09); });
+    if (w.column.visible) w.column.rotation.y += dt * 0.7;
   });
 
   for (let i = twisters.length - 1; i >= 0; i--){
@@ -3158,6 +3379,7 @@ scene.add(farIsland);
 buildBridge(3);
 buildHome();
 buildWays();
+buildWaysLawn();
 buildPlanePad();
 buildCrates();
 const plane = buildPlane();
