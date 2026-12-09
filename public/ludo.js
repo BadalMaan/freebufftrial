@@ -307,7 +307,7 @@ function paintBoard() {
       <feDropShadow dx="0" dy="0" stdDeviation="${m * 0.1}" flood-color="#b98bea" flood-opacity=".75"/>
     </filter>
     <filter id="tileShadow" x="-25%" y="-25%" width="150%" height="160%">
-      <feDropShadow dx="0" dy="${(m * 0.055).toFixed(1)}" stdDeviation="${(m * 0.07).toFixed(1)}" flood-color="#6f5f3c" flood-opacity=".3"/>
+      <feDropShadow dx="0" dy="${(m * 0.025).toFixed(1)}" stdDeviation="${(m * 0.035).toFixed(1)}" flood-color="#6f5f3c" flood-opacity=".2"/>
     </filter>
     <linearGradient id="supGrad" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#ffd76e"/><stop offset="1" stop-color="#c79bf0"/>
@@ -353,21 +353,12 @@ function paintBoard() {
     out.push(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" rx="${(m * 0.44).toFixed(1)}" fill="url(#pc${i})" filter="url(#boardShadow)"/>`);
     out.push(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" rx="${(m * 0.44).toFixed(1)}" fill="url(#pcGloss)"/>`);
 
-    const cardW = r.w * 0.84, cardH = r.h * 0.84;
-    const cX = r.x + (r.w - cardW) / 2, cY = r.y + (r.h - cardH) / 2;
-    out.push(`<rect x="${cX.toFixed(1)}" y="${cY.toFixed(1)}" width="${cardW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="${(Math.min(cardW, cardH) * 0.18).toFixed(1)}" fill="#fffdf7" stroke="${pal.d}" stroke-opacity=".26" stroke-width="${Math.max(0.9, m * 0.04)}"/>`);
-
+    /* the yard stays one clean colour box: no name card and no second
+       character, so the corner reads as a home and not as a panel */
     if (pl) {
-      const cx = cX + cardW / 2;
-      const hgt = Math.min(cardH * 0.56, cardW * 0.74);
-      out.push(heroAt(pl.hero, cx, cY + cardH * 0.64, hgt));
       const nm = String(pl.name || `Player ${i + 1}`).trim().slice(0, 14).toUpperCase();
-      const fs = Math.max(7, Math.min(cardH * 0.15, (cardW * 0.86) / Math.max(4, nm.length * 0.6)));
-      out.push(`<text x="${cx.toFixed(1)}" y="${(cY + cardH * 0.9).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.08).toFixed(1)}" fill="${pal.d}" paint-order="stroke" stroke="#fffdf7" stroke-width="${(fs * 0.18).toFixed(1)}">${esc(nm)}</text>`);
-    } else {
-      const cx = cX + cardW / 2, cy = cY + cardH / 2;
-      out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(Math.min(cardW, cardH) * 0.2).toFixed(1)}" fill="${pal.tint}" opacity=".75"/>`);
-      out.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(Math.min(cardW, cardH) * 0.09).toFixed(1)}" fill="${pal.c}" opacity=".25"/>`);
+      const fs = Math.max(8, Math.min(r.h * 0.12, (r.w * 0.78) / Math.max(4, nm.length * 0.6)));
+      out.push(`<text x="${(r.x + r.w / 2).toFixed(1)}" y="${(r.y + r.h * 0.88).toFixed(1)}" text-anchor="middle" font-family="Outfit, system-ui, sans-serif" font-weight="900" font-size="${fs.toFixed(1)}" letter-spacing="${(fs * 0.08).toFixed(1)}" fill="#fff" opacity=".9">${esc(nm)}</text>`);
     }
   });
 
@@ -403,7 +394,7 @@ function paintBoard() {
       fill = '#e6f5ff';
       stroke = '#a3cfea';
     }
-    slabs.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="${fill}" stroke="#c6ae7e" stroke-width="${(m * 0.075).toFixed(1)}" filter="url(#tileShadow)"/>`);
+    slabs.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="${fill}" stroke="#c6ae7e" stroke-width="${(m * 0.028).toFixed(1)}" filter="url(#tileShadow)"/>`);
 
     if (owner >= 0) {
       mark.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(side * 0.17).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.05).toFixed(1)}" opacity=".8"/>`);
@@ -436,7 +427,7 @@ function paintBoard() {
       const gap = m * 0.025;
       const b = { x: X(c[0]) + gap, y: Y(c[1]) + gap, w: cw - gap * 2, h: ch - gap * 2 };
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      out.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="url(#pc${i})" stroke="${PALETTE[i].d}" stroke-width="${(m * 0.075).toFixed(1)}" filter="url(#tileShadow)"/>`);
+      out.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="url(#pc${i})" stroke="${PALETTE[i].d}" stroke-width="${(m * 0.028).toFixed(1)}" filter="url(#tileShadow)"/>`);
       out.push(`<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${[0, 90, 180, 270][i]})" opacity=".85">
         <path d="M${(-m * 0.13).toFixed(1)} ${(-m * 0.15).toFixed(1)} L${(m * 0.11).toFixed(1)} 0 L${(-m * 0.13).toFixed(1)} ${(m * 0.15).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.07).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>
       </g>`);
@@ -505,11 +496,11 @@ function wheelLayout(w, h) {
     const p = atLength(k * gap);
     ring.push({ x: p.x, y: p.y, rot: (Math.atan2(p.dy, p.dx) * 180) / Math.PI });
   }
-  const ringSize = gap * 1.16;
+  const ringSize = gap * 0.94;
 
   /* home lanes are laid out cell by cell, from their ring square into the hub,
      so the run reads as one continuous walkway */
-  const laneSize = cell * 1.3;
+  const laneSize = cell * 1.05;
   const lanePoints = WHEEL.laneAng.map((ang, i) => {
     const outer = ring[(STARTS[i] + RING_END) % RING_LEN];
     const back = Math.hypot(cx - outer.x, cy - outer.y) || 1;
@@ -517,7 +508,7 @@ function wheelLayout(w, h) {
     const ux = inner.x - outer.x, uy = inner.y - outer.y;
     const D = Math.hypot(ux, uy) || 1;
     const n = HOME_LANES[i].length;
-    const s0 = Math.min(ringSize / 2 + laneSize / 2, D * 0.5);
+    const s0 = Math.min(ringSize / 2 + laneSize / 2 + cell * 0.14, D * 0.5);
     const sLast = Math.max(s0 + laneSize, D - laneSize / 2);
     const stepLen = n > 1 ? (sLast - s0) / (n - 1) : 0;
     return HOME_LANES[i].map((_, j) => {
@@ -555,7 +546,7 @@ function gardenArt(cx, cy, RX, RY, cell) {
     return seed / 2147483648;
   };
   const out = [];
-  for (let i = 0; i < 74; i++) {
+  for (let i = 0; i < 24; i++) {
     const r = 0.71 + next() * 0.13;
     const a = next() * Math.PI * 2;
     const x = cx + Math.cos(a) * RX * r;
@@ -594,7 +585,7 @@ function paintBoardWheel() {
     </linearGradient>
     ${palDefs()}
     <linearGradient id="lawnGrad" x1="0" y1="0" x2=".3" y2="1">
-      <stop offset="0" stop-color="#eaf8d8"/><stop offset=".5" stop-color="#d6efba"/><stop offset="1" stop-color="#bfe29a"/>
+      <stop offset="0" stop-color="#f5f7ec"/><stop offset=".5" stop-color="#eaf0dc"/><stop offset="1" stop-color="#dde7c9"/>
     </linearGradient>
     <radialGradient id="lawnLight">
       <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
@@ -640,7 +631,7 @@ function paintBoardWheel() {
   lanePoints.forEach((cells, i) => {
     cells.forEach((p) => {
       out.push(`<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${laneRot[i].toFixed(1)})">
-        <rect x="${(-lc / 2).toFixed(1)}" y="${(-lc / 2).toFixed(1)}" width="${lc.toFixed(1)}" height="${lc.toFixed(1)}" rx="${(lc * 0.22).toFixed(1)}" fill="url(#pc${i})" stroke="${PALETTE[i].d}" stroke-width="${(lc * 0.06).toFixed(1)}"/>
+        <rect x="${(-lc / 2).toFixed(1)}" y="${(-lc / 2).toFixed(1)}" width="${lc.toFixed(1)}" height="${lc.toFixed(1)}" rx="${(lc * 0.22).toFixed(1)}" fill="url(#pc${i})" stroke="${PALETTE[i].d}" stroke-width="${(lc * 0.028).toFixed(1)}"/>
         <path d="M${(-lc * 0.17).toFixed(1)} ${(-lc * 0.19).toFixed(1)} L${(lc * 0.17).toFixed(1)} 0 L${(-lc * 0.17).toFixed(1)} ${(lc * 0.19).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(lc * 0.075).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
       </g>`);
     });
@@ -673,7 +664,7 @@ function paintBoardWheel() {
       icon = '🚀';
     }
     out.push(`<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.rot.toFixed(1)})">
-      <rect x="${(-cs / 2).toFixed(1)}" y="${(-cs / 2).toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" rx="${(cs * 0.24).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${(cs * 0.07).toFixed(1)}"/>${extra}</g>`);
+      <rect x="${(-cs / 2).toFixed(1)}" y="${(-cs / 2).toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" rx="${(cs * 0.24).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${(cs * 0.028).toFixed(1)}"/>${extra}</g>`);
     if (icon) out.push(`<text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" font-size="${(cs * 0.6).toFixed(1)}" text-anchor="middle" dominant-baseline="central">${icon}</text>`);
   });
 
@@ -838,7 +829,7 @@ function yardBoxRect(pi) {
   if (MAP_ID >= 5) {
     const pad = L.wheel && L.wheel.pads && L.wheel.pads[pi];
     if (!pad) return null;
-    const r = L.wheel.padR;
+    const r = L.wheel.padR * 0.9;
     return { x: pad.x - r, y: pad.y - r, w: r * 2, h: r * 2 };
   }
   const r = yardRectOf(pi);
