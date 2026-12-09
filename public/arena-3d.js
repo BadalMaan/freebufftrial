@@ -2458,8 +2458,11 @@ function buildBrute() {
     // for both power beams. A duel keeps the classic face-off.
     const rank = f.rank || 0;
     if (f.paired) {
-      f.baseX = -f.toward * spread * (rank ? .94 : .52);
-      f.baseZ = FIGHTER_Z + (rank ? 2.15 : .15);
+      // The pair holds its side of the terrace: the lead champion stands wide
+      // on the outside and the partner stands a step in and a step back, so the
+      // two of them read as one team and the middle of the floor stays empty.
+      f.baseX = -f.toward * spread * (rank ? .96 : .74);
+      f.baseZ = FIGHTER_Z + (rank ? 1.15 : 0);
     } else {
       f.baseX = -f.toward * spread * .94;
       f.baseZ = FIGHTER_Z;

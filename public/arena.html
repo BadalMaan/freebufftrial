@@ -1451,15 +1451,19 @@ const p1NameInput = document.getElementById('p1NameInput');
         el.appendChild(reel);
         el.classList.add('reeling');
 
-        const accent = (pows[2] || pows[0] || {}).color || '#47b6ff';
-        reel.style.setProperty('--rl', accent);
-        reel.style.setProperty('--pc', accent);
+        // One neutral accent for the strip. A power's own colour on the frame
+        // was a clue to what was about to land in that row.
+        reel.style.setProperty('--rl', '#cfe3f4');
+        reel.style.setProperty('--pc', '#cfe3f4');
 
         // Still lands on a whole set of five, so the strip always stops perfectly
         // aligned with the five tiles underneath — never half a card.
         const cards = track.children;
         const step = cards.length > 1 ? Math.max(1, cards[1].offsetLeft - cards[0].offsetLeft) : (el.clientWidth || 300) / 5;
-        const dist = Math.max(step, (reps - 1) * pows.length * step);
+        // The strip never stops on a card boundary: the extra random half step
+        // means no landed card sits over a tile, so the resting frame can never
+        // be read as "this power is in that slot".
+        const dist = Math.max(step, (reps - 1) * pows.length * step) + step * (.3 + Math.random() * .5);
 
         if (track.animate) {
           const anim = track.animate([
@@ -1470,11 +1474,6 @@ const p1NameInput = document.getElementById('p1NameInput');
             { transform: `translate3d(${-dist * .93}px,0,0)`, offset: .8, easing: 'linear' },
             { transform: `translate3d(${-dist}px,0,0)`, offset: 1, easing: 'cubic-bezier(.15,.85,.3,1)' }
           ], { duration: spinMs, fill: 'forwards' });
-          window.setTimeout(() => {
-            if (stamp !== game.slotSequence) return;
-            track.classList.remove('spin-blur');
-            reel.classList.add('hinting');
-          }, Math.round(spinMs * .62));
           anim.finished.then(() => {
             if (stamp !== game.slotSequence) return;
             el.classList.remove('reeling');
@@ -1526,7 +1525,7 @@ const p1NameInput = document.getElementById('p1NameInput');
           }, 460);
           updateAttackButtonState();
           setStatusPill(`ROUND ${String(game.round).padStart(2, '0')} — PICK 1–5`, true);
-        }, 150);
+        }, 60);
       }, spinMs + 180);
     }
 
@@ -2749,9 +2748,9 @@ const p1NameInput = document.getElementById('p1NameInput');
       // No shadowBlur on this long stroke: blurring a path hundreds of pixels wide
       // every frame was the most expensive thing in the beam. The translucent wake
       // already reads as a glow, so dropping the blur costs nothing visually.
-      ctx.globalAlpha = .36;
+      ctx.globalAlpha = .30;
       ctx.strokeStyle = p;
-      ctx.lineWidth = 38 * pulse;
+      ctx.lineWidth = 26 * pulse;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(len, 0);
@@ -2760,7 +2759,7 @@ const p1NameInput = document.getElementById('p1NameInput');
       // Saturated central body — deliberately not white.
       ctx.globalAlpha = .98;
       ctx.strokeStyle = c;
-      ctx.lineWidth = 23 * pulse;
+      ctx.lineWidth = 15 * pulse;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(len, 0);
@@ -2896,30 +2895,28 @@ const p1NameInput = document.getElementById('p1NameInput');
         }
       }
 
-      // Large, saturated projectile head. The dark rim keeps its shape readable.
-      // Only drawn once the bolt has actually left the hand: at near-zero length it
-      // used to park a glowing ring right on the champion's fist.
-      if (len > 70) {
-      const headX = len;
-      ctx.save();
-      ctx.translate(headX, 0);
-      ctx.scale(pulse, pulse);
-      ctx.globalAlpha = 1;
-      ctx.shadowColor = c; ctx.shadowBlur = 17;
-      ctx.fillStyle = p;
-      ctx.beginPath(); ctx.arc(0, 0, 31, 0, Math.PI * 2); ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#153b61'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(0, 0, 29, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = c;
-      ctx.beginPath(); ctx.arc(0, 0, 23, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = core; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(0, 0, 15, time * 2, time * 2 + Math.PI * 1.55); ctx.stroke();
-      ctx.fillStyle = core;
-      ctx.beginPath(); ctx.arc(-3, -3, 7, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      ctx.restore();
+      // No projectile head and no ball riding the beam. The stream thins out
+      // and blooms where it meets the clash, so the power reads as energy the
+      // champion is holding instead of a shot that flies away.
+      if (len > 26) {
+        const tipR = Math.min(34, 10 + len * .035);
+        ctx.save();
+        ctx.translate(len, 0);
+        ctx.globalAlpha = .9;
+        const tip = ctx.createRadialGradient(0, 0, 1, 0, 0, tipR);
+        tip.addColorStop(0, core);
+        tip.addColorStop(.38, c);
+        tip.addColorStop(.72, p + 'c8');
+        tip.addColorStop(1, p + '00');
+        ctx.fillStyle = tip;
+        ctx.beginPath(); ctx.arc(0, 0, tipR, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = core; ctx.globalAlpha = .55; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, tipR * .8, time * 2.4, time * 2.4 + Math.PI * 1.4); ctx.stroke();
+        ctx.restore();
       }
+      // This restore always runs now. Before, a short reach returned without it
+      // and leaked one canvas state per frame for the whole flight.
+      ctx.restore();
     }
 
     // ---- Elemental constructs --------------------------------------------
@@ -3793,10 +3790,14 @@ const p1NameInput = document.getElementById('p1NameInput');
             const reach = side === 1 ? game.clash.p1Reach : game.clash.p2Reach;
             if (reach <= .03) return;
             const dir = clashMid.x >= a.x ? 1 : -1;
-            const endX = a.x + dir * Math.abs(clashMid.x - a.x) * reach;
+            const span = Math.abs(clashMid.x - a.x);
+            const endX = a.x + dir * span * reach;
             drawPowerBeam(ctx, a.x, endX, a.y, pw, game.time);
-            // The element itself leads the attack: phoenix, crystal, cage, barrage...
-            drawPowerConstruct(ctx, endX, a.y, pw, game.time, .9 + .25 * reach, dir);
+            // The element stays in the champion's own hands and grows there:
+            // nothing flies across the terrace. Only the energy stream reaches
+            // out towards the centre clash.
+            const holdX = a.x + dir * Math.min(span * .34, 26 + span * .1) * Math.max(.4, reach);
+            drawPowerConstruct(ctx, holdX, a.y - 6, pw, game.time, .82 + .3 * reach, dir);
           });
         }
       }

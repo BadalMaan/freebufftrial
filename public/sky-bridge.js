@@ -1805,6 +1805,8 @@ function crateSet(n){
 
 function paintCrate(c){
   c.opened = false;
+  c.wrong = false;
+  c.pickTint = null;
   c.ring.material.color.set('#ffd75e');
   c.ring.material.opacity = 0.5;
   c.badge.material.map = iconTexture('?', '#ff9d2e');
@@ -2083,13 +2085,14 @@ async function searchTurn(p){
   renderPowers();
   renderCards();
   setPrompt('Tap a mystery box');
-  const boxes = state.visibleCrates.length || crateBoxes(state.crateRound);
+  const boxes = state.visibleCrates.filter((i) => crates[i] && !crates[i].wrong).length || crateBoxes(state.crateRound);
   banner(`${p.name} — ${boxes} box${boxes === 1 ? '' : 'es'} to choose from`, 'info', 1600);
 }
 
 async function openCrate(p, crate){
   if (state.phase !== 'search' || state.busy || !p || !p.across) return;
   if (p.cratePick != null) return;
+  if (crate.wrong){ warn('That box is empty — choose another'); return; }
   state.busy = true;
   clearPrompt();
   renderPowers();
@@ -2117,44 +2120,32 @@ async function openCrate(p, crate){
   sparkleBurst(crate.group.position.x, baseY + 0.6, crate.group.position.z, p.tint, 12, 1.3);
   renderCards();
 
-  if (crate.index === state.planeCrate){
-    crate.badge.visible = false;
-    p.foundPlane = true;
-    if (!state.finders.includes(p)) state.finders.push(p);
-    const again = state.finders.length > 1;
-    banner(again ? `${p.name} found a plane too — two of you!` : `${p.name} picked the right box!`, 'good', 1900);
-    sparkleBurst(crate.group.position.x, baseY + 1.1, crate.group.position.z, '#ffe9a8', 20, 2.1);
-    await sleep(820);
-    /* the round is not over yet: everyone still waiting gets a fresh set,
-       because a second finder turns this into a house hunt */
-    const still = state.players.filter((q) => q.across && q.cratePick == null);
-    if (still.length){
-      await dealCrates(crateBoxes(state.crateRound));
-      await sleep(420);
-    }
-    await afterCrate();
-    return;
-  }
-
-  banner(`${p.name} — no plane. The boxes shuffle!`, 'bad', 1500);
-  await sleep(700);
-  state.crateRound += 1;
-  const pending = state.players.filter((q) => q.across && q.cratePick == null);
-  if (pending.length){
-    await dealCrates(crateBoxes(state.crateRound));
-    await sleep(420);
-  }
-  await afterCrate();
+  /* Nothing is announced here. The box is only marked with the chooser's
+     colour: the whole crew learns who chose right after everyone has chosen. */
+  state.busy = false;
+  if (cratePending().length){ endTurn(); return; }
+  await revealPicks();
 }
 
-/* when the last box of a round is opened: pass the turn on, crown the single
-   finder, send two finders to the house, or start the round again */
-async function afterCrate(){
-  const pending = state.players.filter((q) => q.across && q.cratePick == null);
-  if (pending.length){
-    state.busy = false;
-    endTurn();
-    return;
+/* every across player who has not chosen a box this round */
+function cratePending(){
+  return state.players.filter((q) => q.across && q.cratePick == null);
+}
+
+/* Everyone has chosen: the boxes open one by one, in front of the whole crew.
+   Only now does anyone learn which box holds the plane. */
+async function revealPicks(){
+  state.busy = true;
+  state.phase = 'reveal';
+  setPhase('OPENING THE BOXES');
+  banner('Everyone chose — now the boxes open!', 'info', 1700);
+  await sleep(620);
+
+  const choosers = state.players.filter((q) => q.across && q.cratePick != null);
+  for (const p of choosers){
+    const box = crates[p.cratePick];
+    if (box) await openChosenBox(p, box);
+    await sleep(340);
   }
 
   const finders = state.finders.slice();
@@ -2171,24 +2162,62 @@ async function afterCrate(){
     return;
   }
 
-  /* nobody found it: fresh boxes, and every player chooses again */
+  /* nobody found it: the closed boxes stay on the terrace and the crew looks again */
   await againCrates();
 }
 
-/* same rule for the whole crew: choose the boxes until somebody finds a plane */
+/* one chosen box opens: a plane for the finder, an empty crate for the rest */
+async function openChosenBox(p, crate){
+  crate.opened = true;
+  const baseY = crate.group.position.y;
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(430));
+    crate.group.rotation.z = Math.sin(k * 30) * 0.12 * (1 - k);
+    crate.group.position.y = baseY + Math.abs(Math.sin(k * 20)) * 0.18 * (1 - k);
+    await frame();
+    if (k >= 1) break;
+  }
+  crate.group.rotation.z = 0;
+  crate.group.position.y = baseY;
+
+  const right = crate.index === state.planeCrate;
+  crate.badge.material.map = iconTexture(right ? '★' : '✕', right ? '#ffd75e' : '#8a94a3');
+  crate.badge.material.needsUpdate = true;
+  crate.badge.visible = true;
+  crate.ring.material.opacity = 0.55;
+
+  if (right){
+    p.foundPlane = true;
+    if (!state.finders.includes(p)) state.finders.push(p);
+    crate.ring.material.color.set('#ffd75e');
+    banner(`${p.name} chose the plane box! ✈`, 'good', 1700);
+    sparkleBurst(crate.group.position.x, baseY + 0.9, crate.group.position.z, '#ffe9a8', 18, 1.8);
+  } else {
+    crate.wrong = true;
+    crate.ring.material.color.set('#8a94a3');
+    banner(`${p.name} — an empty box`, 'bad', 1300);
+    makePuff(crate.group.position.x, baseY, crate.group.position.z, 0.9);
+  }
+  renderCards();
+}
+
+/* The plane is in one of the boxes, so a box that nobody chose must hold it.
+   The empty boxes stay crossed out and the crew looks again, which makes a
+   second miss impossible instead of starting a whole new lucky dip. */
 async function againCrates(){
   state.busy = true;
-  state.crateRound = 0;
-  state.planeCrate = rndInt(CRATE_POOL);
   state.finders = [];
+  state.planeFinder = null;
   state.players.forEach((p) => { p.cratePick = null; });
+  const left = state.visibleCrates.map((i) => crates[i]).filter((c) => c && !c.wrong);
   renderCards();
-  banner('No plane in those boxes — choose again!', 'bad', 2000);
-  await sleep(700);
-  await dealCrates(crateBoxes(0));
-  await sleep(480);
+  banner(left.length === 1
+    ? 'No plane yet — one box is still closed. Open it!'
+    : 'No plane yet — choose the closed boxes again!', 'bad', 2000);
+  await sleep(760);
+  state.crateRound += 1;
   state.busy = false;
-  setPrompt('Tap a mystery box');
   endTurn();
 }
 
