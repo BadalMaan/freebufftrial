@@ -454,22 +454,21 @@
 
 <style id="cream-slot-cards">
   /* ---------- The 1–5 tiles: small cream cards with a clear gap ---------- */
-  /* Each tile keeps its own square-ish space instead of stretching into a wide
-     strip that touches its neighbour, so five numbers read as five cards. */
+  /* The five tiles share the whole width of their half, with a real gap between
+     them, so the row covers its area and no card ever touches its neighbour. */
   #arenaScreen #p1SlotsContainer,#arenaScreen #p2SlotsContainer,
   #arenaScreen #p1MateSlotsContainer,#arenaScreen #p2MateSlotsContainer{
-    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
-    justify-content:flex-start!important;gap:clamp(5px,.45vw,9px)!important;
-    width:max-content!important;max-width:100%!important;
+    display:flex!important;flex-wrap:nowrap!important;align-items:stretch!important;
+    justify-content:flex-start!important;gap:clamp(6px,.7vw,14px)!important;
+    width:100%!important;max-width:none!important;
     height:auto!important;min-height:0!important;padding:0!important;
     border:0!important;background:none!important;box-shadow:none!important;
     overflow:visible!important;contain:none!important;perspective:none!important;
     transition:none!important;
   }
-  #arenaScreen #p2SlotsContainer,#arenaScreen #p2MateSlotsContainer{margin-left:auto!important}
   #arenaScreen .power-slot-btn,
   #arenaScreen .power-slot-btn.has-art{
-    flex:0 0 auto!important;width:clamp(50px,3.7vw,70px)!important;min-width:0!important;
+    flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;
     height:clamp(44px,5vh,60px)!important;min-height:0!important;box-sizing:border-box!important;
     display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
     gap:2px!important;padding:0 2px!important;border-radius:10px!important;overflow:hidden;
@@ -488,8 +487,8 @@
   #arenaScreen .power-slot-btn:disabled{opacity:1!important}
   #arenaScreen .power-slot-btn .slot-number{
     min-width:24px!important;min-height:24px!important;border-radius:7px!important;
-    font:900 17px/1 Orbitron,Inter,sans-serif!important;color:#6a5124!important;
-    background:rgba(214,181,112,.32)!important;box-shadow:none!important;
+    font:900 18px/1 Orbitron,Inter,sans-serif!important;color:#574017!important;
+    background:rgba(206,166,90,.5)!important;box-shadow:none!important;
   }
   #arenaScreen .power-slot-btn > span:last-child:not(.slot-number):not(.slot-art-name){
     margin:0!important;font:800 8px/1.1 Orbitron,Inter,sans-serif!important;
