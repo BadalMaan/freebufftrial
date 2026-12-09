@@ -11,9 +11,11 @@
    POWERS     One power, and it is rare — most bridges hide none at all:
               ⟲ push a rival back one tile
 
-   EASY       Cross your bridge first and you win.
-   EXTRA      Cross, then tap the mystery crates on the far island, find the
-              plane and fly it home to Earth to win.
+   FINALE     One mode only. Everybody crosses, then the rank decides the
+              last stage: 1st boards a plane with no gamble, 2nd sees 2 boxes,
+              3rd sees 3, 4th sees 4, 5th and 6th see 5. Every plane goes to
+              the house island, where the three ways pick the champion. If the
+              #1 is the only pilot, that champion flies home to Earth.
    ══════════════════════════════════════════════════════════════════════ */
 
 import * as THREE from 'three';
@@ -80,10 +82,10 @@ const FAR_Z = -41, FAR_R = 13.0;
 const START_ROW_Z = -6.4;
 const CROSS_ROW_Z = -34.5;
 const CRATE_Z = -37.8;
-/* the plane boxes grow each turn: 2 for the first player across, 3 for the
-   second, then 5 — the earlier you crossed, the better your odds */
+/* the plane boxes follow the rank: 1st needs none, then 2, 3, 4, 5 and 5 —
+   the earlier you crossed, the better your odds */
 const CRATE_POOL = 5;
-const CRATE_STEPS = [2, 3, 5];
+const RANK_BOXES = [0, 0, 2, 3, 4, 5, 5];
 let LANE_X = [-LANE_STEP, 0, LANE_STEP];
 
 const HOME_Z = -86, HOME_R = 11.5;
@@ -104,12 +106,9 @@ const HEROES = [
   { key: 'robot',     name: 'Knight',    tint: '#5b8def' }
 ];
 
-/* how many lanes hold each of the six rows: the easy bridge always leaves two
-   ways across, normal mixes them, hard is the classic one-way crawl */
+/* one difficulty only: normal mixes the lanes of every row */
 const DIFFICULTIES = {
-  easy:   { name: 'EASY',   note: 'two ways across every row', hold: [2, 2, 2, 2, 2, 2] },
-  normal: { name: 'NORMAL', note: '2 · 1 · 2 · 2 · 1 · 1 hold', hold: [2, 1, 2, 2, 1, 1] },
-  hard:   { name: 'HARD',   note: 'mostly one lane per row', hold: [1, 1, 1, 2, 1, 1] }
+  normal: { name: 'NORMAL', note: '2 · 1 · 2 · 2 · 1 · 1 hold', hold: [2, 1, 2, 2, 1, 1] }
 };
 
 /* one power only, and most bridges hide none at all */
@@ -1028,6 +1027,7 @@ function makePlayer(hero, order, name){
     safeLane: 1,
     across: false,
     alive: true,
+    rank: 0,
     cratePick: null,
     wayPick: null,
     deck: null,
@@ -1069,6 +1069,11 @@ const state = {
   hint: null,
   planeCrate: 0,
   crateRound: 0,
+  finale: false,
+  chooser: null,
+  pickDone: null,
+  arrivals: [],
+  crossOrder: [],
   finders: [],
   houseCast: null,
   visibleCrates: [],
@@ -1154,7 +1159,7 @@ function renderCards(){
     const walked = `<span class="steps${on ? '' : ' dim'}">${p.step}/${COLS}</span>`;
     return `<div class="pcard${on ? ' turn' : ''}" data-pid="${p.id}">`
       + `<span class="dot" style="background:${p.tint}"></span><b>${escapeHtml(p.name)}</b>`
-      + `${pw}${walked}${tag}</div>`;
+      + `${p.rank ? `<span class="rank">#${p.rank}</span>` : ''}${pw}${walked}${tag}</div>`;
   }).join('');
 }
 
@@ -1261,6 +1266,10 @@ function updateCamera(dt, elapsed){
        all in frame — the runner used to sit below the bottom edge */
     camLook.set(p.x * 0.5, 0.9, p.z - 3.1);
     camOffset.set(0, 8.5, 12.5);
+  } else if (state.camMode === 'boxes'){
+    /* close on the chests, so the gold trim and the gem read on a big panel */
+    camLook.set(0, 0.9, CRATE_Z + 1.6);
+    camOffset.set(0, 5.6, 8.8);
   } else if (state.camMode === 'search'){
     camLook.set(p.x * 0.4, 1.0, p.z - 3.6);
     camOffset.set(0, 8.2, 13.4);
@@ -1422,23 +1431,92 @@ function makePuff(x, y, z, scale = 1){
 const crates = [];
 const crateHits = [];
 
+/* a soft round glow that sits behind each mystery chest */
+function haloTexture(){
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0, 'rgba(255,255,255,.9)');
+  g.addColorStop(0.42, 'rgba(255,226,150,.36)');
+  g.addColorStop(1, 'rgba(255,226,150,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const HALO_TEX = haloTexture();
+
 function buildCrates(){
-  /* a pool of five boxes; every round shows a slice of it */
+  /* five premium chests; every rank sees its own slice of the pool */
+  const gold = () => mat('#ffd766', { rough: 0.34, metal: 0.22, emissive: '#a5761a', emissiveIntensity: 0.55 });
+
   for (let i = 0; i < CRATE_POOL; i++) {
     const g = new THREE.Group();
     g.position.set((i - (CRATE_POOL - 1) / 2) * 3.4, 0.85, CRATE_Z);
     g.visible = false;
 
-    const box = slab(1.8, 1.6, 1.8, 0.26, '#e3b072', { rough: 0.78 });
-    g.add(box);
-    [-0.62, 0.62].forEach((dz) => {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.18, 0.13), mat('#b9834a', { rough: 0.85 }));
-      band.position.set(0, 0.46, dz);
-      g.add(band);
+    /* plinth and body */
+    const plinth = slab(2.02, 0.22, 1.92, 0.18, '#a5702f', { rough: 0.9 });
+    plinth.position.y = -0.68;
+    g.add(plinth);
+
+    const body = slab(1.84, 1.12, 1.76, 0.28, '#c98a41', { rough: 0.8 });
+    body.position.y = -0.04;
+    g.add(body);
+
+    /* a gold band right round the chest, plus corner brackets */
+    const band = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.17, 1.82), gold());
+    band.position.y = -0.18;
+    g.add(band);
+
+    [-0.6, 0.6].forEach((x) => {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.17, 1.16, 1.8), gold());
+      strap.position.set(x, -0.04, 0);
+      g.add(strap);
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), gold());
+      stud.position.set(x, 0.48, 0.9);
+      g.add(stud);
     });
-    const lid = slab(1.96, 0.22, 1.96, 0.24, '#f2c48a', { rough: 0.7 });
-    lid.position.y = 0.78;
-    g.add(lid);
+    [-0.9, 0.9].forEach((x) => [-0.86, 0.86].forEach((z) => {
+      const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.14, 0.14), gold());
+      bracket.position.set(x, -0.04, z);
+      g.add(bracket);
+    }));
+
+    /* the lid sits on the far hinge, so it swings up and away from the camera */
+    const hinge = new THREE.Group();
+    hinge.position.set(0, 0.52, -0.88);
+    const lid = slab(1.94, 0.42, 1.82, 0.2, '#e8b268', { rough: 0.72 });
+    lid.position.set(0, 0.15, 0.88);
+    hinge.add(lid);
+    const lidTrim = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.12, 0.18), gold());
+    lidTrim.position.set(0, 0.33, 1.76);
+    hinge.add(lidTrim);
+    [-0.6, 0.6].forEach((x) => {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.46, 1.84), gold());
+      strap.position.set(x, 0.15, 0.88);
+      hinge.add(strap);
+    });
+    g.add(hinge);
+
+    /* the gem lock holds the warm light, on the face the player sees */
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.1), gold());
+    plate.position.set(0, 0.3, 0.9);
+    g.add(plate);
+    const gem = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.3, 0),
+      new THREE.MeshStandardMaterial({ color: '#fff4d0', roughness: 0.18, metalness: 0.2, emissive: '#ffcb3d', emissiveIntensity: 1.5 })
+    );
+    gem.scale.set(1, 1.3, 0.62);
+    gem.position.set(0, 0.3, 1.0);
+    g.add(gem);
+
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: HALO_TEX, color: '#ffe7a6', transparent: true, opacity: 0.55, depthWrite: false }));
+    halo.scale.set(4.4, 4.4, 1);
+    halo.position.y = 0.15;
+    g.add(halo);
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.28, 1.52, 36),
@@ -1450,12 +1528,12 @@ function buildCrates(){
 
     const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('?', '#ff9d2e'), transparent: true, depthWrite: false }));
     badge.scale.set(0.95, 0.95, 1);
-    badge.position.set(0, 1.7, 0);
+    badge.position.set(0, 1.62, 0);
     g.add(badge);
 
     scene.add(g);
     g.traverse((o) => { if (o.isMesh){ o.userData.crate = i; crateHits.push(o); } });
-    crates.push({ index: i, group: g, ring, badge, opened: false });
+    crates.push({ index: i, group: g, ring, badge, halo, hinge, gem, opened: false, wrong: false });
   }
 }
 
@@ -1652,12 +1730,9 @@ async function beginTurn(){
   parkRivals();
   renderCards();
 
+  /* an across player has finished the bridge; the finale runs on ranks */
   if (p.across){
-    if (!state.cratesOpen){
-      await waitAtShore(p);
-      return;
-    }
-    await searchTurn(p);
+    endTurn();
     return;
   }
 
@@ -1693,7 +1768,7 @@ async function beginTurn(){
 }
 
 function endTurn(){
-  if (state.phase === 'over') return;
+  if (state.phase === 'over' || state.finale) return;
   state.busy = false;
   state.hint = null;
   state.activeCol = null;
@@ -1704,14 +1779,13 @@ function endTurn(){
   for (let k = 1; k <= n; k++){
     const idx = (state.turn + k) % n;
     const p = state.players[idx];
-    if (!p.alive) continue;
-    // A player who already chose a box sits the crate round out.
-    if (state.cratesOpen && p.across && p.cratePick != null) continue;
+    if (!p.alive || p.across) continue;
     state.turn = idx;
     beginTurn();
     return;
   }
-  showResult(null);
+  /* every bridge is crossed: the ranked finale starts */
+  startFinale();
 }
 
 async function attempt(tile){
@@ -1876,6 +1950,11 @@ async function tileFalls(p, tile){
 async function crossBridge(p){
   p.across = true;
   p.step = COLS;
+  /* the order you cross in is the rank that decides your boxes */
+  if (!p.rank){
+    state.crossOrder.push(p);
+    p.rank = state.crossOrder.length;
+  }
   endPowerUI();
   setHeroMode(p.rig, 'run');
   const dest = shoreSpot(p);
@@ -1897,42 +1976,17 @@ async function crossBridge(p){
     return;
   }
 
-  banner(`${p.name} crossed — the whole crew is on the shore!`, 'good', 1500);
-  await sleep(600);
-  await revealCrates();
-  endTurn();
+  const ranks = state.players.filter((q) => q.rank).map((q) => `#${q.rank} ${q.name}`).join(' · ');
+  banner(`${p.name} crossed — the crew is on the shore! ${ranks}`, 'good', 2200);
+  await sleep(700);
+  await startFinale();
 }
 
-/* an across player still on the bridge side of the finale: just waits */
-async function waitAtShore(p){
-  /* safety net: if everyone is already across, the crates stage starts now */
-  if (state.players.every((q) => q.across || !q.alive)){
-    state.busy = true;
-    await revealCrates();
-    endTurn();
-    return;
-  }
-  state.phase = 'wait';
-  state.activeCol = null;
-  state.follow = p;
-  state.camMode = 'search';
-  setPhase('WAITING AT THE SHORE');
-  const spot = shoreSpot(p);
-  p.rig.root.position.copy(spot);
-  p.target.copy(spot);
-  p.rig.root.rotation.set(0, 0, 0);
-  p.yaw = Math.PI;
-  setHeroMode(p.rig, 'idle');
-  snapCamera();
-  renderCards();
-  banner(`${p.name} waits at the shore`, 'info', 1100);
-  await sleep(780);
-  endTurn();
-}
+/* how many boxes this rank may open: 1st needs none, then 2 · 3 · 4 · 5 */
+const boxesForRank = (rank) => RANK_BOXES[clamp(rank, 1, 6)];
 
-/* how many boxes the chooser of this round gets to see */
-function crateBoxes(round){
-  return CRATE_STEPS[Math.min(round, CRATE_STEPS.length - 1)];
+function rankList(){
+  return state.players.filter((p) => p.rank).sort((a, b) => a.rank - b.rank);
 }
 
 /* a fresh set for this round — always including the one with the plane, so
@@ -1946,6 +2000,18 @@ function paintCrate(c){
   c.opened = false;
   c.wrong = false;
   c.pickTint = null;
+  if (c.hinge) c.hinge.rotation.x = 0;
+  if (c.gem){
+    c.gem.visible = true;
+    c.gem.material.color.set('#fff0c2');
+    c.gem.material.emissive.set('#ffcb3d');
+    c.gem.material.emissiveIntensity = 1.2;
+  }
+      if (c.halo){
+    c.halo.visible = true;
+    c.halo.material.opacity = 0.55;
+    c.halo.material.color.set('#ffe7a6');
+  }
   c.ring.material.color.set('#ffd75e');
   c.ring.material.opacity = 0.5;
   c.badge.material.map = iconTexture('?', '#ff9d2e');
@@ -1995,21 +2061,198 @@ async function dealCrates(n){
   state.crateDrop = false;
 }
 
-/* the whole crew is across — the first two boxes drop in */
-async function revealCrates(){
+/* the boxes lift away once the round is decided */
+async function clearCrates(){
+  const live = state.visibleCrates.map((i) => crates[i]).filter(Boolean);
+  if (!live.length) return;
+  state.crateDrop = true;
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(420));
+    const e = easeOut(k);
+    live.forEach((c) => {
+      c.group.position.y = 0.85 + e * 1.6;
+      c.group.scale.setScalar(1 - e * 0.86);
+      if (c.halo) c.halo.material.opacity = 0.4 * (1 - e);
+    });
+    await frame();
+    if (k >= 1) break;
+  }
+  live.forEach((c) => {
+    c.group.visible = false;
+    c.group.scale.setScalar(1);
+    c.group.position.y = 0.85;
+  });
+  state.visibleCrates = [];
+  state.crateDrop = false;
+}
+
+/* ── the ranked finale ───────────────────────────────────── */
+async function startFinale(){
+  if (state.finale) return;
+  state.finale = true;
+  state.busy = true;
   state.cratesOpen = true;
-  state.crateRound = 0;
-  state.planeFinder = null;
-  state.finders = [];
+  state.arrivals = [];
   state.houseCast = null;
-  state.planeCrate = rndInt(CRATE_POOL);
-  setPhase('MYSTERY CRATES');
-  banner('One box holds the plane — the first across gets only two!', 'info', 2400);
-  state.players.forEach((p) => { p.cratePick = null; });
+  state.chooser = null;
+  state.turn = -1;
+  state.activeCol = null;
+  clearPrompt();
+  endPowerUI();
+  renderPowers();
+  renderCards();
+  setPhase('THE FINAL STAGE');
   revealEarth();
-  await sleep(160);
-  await dealCrates(crateBoxes(0));
-  await sleep(620);
+
+  const ranked = rankList();
+  if (!ranked.length){ showResult(null); return; }
+  banner('Every bridge is crossed — the planes are waiting!', 'info', 2600);
+  await sleep(820);
+
+  for (let i = 0; i < ranked.length; i++){
+    const p = ranked[i];
+    state.follow = p;
+    if (boxesForRank(p.rank) === 0){
+      await freePlane(p);
+    } else {
+      await boxRound(p, boxesForRank(p.rank));
+    }
+    /* the camera eases back to the terrace for the next chooser */
+    if (i < ranked.length - 1){
+      state.cutscene = false;
+      state.phase = 'search';
+      state.camMode = 'boxes';
+      state.follow = ranked[i + 1];
+      await sleep(700);
+    }
+  }
+  await finishFinale();
+}
+
+/* 1st place never gambles: a plane is already waiting on the terrace */
+async function freePlane(p){
+  state.phase = 'plane';
+  state.busy = true;
+  state.chooser = null;
+  setPhase(`#1 · ${p.name}`);
+  clearPrompt();
+
+  const spot = new THREE.Vector3(0, 0, CRATE_Z + 4.8);
+  p.rig.root.visible = true;
+  p.shadow.visible = true;
+  p.tag.visible = true;
+  p.rig.root.position.copy(spot);
+  p.target.copy(spot);
+  p.rig.root.rotation.set(0, Math.PI, 0);
+  p.yaw = Math.PI;
+  setHeroMode(p.rig, 'idle');
+  state.camMode = 'boxes';
+  state.follow = p;
+  snapCamera();
+  await beamIn(p);
+
+  banner(`${p.name} is #1 — a plane waits, no box needed!`, 'good', 2800);
+  await sleep(760);
+  await boardPlane(p, new THREE.Vector3(0, 0.62, -41.5));
+}
+
+/* one ranked chooser: the boxes drop in, he taps one */
+async function boxRound(p, n){
+  state.phase = 'search';
+  state.cutscene = false;
+  state.busy = true;
+  state.chooser = null;
+  clearPrompt();
+  setPhase(`#${p.rank} · ${p.name}`);
+  state.follow = p;
+  state.camMode = 'boxes';
+
+  const spot = new THREE.Vector3(0, 0, CRATE_Z + 4.4);
+  p.rig.root.visible = true;
+  p.shadow.visible = true;
+  p.tag.visible = true;
+  p.rig.root.position.copy(spot);
+  p.target.copy(spot);
+  p.rig.root.rotation.set(0, Math.PI, 0);
+  p.yaw = Math.PI;
+  setHeroMode(p.rig, 'idle');
+  snapCamera();
+  await beamIn(p);
+
+  state.planeCrate = rndInt(n);
+  await dealCrates(n);
+  await sleep(520);
+
+  state.chooser = p;
+  state.busy = false;
+  setPrompt(`Tap one box — ${n} to choose from`);
+  banner(`${p.name} is #${p.rank} — ${n} boxes, one holds the plane`, 'info', 2400);
+
+  /* the ranked order waits for this pick before the next player starts */
+  await new Promise((resolve) => { state.pickDone = resolve; });
+  state.pickDone = null;
+}
+
+/* the plane pops in, the champion boards and flies to the house island */
+async function boardPlane(p, from){
+  plane.group.visible = true;
+  plane.group.position.copy(from);
+  plane.group.scale.setScalar(0.02);
+  plane.group.rotation.set(0, Math.PI, 0);
+
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(700));
+    const e = 1 + 0.9 * Math.sin(Math.PI * k);
+    plane.group.scale.setScalar(0.02 + k * e * 0.98);
+    if (k >= 1) break;
+    await frame();
+  }
+  plane.group.scale.setScalar(1);
+  sparkleBurst(from.x, 1.2, from.z, '#ffe9a8', 22, 2.4);
+  ringPulse(new THREE.Vector3(from.x, 0, from.z), '#ffd75e');
+  await sleep(520);
+
+  setHeroMode(p.rig, 'run');
+  p.yaw = Math.PI;
+  await moveTo(p, new THREE.Vector3(from.x + 1.9, 0, from.z + 1.5), 820, 0.35);
+  makePuff(p.rig.root.position.x, 0.4, p.rig.root.position.z, 0.9);
+  p.rig.root.visible = false;
+  p.shadow.visible = false;
+  p.tag.visible = false;
+  p.marker.visible = false;
+  if (!state.arrivals.includes(p)) state.arrivals.push(p);
+
+  await flyVillage(from);
+  plane.group.visible = false;
+}
+
+/* after the last rank: the house round, or a lone pilot to Earth */
+async function finishFinale(){
+  const arrivals = state.arrivals.slice();
+  if (!arrivals.length){ showResult(null); return; }
+
+  if (arrivals.length > 1){
+    state.houseCast = arrivals.slice();
+    state.busy = true;
+    await villageStage();
+    return;
+  }
+
+  const p = arrivals[0];
+  endKind = 'solo';
+  state.phase = 'plane';
+  setPhase('TO EARTH');
+  banner('Nobody else found the plane — the #1 flies to Earth!', 'good', 2800);
+  await sleep(760);
+  plane.group.visible = true;
+  plane.group.position.set(0, 0.62, -41.5);
+  plane.group.rotation.set(0, Math.PI, 0);
+  plane.group.scale.setScalar(1);
+  await flyHome(p, new THREE.Vector3(0, 0.62, -41.5));
+  state.cutscene = false;
+  showResult([p]);
 }
 
 function endPowerUI(){
@@ -2201,221 +2444,103 @@ async function pushPlayer(actor, target){
 }
 
 
-/* ── extra mode: find the plane, fly home ────────────────── */
-async function searchTurn(p){
-  state.phase = 'search';
-  state.activeCol = null;
-  state.follow = p;
-  state.camMode = 'search';
-  setPhase('FIND THE PLANE');
-
-  const spot = shoreSpot(p);
-  p.rig.root.position.copy(spot);
-  p.target.copy(spot);
-  p.rig.root.rotation.set(0, 0, 0);
-  p.rig.root.visible = true;
-  p.shadow.visible = true;
-  p.yaw = Math.PI;
-  setHeroMode(p.rig, 'idle');
-  snapCamera();
-  await beamIn(p);
-
-  state.busy = false;
-  renderPowers();
-  renderCards();
-  setPrompt('Tap a mystery box');
-  const boxes = state.visibleCrates.filter((i) => crates[i] && !crates[i].wrong).length || crateBoxes(state.crateRound);
-  banner(`${p.name} — ${boxes} box${boxes === 1 ? '' : 'es'} to choose from`, 'info', 1600);
-}
-
+/* ── the ranked box round ────────────────────────────────── */
 async function openCrate(p, crate){
-  if (state.phase !== 'search' || state.busy || !p || !p.across) return;
-  if (p.cratePick != null) return;
-  if (crate.wrong){ warn('That box is empty — choose another'); return; }
+  if (state.phase !== 'search' || state.busy) return;
+  if (!p || p !== state.chooser || !crate || crate.wrong) return;
+  if (!crate.group.visible) return;
   state.busy = true;
+  state.chooser = null;
   clearPrompt();
-  renderPowers();
 
-  const baseY = crate.group.position.y;
-  const t0 = performance.now();
-  while (true){
-    const k = Math.min(1, (performance.now() - t0) / beat(420));
-    crate.group.rotation.z = Math.sin(k * 34) * 0.1 * (1 - k);
-    crate.group.position.y = baseY + Math.abs(Math.sin(k * 22)) * 0.18 * (1 - k);
-    await frame();
-    if (k >= 1) break;
-  }
-  crate.group.rotation.z = 0;
-  crate.group.position.y = baseY;
-  p.cratePick = crate.index;
-  crate.opened = true;
-  crate.ring.material.color.set(p.tint);
-  crate.ring.material.opacity = 0.9;
-  /* the chooser's own initial, never a star: a star is the plane's badge and
-     would give the answer away before the boxes open together */
-  crate.badge.material.map = iconTexture((p.name.trim()[0] || '?').toUpperCase(), p.tint);
-  crate.badge.material.needsUpdate = true;
-
-  makePuff(crate.group.position.x, baseY, crate.group.position.z, 1.3);
-  ringPulse(new THREE.Vector3(crate.group.position.x, 0, crate.group.position.z), p.tint);
-  sparkleBurst(crate.group.position.x, baseY + 0.6, crate.group.position.z, p.tint, 12, 1.3);
-  renderCards();
-
-  /* Nothing is announced here. The box is only marked with the chooser's
-     colour: the whole crew learns who chose right after everyone has chosen. */
-  state.busy = false;
-  if (cratePending().length){ endTurn(); return; }
-  await revealPicks();
-}
-
-/* every across player who has not chosen a box this round */
-function cratePending(){
-  return state.players.filter((q) => q.across && q.cratePick == null);
-}
-
-/* Everyone has chosen: the boxes open one by one, in front of the whole crew.
-   Only now does anyone learn which box holds the plane. */
-async function revealPicks(){
-  state.busy = true;
-  state.phase = 'reveal';
-  setPhase('OPENING THE BOXES');
-  banner('Everyone chose — now the boxes open!', 'info', 1700);
-  await sleep(620);
-
-  const choosers = state.players.filter((q) => q.across && q.cratePick != null);
-  for (const p of choosers){
-    const box = crates[p.cratePick];
-    if (box) await openChosenBox(p, box);
-    await sleep(340);
-  }
-
-  const finders = state.finders.slice();
-
-  /* one finder: he wins right there — no house round */
-  if (finders.length === 1){
-    await findPlane([finders[0]], state.planeCrate, false);
-    return;
-  }
-
-  /* more than one: the three ways and the house decide the winner */
-  if (finders.length > 1){
-    await findPlane(finders, state.planeCrate, true);
-    return;
-  }
-
-  /* nobody found it: the closed boxes stay on the terrace and the crew looks again */
-  await againCrates();
-}
-
-/* one chosen box opens: a plane for the finder, an empty crate for the rest */
-async function openChosenBox(p, crate){
-  crate.opened = true;
-  const baseY = crate.group.position.y;
-  const t0 = performance.now();
-  while (true){
-    const k = Math.min(1, (performance.now() - t0) / beat(430));
-    crate.group.rotation.z = Math.sin(k * 30) * 0.12 * (1 - k);
-    crate.group.position.y = baseY + Math.abs(Math.sin(k * 20)) * 0.18 * (1 - k);
-    await frame();
-    if (k >= 1) break;
-  }
-  crate.group.rotation.z = 0;
-  crate.group.position.y = baseY;
-
+  await openBoxFx(crate, p);
   const right = crate.index === state.planeCrate;
-  crate.badge.material.map = iconTexture(right ? '★' : '✕', right ? '#ffd75e' : '#8a94a3');
-  crate.badge.material.needsUpdate = true;
-  crate.badge.visible = true;
-  crate.ring.material.opacity = 0.55;
 
   if (right){
-    p.foundPlane = true;
-    if (!state.finders.includes(p)) state.finders.push(p);
+    crate.badge.material.map = iconTexture('★', '#ffd75e');
+    crate.badge.material.needsUpdate = true;
+    crate.badge.visible = true;
     crate.ring.material.color.set('#ffd75e');
-    banner(`${p.name} chose the plane box! ✈`, 'good', 1700);
-    sparkleBurst(crate.group.position.x, baseY + 0.9, crate.group.position.z, '#ffe9a8', 18, 1.8);
-  } else {
-    crate.wrong = true;
-    crate.ring.material.color.set('#8a94a3');
-    banner(`${p.name} — an empty box`, 'bad', 1300);
-    makePuff(crate.group.position.x, baseY, crate.group.position.z, 0.9);
-  }
-  renderCards();
-}
-
-/* The plane is in one of the boxes, so a box that nobody chose must hold it.
-   The empty boxes stay crossed out and the crew looks again, which makes a
-   second miss impossible instead of starting a whole new lucky dip. */
-async function againCrates(){
-  state.busy = true;
-  state.finders = [];
-  state.planeFinder = null;
-  state.players.forEach((p) => { p.cratePick = null; });
-  const left = state.visibleCrates.map((i) => crates[i]).filter((c) => c && !c.wrong);
-  renderCards();
-  banner(left.length === 1
-    ? 'No plane yet — one box is still closed. Open it!'
-    : 'No plane yet — choose the closed boxes again!', 'bad', 2000);
-  await sleep(760);
-  state.crateRound += 1;
-  state.busy = false;
-  endTurn();
-}
-
-async function findPlane(winners, crateIndex, toHouse){
-  state.phase = 'plane';
-  setPhase('A PLANE!');
-  banner('A plane! ✈', 'good', 1800);
-
-  const crate = crates[crateIndex];
-  const from = crate
-    ? new THREE.Vector3(crate.group.position.x, 0.62, crate.group.position.z)
-    : new THREE.Vector3(0, 0.62, -41.5);
-
-  if (crate){
-    crate.badge.visible = false;
-    crate.ring.material.opacity = 0.35;
-  }
-
-  plane.group.visible = true;
-  plane.group.position.copy(from);
-  plane.group.scale.setScalar(0.02);
-
-  const t0 = performance.now();
-  while (true){
-    const k = Math.min(1, (performance.now() - t0) / beat(700));
-    const e = 1 + 0.9 * Math.sin(Math.PI * k);
-    plane.group.scale.setScalar(0.02 + k * e * 0.98);
-    if (k >= 1) break;
-    await frame();
-  }
-  plane.group.scale.setScalar(1);
-  sparkleBurst(from.x, 1, from.z, '#ffe9a8', 22, 2.4);
-  ringPulse(new THREE.Vector3(from.x, 0, from.z), '#ffd75e');
-  await sleep(450);
-
-  if (toHouse){
-    // a tie: the finders fly to the house island and the three ways decide it
-    state.houseCast = winners.slice();
-    await flyVillage(from);
-    state.cutscene = false;
-    await villageStage();
+    crate.ring.material.opacity = 0.9;
+    if (crate.gem){
+      crate.gem.material.color.set('#fff8d8');
+      crate.gem.material.emissiveIntensity = 2.4;
+    }
+    if (crate.halo){
+      crate.halo.material.color.set('#fff2c4');
+      crate.halo.material.opacity = 0.85;
+    }
+    banner(`${p.name} found the plane! ✈`, 'good', 2200);
+    sparkleBurst(crate.group.position.x, 1.7, crate.group.position.z, '#ffe9a8', 26, 2.2);
+    setHeroMode(p.rig, 'cheer');
+    await sleep(940);
+    const from = new THREE.Vector3(crate.group.position.x, 0.62, crate.group.position.z);
+    await clearCrates();
+    await boardPlane(p, from);
+    state.busy = false;
+    if (state.pickDone) state.pickDone();
     return;
   }
 
-  const flyer = winners[0] || state.players.find((q) => q.across) || state.players[0];
-  if (flyer){
-    setHeroMode(flyer.rig, 'run');
-    await moveTo(flyer, new THREE.Vector3(from.x + 3.2, 0, from.z + 2.1), 900, 0.4);
-    flyer.rig.root.visible = false;
-    flyer.shadow.visible = false;
-    flyer.tag.visible = false;
-    flyer.marker.visible = false;
+  crate.wrong = true;
+  crate.badge.material.map = iconTexture('✕', '#8a94a3');
+  crate.badge.material.needsUpdate = true;
+  crate.badge.visible = true;
+  crate.ring.material.color.set('#8a94a3');
+  crate.ring.material.opacity = 0.4;
+  if (crate.gem){
+    crate.gem.material.color.set('#c9d2dc');
+    crate.gem.material.emissive.set('#5d6773');
+    crate.gem.material.emissiveIntensity = 0.35;
   }
+  if (crate.halo){
+    crate.halo.material.color.set('#c9d2dc');
+    crate.halo.material.opacity = 0.14;
+  }
+  banner(`${p.name} — an empty box`, 'bad', 1800);
+  makePuff(crate.group.position.x, 0.5, crate.group.position.z, 1.0);
+  await sleep(780);
+  await clearCrates();
+  state.busy = false;
+  if (state.pickDone) state.pickDone();
+}
 
-  await flyHome(flyer, from);
-  state.cutscene = false;
-  showResult(winners);
+/* the chest shakes, the lid swings back and the light spills out */
+async function openBoxFx(crate, p){
+  const baseY = crate.group.position.y;
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(400));
+    crate.group.rotation.z = Math.sin(k * 30) * 0.08 * (1 - k);
+    crate.group.position.y = baseY + Math.abs(Math.sin(k * 16)) * 0.16 * (1 - k);
+    await frame();
+    if (k >= 1) break;
+  }
+  crate.group.rotation.z = 0;
+  crate.group.position.y = baseY;
+  crate.ring.material.color.set(p.tint);
+  crate.ring.material.opacity = 0.95;
+  makePuff(crate.group.position.x, baseY, crate.group.position.z, 1.2);
+  ringPulse(new THREE.Vector3(crate.group.position.x, 0, crate.group.position.z), p.tint);
+
+  if (crate.hinge){
+    const t1 = performance.now();
+    while (true){
+      const k = Math.min(1, (performance.now() - t1) / beat(520));
+      const e = easeOut(k);
+      crate.hinge.rotation.x = -e * 1.95;
+      crate.group.scale.setScalar(1 + Math.sin(Math.PI * k) * 0.05);
+      if (crate.halo){
+        crate.halo.material.opacity = 0.4 + 0.5 * Math.sin(Math.PI * k);
+        crate.halo.material.color.set('#fff2c4');
+      }
+      await frame();
+      if (k >= 1) break;
+    }
+    crate.group.scale.setScalar(1);
+  }
+  sparkleBurst(crate.group.position.x, baseY + 0.8, crate.group.position.z, '#fff0bd', 16, 1.5);
+  await sleep(280);
 }
 
 /* the plane lifts the whole crew off to the house island */
@@ -2859,6 +2984,8 @@ function showResult(winnersIn){
       $('#resSub').textContent = winners.length > 1
         ? 'both chose the way to the house — two winners found it!'
         : 'chose the way to the house and found it!';
+    } else if (endKind === 'solo'){
+      $('#resSub').textContent = 'nobody else found a plane — #1 flew home to Earth!';
     } else {
       $('#resSub').textContent = winners.length > 1
         ? 'both picked the plane box — two winners reached Earth!'
@@ -2887,36 +3014,6 @@ function showResult(winnersIn){
 }
 
 /* ── setup screens ───────────────────────────────────────── */
-function renderModes(){
-  const list = [
-    { id: 'extra', name: 'EXTRA', note: 'cross, pick a box, fly to the island of three ways' },
-    { id: 'easy', name: 'EASY', note: 'cross, pick a box, the plane flies home to Earth' }
-  ];
-  $('#modes').innerHTML = list.map((m) =>
-    `<button data-m="${m.id}" class="${state.mode === m.id ? 'sel' : ''}"><b>${m.name}</b></button>`
-  ).join('');
-  $('#modes').querySelectorAll('button').forEach((b) => {
-    b.onclick = () => {
-      state.mode = b.dataset.m;
-      renderModes();
-    };
-  });
-}
-
-function renderLevels(){
-  const list = ['easy', 'normal', 'hard'];
-  $('#levels').innerHTML = list.map((id) => {
-    const d = DIFFICULTIES[id];
-    return `<button data-d="${id}" class="${state.difficulty === id ? 'sel' : ''}"><b>${d.name}</b></button>`;
-  }).join('');
-  $('#levels').querySelectorAll('button').forEach((b) => {
-    b.onclick = () => {
-      state.difficulty = b.dataset.d;
-      renderLevels();
-    };
-  });
-}
-
 function renderCounts(){
   $('#counts').innerHTML = [2, 3, 4, 5, 6].map((n) =>
     `<button data-n="${n}" class="${state.count === n ? 'sel' : ''}">${n}</button>`
@@ -2984,16 +3081,10 @@ function startGame(){
   });
 
   crates.forEach((c) => {
-    c.opened = false;
+    paintCrate(c);
     c.group.visible = false;
     c.group.scale.setScalar(1);
     c.group.position.y = 0.85;
-    c.group.rotation.set(0, 0, 0);
-    c.ring.material.color.set('#ffd75e');
-    c.ring.material.opacity = 0.5;
-    c.badge.material.map = iconTexture('?', '#ff9d2e');
-    c.badge.material.needsUpdate = true;
-    c.badge.visible = true;
   });
   ways.forEach((w) => {
     w.group.visible = false;
@@ -3007,9 +3098,13 @@ function startGame(){
   state.houseCast = null;
   state.finders = [];
   endKind = 'plane';
+  state.finale = false;
+  state.chooser = null;
+  state.arrivals = [];
+  state.crossOrder = [];
   state.waysPicker = null;
   state.houseWay = rndInt(3);
-  state.players.forEach((p) => { p.cratePick = null; p.wayPick = null; });
+  state.players.forEach((p) => { p.cratePick = null; p.wayPick = null; p.rank = 0; });
   plane.group.visible = false;
   plane.group.scale.setScalar(1);
   earth.group.visible = false;
@@ -3042,8 +3137,6 @@ function startGame(){
   setPhase('CROSS THE BRIDGE');
   renderCards();
   renderPowers();
-  renderModes();
-  renderLevels();
   banner(`${state.players[0].name} starts!`, 'info', 1500);
   snapCamera();
   setTimeout(() => beginTurn(), beat(700));
@@ -3082,7 +3175,7 @@ function crateUnder(event){
     const crate = crates[id];
     // A box another player already chose can still be chosen again — sharing a
     // box is exactly how two players both get to Earth.
-    if (crate && crate.group.visible) return crate;
+    if (crate && crate.group.visible && !crate.wrong) return crate;
   }
   return null;
 }
@@ -3106,7 +3199,7 @@ canvas.addEventListener('pointerdown', (event) => {
     if (tile) attempt(tile);
   } else if (state.phase === 'search'){
     const crate = crateUnder(event);
-    if (crate) openCrate(activePlayer(), crate);
+    if (crate) openCrate(state.chooser, crate);
   } else if (state.phase === 'ways'){
     const way = wayUnder(event);
     if (way) chooseWay(way);
@@ -3306,13 +3399,17 @@ function tick(){
   }
 
   crates.forEach((c, i) => {
-    if (!c.group.visible || state.crateDrop) return;
-    const on = state.phase === 'search' && !state.busy;
-    c.group.position.y = 0.85 + (on ? Math.sin(elapsed * 1.6 + i * 1.4) * 0.06 : 0);
+    if (!c.group.visible || state.crateDrop || state.busy) return;
+    const on = state.phase === 'search' && !!state.chooser;
+    const near = on && c === hoverCrate;
+    c.group.position.y = 0.85 + (near ? 0.16 : 0) + (on ? Math.sin(elapsed * 1.6 + i * 1.4) * 0.06 : 0);
+    c.group.rotation.y = near ? Math.sin(elapsed * 1.4) * 0.06 : Math.sin(elapsed * 0.7 + i) * 0.04;
     c.ring.material.opacity = on ? 0.35 + Math.sin(elapsed * 3 + i) * 0.16 : 0.16;
     c.ring.rotation.z += dt * 0.4;
-    c.badge.position.y = 1.7 + Math.sin(elapsed * 2.2 + i) * 0.09;
-    c.badge.scale.setScalar(on && c === hoverCrate ? 1.15 : 0.95);
+    c.badge.position.y = 1.62 + Math.sin(elapsed * 2.2 + i) * 0.09;
+    c.badge.scale.setScalar(near ? 1.15 : 0.95);
+    if (c.gem) c.gem.rotation.y += dt * 1.5;
+    if (c.halo) c.halo.material.opacity = (c.opened ? 0.2 : 0.48) + Math.sin(elapsed * 2.4 + i) * 0.1;
   });
 
   ways.forEach((w, i) => {
@@ -3386,8 +3483,6 @@ const plane = buildPlane();
 const earth = buildEarth();
 
 loadNames();
-renderModes();
-renderLevels();
 renderCounts();
 renderRoster();
 resize();
