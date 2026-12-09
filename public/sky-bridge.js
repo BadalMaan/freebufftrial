@@ -2112,7 +2112,9 @@ async function openCrate(p, crate){
   crate.opened = true;
   crate.ring.material.color.set(p.tint);
   crate.ring.material.opacity = 0.9;
-  crate.badge.material.map = iconTexture('★', p.tint);
+  /* the chooser's own initial, never a star: a star is the plane's badge and
+     would give the answer away before the boxes open together */
+  crate.badge.material.map = iconTexture((p.name.trim()[0] || '?').toUpperCase(), p.tint);
   crate.badge.material.needsUpdate = true;
 
   makePuff(crate.group.position.x, baseY, crate.group.position.z, 1.3);
