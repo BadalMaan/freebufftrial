@@ -2453,11 +2453,17 @@ function buildBrute() {
   const fighters = [];
   let spread = 3.35;
   function applySpread(f) {
-    // 2 vs 2 stands the partner half a step behind and inside its team leader,
-    // so four champions read as two pairs facing each other instead of a line.
+    // 2 vs 2 stands the partner a step behind and OUTSIDE its team leader, so
+    // the two leaders hold the middle of the terrace and leave a clear channel
+    // for both power beams. A duel keeps the classic face-off.
     const rank = f.rank || 0;
-    f.baseX = -f.toward * spread * (rank ? .52 : .94);
-    f.baseZ = FIGHTER_Z + rank * 1.45;
+    if (f.paired) {
+      f.baseX = -f.toward * spread * (rank ? .94 : .52);
+      f.baseZ = FIGHTER_Z + (rank ? 2.15 : .15);
+    } else {
+      f.baseX = -f.toward * spread * .94;
+      f.baseZ = FIGHTER_Z;
+    }
     f.baseRot = f.toward * FACE_TURN;
     f.root.position.set(f.baseX, 0, f.baseZ);
     f.root.rotation.set(0, f.baseRot, 0);
@@ -2495,6 +2501,7 @@ function buildBrute() {
     const rank = role ? role[1] : 0;
     const f = {
       root, model, index, charId, modelId: modelOf(charId), clips, rank, baseZ: FIGHTER_Z,
+      paired: !!(role && role[2]),
       mixer: new THREE.AnimationMixer(model),
       action: null, currentClip: null, poseKey: '', pose: '',
       idle: chooseClip(clips, [/^idle$/i]),
@@ -2555,9 +2562,17 @@ function buildBrute() {
     // Four champions need a wider frame than a duel: the same spread would push
     // the partners out of shot.
     const four = fighters.length > 2;
-    const stance = four ? (aspect >= 1.6 ? .54 : .48) : (aspect >= 1.6 ? .68 : .6);
+    const stance = four ? (aspect >= 1.6 ? .62 : .54) : (aspect >= 1.6 ? .68 : .6);
     spread = Math.max(1.2, Math.min(9.5, halfW * stance));
-    fighters.forEach((f) => { if (f) applySpread(f); });
+    // Four champions at duel size would fill the terrace edge to edge, so a
+    // team clash draws them smaller: every body, every beam and the gap
+    // between the teams stay readable.
+    const teamScale = four ? .78 : 1;
+    fighters.forEach((f) => {
+      if (!f) return;
+      if (f.root.scale.x !== teamScale) f.root.scale.setScalar(teamScale);
+      applySpread(f);
+    });
   }
 
   // ---- Champion-select previews -----------------------------------------
@@ -2652,7 +2667,7 @@ function buildBrute() {
     fighters.length = 0;
     // Two ids are a duel (left, right); four are a 2 vs 2 (left lead, left
     // partner, right lead, right partner).
-    const roles = ids.length > 2 ? [[1, 0], [1, 1], [-1, 0], [-1, 1]] : [[1, 0], [-1, 0]];
+    const roles = ids.length > 2 ? [[1, 0, 1], [1, 1, 1], [-1, 0, 1], [-1, 1, 1]] : [[1, 0], [-1, 0]];
     ids.forEach((id, i) => { fighters[i] = makeFighter(i, id, loaded[i], roles[i]); });
     resize();
     window.gsh3dReady = true;

@@ -943,6 +943,8 @@ const state = {
   hint: null,
   planeCrate: 0,
   crateRound: 0,
+  finders: [],
+  houseCast: null,
   visibleCrates: [],
   names: [],
   houseWay: 0,
@@ -1857,6 +1859,8 @@ async function revealCrates(){
   state.cratesOpen = true;
   state.crateRound = 0;
   state.planeFinder = null;
+  state.finders = [];
+  state.houseCast = null;
   state.planeCrate = rndInt(CRATE_POOL);
   setPhase('MYSTERY CRATES');
   banner('One box holds the plane — the first across gets only two!', 'info', 2400);
@@ -2115,9 +2119,20 @@ async function openCrate(p, crate){
 
   if (crate.index === state.planeCrate){
     crate.badge.visible = false;
-    banner(`${p.name} picked the right box!`, 'good', 1800);
-    await sleep(780);
-    await findPlane([p], crate.index);
+    p.foundPlane = true;
+    if (!state.finders.includes(p)) state.finders.push(p);
+    const again = state.finders.length > 1;
+    banner(again ? `${p.name} found a plane too — two of you!` : `${p.name} picked the right box!`, 'good', 1900);
+    sparkleBurst(crate.group.position.x, baseY + 1.1, crate.group.position.z, '#ffe9a8', 20, 2.1);
+    await sleep(820);
+    /* the round is not over yet: everyone still waiting gets a fresh set,
+       because a second finder turns this into a house hunt */
+    const still = state.players.filter((q) => q.across && q.cratePick == null);
+    if (still.length){
+      await dealCrates(crateBoxes(state.crateRound));
+      await sleep(420);
+    }
+    await afterCrate();
     return;
   }
 
@@ -2132,7 +2147,8 @@ async function openCrate(p, crate){
   await afterCrate();
 }
 
-/* keep handing out box turns until somebody finds the plane */
+/* when the last box of a round is opened: pass the turn on, crown the single
+   finder, send two finders to the house, or start the round again */
 async function afterCrate(){
   const pending = state.players.filter((q) => q.across && q.cratePick == null);
   if (pending.length){
@@ -2140,15 +2156,43 @@ async function afterCrate(){
     endTurn();
     return;
   }
-  /* every box was tried and nobody found it: the plane rises anyway and the
-     player who crossed first — the one with the best odds — flies it home */
-  await dealCrates(CRATE_POOL);
-  await sleep(500);
-  const first = state.players.filter((q) => q.across)[0] || state.players[0];
-  await findPlane([first], state.planeCrate);
+
+  const finders = state.finders.slice();
+
+  /* one finder: he wins right there — no house round */
+  if (finders.length === 1){
+    await findPlane([finders[0]], state.planeCrate, false);
+    return;
+  }
+
+  /* more than one: the three ways and the house decide the winner */
+  if (finders.length > 1){
+    await findPlane(finders, state.planeCrate, true);
+    return;
+  }
+
+  /* nobody found it: fresh boxes, and every player chooses again */
+  await againCrates();
 }
 
-async function findPlane(winners, crateIndex){
+/* same rule for the whole crew: choose the boxes until somebody finds a plane */
+async function againCrates(){
+  state.busy = true;
+  state.crateRound = 0;
+  state.planeCrate = rndInt(CRATE_POOL);
+  state.finders = [];
+  state.players.forEach((p) => { p.cratePick = null; });
+  renderCards();
+  banner('No plane in those boxes — choose again!', 'bad', 2000);
+  await sleep(700);
+  await dealCrates(crateBoxes(0));
+  await sleep(480);
+  state.busy = false;
+  setPrompt('Tap a mystery box');
+  endTurn();
+}
+
+async function findPlane(winners, crateIndex, toHouse){
   state.phase = 'plane';
   setPhase('A PLANE!');
   banner('A plane! ✈', 'good', 1800);
@@ -2180,9 +2224,9 @@ async function findPlane(winners, crateIndex){
   ringPulse(new THREE.Vector3(from.x, 0, from.z), '#ffd75e');
   await sleep(450);
 
-  if (state.mode === 'extra'){
-    // extra mode: the plane carries the crew to the house island, where the
-    // last round is choosing one of three ways to find the house
+  if (toHouse){
+    // a tie: the finders fly to the house island and the three ways decide it
+    state.houseCast = winners.slice();
     await flyVillage(from);
     state.cutscene = false;
     await villageStage();
@@ -2278,7 +2322,10 @@ async function villageStage(){
   state.waysPicker = null;
   state.houseWay = rndInt(3);
   setPhase('FIND THE HOUSE');
-  if (houseNode) houseNode.visible = false;
+  /* only the champions who found a plane hunt the house */
+  const cast = (state.houseCast && state.houseCast.length ? state.houseCast : state.players).slice();
+  state.houseCast = cast;
+  if (houseNode){ houseNode.visible = false; houseNode.position.x = 0; }
   ways.forEach((w) => {
     w.group.visible = true;
     w.group.scale.setScalar(0.02);
@@ -2292,14 +2339,23 @@ async function villageStage(){
   snapCamera();
   banner('Three ways — only one leads to the house!', 'info', 2600);
 
-  const n = state.players.length;
-  state.players.forEach((p, i) => {
+  /* the rest of the crew stays behind at the shore */
+  state.players.forEach((p) => {
+    if (cast.includes(p)) return;
+    p.rig.root.visible = false;
+    p.shadow.visible = false;
+    p.tag.visible = false;
+    p.marker.visible = false;
+  });
+
+  const n = cast.length;
+  cast.forEach((p, i) => {
     p.rig.root.visible = true;
     p.shadow.visible = true;
     p.tag.visible = true;
     p.marker.visible = false;
     setHeroMode(p.rig, 'idle');
-    p.rig.root.position.set((i - (n - 1) / 2) * 2.4, 0, WAYS_Z + 5.2);
+    p.rig.root.position.set((i - (n - 1) / 2) * 2.9, 0, WAYS_Z + 5.2);
     p.rig.root.rotation.set(0, Math.PI, 0);
     p.target.copy(p.rig.root.position);
     p.wayPick = null;
@@ -2318,7 +2374,8 @@ async function villageStage(){
 }
 
 function nextWayTurn(){
-  const pending = state.players.filter((p) => p.wayPick == null);
+  const cast = state.houseCast || state.players;
+  const pending = cast.filter((p) => p.wayPick == null);
   if (!pending.length){
     revealHouse();
     return;
@@ -2361,13 +2418,30 @@ async function revealHouse(){
 
   // the house always ends up behind a way somebody actually picked, so the
   // last round always has a winner (and shared ways give shared winners)
-  const picked = state.players.filter((p) => p.wayPick != null).map((p) => p.wayPick);
+  const cast = state.houseCast || state.players;
+  const picked = cast.filter((p) => p.wayPick != null).map((p) => p.wayPick);
   if (picked.length && !picked.includes(state.houseWay)){
     state.houseWay = picked[rndInt(picked.length)];
   }
-  const winners = state.players.filter((p) => p.wayPick === state.houseWay);
+  const winners = cast.filter((p) => p.wayPick === state.houseWay);
   banner('Every way opens…', 'info', 1600);
   await sleep(520);
+
+  /* the house walks over to the gate that leads to it, so it never appears in
+     the same place twice */
+  if (houseNode){
+    houseNode.visible = true;
+    houseNode.scale.setScalar(0.7);
+    const fromX = houseNode.position.x;
+    const toX = WAYS_X[state.houseWay] || 0;
+    const walk = performance.now();
+    while (true){
+      const k = Math.min(1, (performance.now() - walk) / beat(640));
+      houseNode.position.x = fromX + (toX - fromX) * easeInOut(k);
+      await frame();
+      if (k >= 1) break;
+    }
+  }
 
   const t0 = performance.now();
   while (true){
@@ -2381,12 +2455,9 @@ async function revealHouse(){
     if (k >= 1) break;
   }
 
-  if (houseNode){
-    houseNode.visible = true;
-    houseNode.scale.setScalar(0.7);
-  }
-  makePuff(0, 1.2, HOME_Z + 3, 2.4);
-  sparkleBurst(0, 3.2, HOME_Z + 3, '#ffe9a8', 26, 2.8);
+  const houseX = (houseNode && houseNode.position.x) || 0;
+  makePuff(houseX, 1.2, HOME_Z + 3, 2.4);
+  sparkleBurst(houseX, 3.2, HOME_Z + 3, '#ffe9a8', 26, 2.8);
   const t1 = performance.now();
   while (true){
     const k = Math.min(1, (performance.now() - t1) / beat(900));
@@ -2685,7 +2756,9 @@ function startGame(){
     w.badge.visible = true;
     w.badge.scale.set(1, 1, 1);
   });
-  if (houseNode) houseNode.visible = true;
+  if (houseNode){ houseNode.visible = true; houseNode.position.x = 0; }
+  state.houseCast = null;
+  state.finders = [];
   endKind = 'plane';
   state.waysPicker = null;
   state.houseWay = rndInt(3);

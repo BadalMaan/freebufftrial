@@ -1573,8 +1573,11 @@ const p1NameInput = document.getElementById('p1NameInput');
         const best = (list) => Math.max(0, ...list.filter(Boolean).map(weight));
         winner = best(list1) >= best(list2) ? 1 : 2;
       }
-      const base = 16 + Math.round(Math.random() * 8);
-      return { winner, damage: Math.max(4, Math.round(base / 2)), kind: 'team', totals: [s1, s2] };
+      // Fixed damage on the power line: a megapower in the winning pool takes
+      // a fifth of it, any other mix a tenth.
+      const hasMega = (list) => list.some((pw) => pw && pw.id === 'megapower');
+      const damage = hasMega(winner === 1 ? list1 : list2) ? 20 : 10;
+      return { winner, damage, kind: 'team', totals: [s1, s2] };
     }
 
     function triggerAttack() {
