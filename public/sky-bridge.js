@@ -757,6 +757,35 @@ function buildHouse(x, z){
   sign.position.set(0, 3.55, 2.75);
   g.add(sign);
 
+  /* a warm terrace, a porch and a soft light, so the house reads at a glance */
+  const terrace = slab(7.6, 0.4, 6.6, 0.3, '#e6d8bd', { rough: 0.92 });
+  terrace.position.y = -0.16;
+  terrace.receiveShadow = true;
+  g.add(terrace);
+
+  [-1.85, 1.85].forEach((dx) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 2.5, 10), mat('#f2e6cd', { rough: 0.9 }));
+    post.position.set(dx, 1.25, 3.25);
+    g.add(post);
+  });
+  const porch = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.22, 1.3), mat('#c96a4a', { rough: 0.9 }));
+  porch.position.set(0, 2.6, 3.3);
+  porch.castShadow = true;
+  g.add(porch);
+
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: BLOB_TEX, color: '#ffe7a6', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
+  }));
+  halo.scale.set(16, 16, 1);
+  halo.position.set(0, 3.2, -1.4);
+  g.add(halo);
+
+  const lamp = new THREE.PointLight('#ffd08a', 0, 26, 2);
+  lamp.position.set(0, 3.6, 4.2);
+  g.add(lamp);
+
+  g.userData.halo = halo;
+  g.userData.lamp = lamp;
   return g;
 }
 
@@ -1079,6 +1108,7 @@ const state = {
   visibleCrates: [],
   names: [],
   houseWay: 0,
+  lastHouseWay: -1,
   waysHouse: null,
   waysPicker: null,
   planeFinder: null,
@@ -1247,8 +1277,8 @@ function updateCamera(dt, elapsed){
       /* the last look: the winning way, its lit path and the house */
       const hx = WAYS_X[state.waysHouse] || 0;
       /* high enough to see the house over the roof of its gate */
-      camLook.set(hx * 0.5, 2.2, HOME_Z + 9);
-      camOffset.set(hx * 0.22, 14.5, 19.5);
+      camLook.set(hx * 0.55, 2.8, HOME_Z + 7);
+      camOffset.set(hx * 0.16, 11.6, 16.4);
     } else {
       /* frame all three gates on any screen shape, narrow phones included */
       const halfSpan = 7.5;
@@ -2735,6 +2765,18 @@ async function chooseWay(way){
   nextWayTurn();
 }
 
+/* The house always lands on a way somebody picked, and it moves: it never
+   sits on the same way two games in a row, so it is not always the middle. */
+function chooseHouseWay(cast){
+  const picked = [...new Set(cast.filter((p) => p.wayPick != null).map((p) => p.wayPick))];
+  const pool = picked.length ? picked : [0, 1, 2];
+  let options = pool.filter((w) => w !== state.lastHouseWay);
+  if (!options.length) options = pool;
+  const way = options[rndInt(options.length)];
+  state.lastHouseWay = way;
+  return way;
+}
+
 async function revealHouse(){
   state.busy = true;
   state.phase = 'reveal';
@@ -2747,10 +2789,7 @@ async function revealHouse(){
   // the house always ends up behind a way somebody actually picked, so the
   // last round always has a winner (and shared ways give shared winners)
   const cast = state.houseCast || state.players;
-  const picked = cast.filter((p) => p.wayPick != null).map((p) => p.wayPick);
-  if (picked.length && !picked.includes(state.houseWay)){
-    state.houseWay = picked[rndInt(picked.length)];
-  }
+  state.houseWay = chooseHouseWay(cast);
   const winners = cast.filter((p) => p.wayPick === state.houseWay);
   const win = ways[state.houseWay] || ways[0];
   banner('Every way opens…', 'info', 1500);
@@ -2804,28 +2843,41 @@ async function revealHouse(){
     await sleep(240);
   }
 
-  /* the house climbs up behind the winning arch */
+  /* the house climbs up behind the winning arch, then settles with a light */
+  const lamp = houseNode && houseNode.userData.lamp;
+  const halo = houseNode && houseNode.userData.halo;
   if (houseNode){
     houseNode.visible = true;
-    houseNode.position.set(win.group.position.x, -3.4, HOME_Z);
+    houseNode.position.set(win.group.position.x, -4.2, HOME_Z);
     houseNode.scale.setScalar(0.02);
+    if (lamp) lamp.intensity = 0;
+    if (halo) halo.material.opacity = 0;
   }
   win.trail.visible = true;
   win.trail.material.color.set('#ffe9a8');
   const t1 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t1) / beat(1050));
-    const e = 1 - Math.pow(1 - k, 3);
+    const k = Math.min(1, (performance.now() - t1) / beat(1150));
+    /* a small overshoot, so the house lands with a soft bounce */
+    const e = k < 1 ? 1 - Math.pow(1 - k, 3) : 1;
+    const pop = 1 + Math.sin(Math.PI * Math.min(1, k * 1.12)) * 0.07;
     if (houseNode){
-      houseNode.scale.setScalar(0.02 + e * 0.98);
-      houseNode.position.y = -3.4 * (1 - e);
+      houseNode.scale.setScalar((0.02 + e * 0.98) * pop);
+      houseNode.position.y = -4.2 * (1 - e);
+      if (halo) halo.material.opacity = 0.5 * e;
+      if (lamp) lamp.intensity = 2.4 * e;
     }
     win.trail.scale.z = 0.01 + e * 0.99;
     win.trail.material.opacity = 0.42 * e;
     await frame();
     if (k >= 1) break;
   }
-  if (houseNode){ houseNode.scale.setScalar(1); houseNode.position.y = 0; }
+  if (houseNode){
+    houseNode.scale.setScalar(1);
+    houseNode.position.y = 0;
+    if (halo) halo.material.opacity = 0.5;
+    if (lamp) lamp.intensity = 2.4;
+  }
   win.trail.scale.z = 1;
   win.trail.material.opacity = 0.42;
   /* the shaft did its job: it fades so nothing washes out the house */
@@ -3487,3 +3539,4 @@ renderCounts();
 renderRoster();
 resize();
 tick();
+
