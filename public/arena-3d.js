@@ -2452,17 +2452,22 @@ function buildBrute() {
   // ---- Fighters ----------------------------------------------------------
   const fighters = [];
   let spread = 3.35;
+  // How far inside its leader the partner stands, as a share of the spread,
+  // and how far back it steps. A wide panel sets a tight pair and a wide
+  // centre channel; a portrait phone needs more room between the two bodies.
+  let mateOffset = .66;
+  let mateZ = .55;
   function applySpread(f) {
-    // 2 vs 2 stands the partner a step behind and OUTSIDE its team leader, so
-    // the two leaders hold the middle of the terrace and leave a clear channel
-    // for both power beams. A duel keeps the classic face-off.
+    // 2 vs 2 holds each pair tight and sets the two pairs wide apart, so the
+    // middle of the terrace stays open for both power beams. A duel keeps the
+    // classic face-off.
     const rank = f.rank || 0;
     if (f.paired) {
-      // The pair holds its side of the terrace: the lead champion stands wide
-      // on the outside and the partner stands a step in and a step back, so the
-      // two of them read as one team and the middle of the floor stays empty.
-      f.baseX = -f.toward * spread * (rank ? .96 : .74);
-      f.baseZ = FIGHTER_Z + (rank ? 1.15 : 0);
+      // The lead champion stands wide on the outside and the partner steps in
+      // and one step back: the two read as one team, and the centre channel —
+      // the widest gap on a 75" panel — stays clear.
+      f.baseX = -f.toward * spread * (rank ? mateOffset : 1);
+      f.baseZ = FIGHTER_Z + (rank ? mateZ : 0);
     } else {
       f.baseX = -f.toward * spread * .94;
       f.baseZ = FIGHTER_Z;
@@ -2544,7 +2549,7 @@ function buildBrute() {
     return f;
   }
 
-  let baseCamY = 3.2, baseCamZ = 12.6, cineZoom = 0, fallZoom = 0;
+  let baseCamY = 3.2, baseCamZ = 12.6, baseLookY = 2.95, cineZoom = 0, fallZoom = 0;
   function resize() {
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
     // Pixel-budgeted backing store: native 4K on the 75" panel, 1.5x supersample
@@ -2559,14 +2564,21 @@ function buildBrute() {
     camera.position.set(0, aspect < 1 ? 3.4 : 3.2, aspect < 1 ? 13.6 : 12.6);
     baseCamY = aspect < 1 ? 3.4 : 3.2;
     baseCamZ = aspect < 1 ? 13.6 : 12.6;
-    camera.lookAt(0, 3.72, 0);
+    // The aim point sits below the chest line, so the champions lift in the
+    // frame and their feet stay clear of the slot strip at the bottom.
+    baseLookY = aspect < 1 ? 2.86 : 2.95;
+    camera.lookAt(0, baseLookY, 0);
     camera.updateProjectionMatrix();
     const halfW = Math.tan(camera.fov * Math.PI / 360) * (camera.position.z - FIGHTER_Z) * aspect;
     // Four champions need a wider frame than a duel: the same spread would push
     // the partners out of shot.
     const four = fighters.length > 2;
-    const stance = four ? (aspect >= 1.6 ? .62 : .54) : (aspect >= 1.6 ? .68 : .6);
+    const stance = four ? (aspect >= 1.6 ? .70 : .60) : (aspect >= 1.6 ? .68 : .6);
     spread = Math.max(1.2, Math.min(9.5, halfW * stance));
+    // A portrait phone has less width to spend, so the partner keeps more of
+    // the pair's share and the pair does not fold into one body.
+    mateOffset = aspect < 1 ? .88 : .66;
+    mateZ = aspect < 1 ? 1.0 : .55;
     // Four champions at duel size would fill the terrace edge to edge, so a
     // team clash draws them smaller: every body, every beam and the gap
     // between the teams stay readable.
@@ -3018,7 +3030,7 @@ function buildBrute() {
         baseCamY + cineZoom * .24 + fallZoom * .55 + Math.cos(elapsed * .47) * .045,
         baseCamZ - cineZoom * 1.3 + fallZoom * 5.0
       );
-      camera.lookAt(0, 3.72 + cineZoom * .06 + fallZoom * .22, 0);
+      camera.lookAt(0, baseLookY + cineZoom * .06 + fallZoom * .22, 0);
       // The hit-stop jolt: a small kick that settles as the freeze ends.
       if (freeze > 0) camera.position.x += Math.sin(elapsed * 90) * .02;
       // The page owns the cinematic tempo; read it here so both stay in sync.

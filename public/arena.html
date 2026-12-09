@@ -451,6 +451,98 @@
     body.mode-2v2 #p1MateSlotsContainer,body.mode-2v2 #p2MateSlotsContainer{height:42px}
   }
 </style>
+
+<style id="cream-slot-cards">
+  /* ---------- The 1–5 tiles: small cream cards with a clear gap ---------- */
+  /* Each tile keeps its own square-ish space instead of stretching into a wide
+     strip that touches its neighbour, so five numbers read as five cards. */
+  #arenaScreen #p1SlotsContainer,#arenaScreen #p2SlotsContainer,
+  #arenaScreen #p1MateSlotsContainer,#arenaScreen #p2MateSlotsContainer{
+    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+    justify-content:flex-start!important;gap:clamp(5px,.45vw,9px)!important;
+    width:max-content!important;max-width:100%!important;
+    height:auto!important;min-height:0!important;padding:0!important;
+    border:0!important;background:none!important;box-shadow:none!important;
+    overflow:visible!important;contain:none!important;perspective:none!important;
+    transition:none!important;
+  }
+  #arenaScreen #p2SlotsContainer,#arenaScreen #p2MateSlotsContainer{margin-left:auto!important}
+  #arenaScreen .power-slot-btn,
+  #arenaScreen .power-slot-btn.has-art{
+    flex:0 0 auto!important;width:clamp(50px,3.7vw,70px)!important;min-width:0!important;
+    height:clamp(44px,5vh,60px)!important;min-height:0!important;box-sizing:border-box!important;
+    display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+    gap:2px!important;padding:0 2px!important;border-radius:10px!important;overflow:hidden;
+    color:#6a5124!important;
+    background:linear-gradient(180deg,#fffdf5,#f6ebd2)!important;
+    border:1px solid #e2cfa4!important;
+    box-shadow:0 2px 6px rgba(84,62,22,.14),inset 0 1px rgba(255,255,255,.95)!important;
+    transition:transform .24s cubic-bezier(.2,.8,.3,1),box-shadow .26s ease,background .3s ease,border-color .26s ease,filter .26s ease!important;
+    will-change:transform;
+  }
+  #arenaScreen .power-slot-btn:not(:disabled):hover{
+    transform:translateY(-2px)!important;
+    background:linear-gradient(180deg,#fffefa,#f9f0dc)!important;
+    box-shadow:0 6px 14px rgba(84,62,22,.2),inset 0 1px #fff!important;
+  }
+  #arenaScreen .power-slot-btn:disabled{opacity:1!important}
+  #arenaScreen .power-slot-btn .slot-number{
+    min-width:24px!important;min-height:24px!important;border-radius:7px!important;
+    font:900 17px/1 Orbitron,Inter,sans-serif!important;color:#6a5124!important;
+    background:rgba(214,181,112,.32)!important;box-shadow:none!important;
+  }
+  #arenaScreen .power-slot-btn > span:last-child:not(.slot-number):not(.slot-art-name){
+    margin:0!important;font:800 8px/1.1 Orbitron,Inter,sans-serif!important;
+    letter-spacing:.08em!important;opacity:.65!important;
+  }
+  #arenaScreen .power-slot-btn .slot-mystery{font-size:16px!important;color:#a8813a!important;text-shadow:0 1px 0 #fff!important}
+  #arenaScreen .power-slot-btn .slot-art-name{font:900 6px/1 Orbitron,Inter,sans-serif!important;color:#6a5124!important;letter-spacing:.04em!important}
+  /* A picked tile warms up once, then holds the light. Transform and shadow only,
+     so the move stays on the GPU and never nudges the layout. */
+  #arenaScreen .power-slot-btn.selected-power,
+  #arenaScreen .power-slot-btn.has-art.selected-power{
+    color:#5a4316!important;
+    background:linear-gradient(180deg,#fffef6,#ffeec4)!important;
+    border:2px solid #d9a63f!important;
+    box-shadow:0 0 0 3px rgba(255,232,168,.6),0 0 22px rgba(255,196,86,.7),inset 0 1px #fff!important;
+    transform:translateY(-2px)!important;
+    animation:creamPick .5s cubic-bezier(.2,.85,.3,1) both!important;
+  }
+  @keyframes creamPick{
+    0%{transform:translateY(2px) scale(.9);box-shadow:0 0 0 0 rgba(255,226,150,0)}
+    55%{transform:translateY(-3px) scale(1.06);box-shadow:0 0 0 6px rgba(255,226,150,.45),0 0 26px rgba(255,196,86,.85)}
+    100%{transform:translateY(-2px) scale(1);box-shadow:0 0 0 3px rgba(255,232,168,.6),0 0 22px rgba(255,196,86,.7)}
+  }
+  /* The row keeps its cream face after a pick instead of flooding with blue. */
+  #arenaScreen #p1SlotsContainer.power-active,#arenaScreen #p2SlotsContainer.power-active,
+  #arenaScreen #p1MateSlotsContainer.power-active,#arenaScreen #p2MateSlotsContainer.power-active{
+    background:none!important;box-shadow:none!important;animation:none!important;
+  }
+  /* Round-start reveal: a light lift on each tiny card, not a 3D spin on twenty
+     tiles at once, so the first frame of a round stays smooth. */
+  #arenaScreen .power-slot-btn.rotating{
+    animation:creamSlotIn .34s cubic-bezier(.2,.8,.3,1) both!important;
+    backface-visibility:hidden!important;transform-style:flat!important;
+  }
+  @keyframes creamSlotIn{
+    0%{transform:translateY(8px) scale(.94);opacity:.2}
+    60%{transform:translateY(-1px) scale(1.02);opacity:1}
+    100%{transform:translateY(0) scale(1);opacity:1}
+  }
+  /* The shuffle strip matches the small cream cards it lands in. */
+  #arenaScreen .slot-reel{background:linear-gradient(180deg,#fffdf5,#f7ecd6)!important;box-shadow:inset 0 0 0 1px #e2cfa4!important}
+  #arenaScreen .slot-reel::before{background:linear-gradient(90deg,#fffdf5,rgba(255,253,245,0))!important}
+  #arenaScreen .slot-reel::after{background:linear-gradient(270deg,#fffdf5,rgba(255,253,245,0))!important}
+  #arenaScreen .slot-reel-track{gap:5px!important}
+  #arenaScreen .slot-reel-card{flex:0 0 calc((100% - 20px)/5)!important;padding:1px!important;gap:1px!important;border-radius:8px!important}
+  #arenaScreen .slot-reel-card .slot-art{width:24px!important;height:24px!important;border-radius:5px!important}
+  #arenaScreen .slot-reel-card .slot-art-name{font-size:5.4px!important;letter-spacing:0!important}
+  #arenaScreen .slot-reel-card .slot-index{font-size:6.5px!important;padding:0 2px!important}
+  @media(prefers-reduced-motion:reduce){
+    #arenaScreen .power-slot-btn.selected-power{animation:none!important}
+    #arenaScreen .power-slot-btn.rotating{animation:none!important}
+  }
+</style>
 </head>
 <body class="w-screen h-dvh overflow-hidden bg-slate-100 text-slate-900 flex flex-col">
 
