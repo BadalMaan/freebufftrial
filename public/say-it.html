@@ -318,6 +318,14 @@ button{font:inherit;cursor:pointer;color:inherit}
 #play[data-sec=colours] .tilt{animation:idle3d 5.6s ease-in-out infinite reverse}
 @keyframes idle3d{0%,100%{transform:perspective(900px) rotateY(-7deg) translateY(0)}50%{transform:perspective(900px) rotateY(7deg) translateY(-1.6%)}}
 .art-wrap{transition:width .3s var(--spring),height .3s var(--spring)}
+.art-wrap.has-photo{
+  width:clamp(220px,44vh,400px);height:clamp(220px,44vh,400px);padding:0;border-radius:30px;overflow:hidden;
+  background:radial-gradient(120% 120% at 34% 12%,#ffffff,#f4f9ff);
+  box-shadow:0 26px 52px -26px #2b5d8c66,0 0 0 6px #ffffffcc,0 0 0 7px #dcebf8;
+}
+.art-wrap.has-photo .art{animation:none;filter:none}
+.art-wrap.has-photo .basket{display:none!important}
+.art-wrap.has-photo .photo{border-radius:30px;mix-blend-mode:normal}
 .card[data-scene=words] .art-wrap{width:clamp(150px,24vh,205px);height:clamp(150px,24vh,205px)}
 #play[data-sec=colours] .art .photo{mix-blend-mode:normal;border-radius:20px}
 #play[data-sec=colours] .art-wrap:before{content:"";position:absolute;inset:1%;border-radius:50%;background:radial-gradient(circle at 50% 46%,var(--ch,#7b61ff66) 0%,transparent 70%);filter:blur(7px);z-index:0}
@@ -560,8 +568,8 @@ button{font:inherit;cursor:pointer;color:inherit}
     <div class="hero">
       <div class="eyebrow">LOOK · SPEAK · CLIMB</div>
       <h1>SAY <span class="it">IT</span></h1>
-      <p>Look at the <b>real picture</b>, say the <b>Punjabi word out loud</b>. Fruit <b>slides down a 3D table</b> and tumbles into the basket, the lion <b>roars</b>, the peacock <b>dances</b>, red becomes a <b>superhero</b>, ears <b>listen</b> and teeth get <b>brushed</b>. Words come with a <b>sentence bonus</b> — every right answer lifts your scale a step higher.</p>
-      <div class="hero-badges"><span>REAL 3D</span><span>LIVE ANIMALS</span><span>BONUS SENTENCES</span></div>
+      <p>Look at the <b>real photo</b>, say the <b>Punjabi word out loud</b>. Every card shows a big, clear picture of a real thing: a real apple, a real lion, a real eye. Words come with a <b>sentence bonus</b> — every right answer lifts your scale a step higher.</p>
+      <div class="hero-badges"><span>REAL PHOTOS</span><span>BIG PICTURES</span><span>BONUS SENTENCES</span></div>
     </div>
     <div class="setup">
       <h2>Who is playing?</h2>
@@ -890,7 +898,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 
   /* ================= home ================= */
   function renderHeroArt(){
-    const host = $('heroArt');
+    const host = $('heroArt'); if (!host) return;
     if (!host) return;
     host.innerHTML = '';
     ['apple','mango','elephant','c-green','hand'].forEach(key => {
@@ -974,7 +982,6 @@ button{font:inherit;cursor:pointer;color:inherit}
     $('basketItems').innerHTML = '';
     $('basketCount').textContent = '0';
     show('play');
-    mount3d();
     renderScores();
     buildScale();
     renderCard();
@@ -1038,12 +1045,7 @@ button{font:inherit;cursor:pointer;color:inherit}
     art.className = 'art';
     art.style.cssText = '';
     art.innerHTML = artMarkup(item);
-    const S3 = say3d();
-    art.innerHTML = S3 ? '' : artMarkup(item);
-    if (S3) {
-      try { S3.show(state.secId, item); } catch (e) {}
-      try { if (S3.setHero) S3.setHero(state.turn); } catch (e) {}
-    }
+    $('artWrap').classList.toggle('has-photo', !!photoFor(item));
     const scene = state.secId;
     $('card').dataset.scene = scene;
     art.classList.add('enter');
