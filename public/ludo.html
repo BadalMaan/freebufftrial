@@ -222,7 +222,7 @@
   #tokens { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
   /* one character fits inside one path tile, so it never spills on the road */
   .tok {
-    position: absolute; left: 0; top: 0; width: calc(var(--cr) * .84);
+    position: absolute; left: 0; top: 0; width: calc(var(--cr) * .98);
     transform: translate3d(-999px, -999px, 0) translate(-50%, -78%);
     transition: transform .24s cubic-bezier(.34, .8, .32, 1);
     will-change: transform; pointer-events: none;
@@ -231,7 +231,7 @@
   .tok.snap { transition: none; }
   .tok svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; overflow: visible; }
   .tok-base {
-    position: absolute; left: 50%; bottom: 2%; width: calc(var(--cr) * .84); height: calc(var(--cr) * .28);
+    position: absolute; left: 50%; bottom: 2%; width: calc(var(--cr) * .98); height: calc(var(--cr) * .32);
     border-radius: 50%; transform: translateX(-50%);
     background: radial-gradient(circle at 34% 24%, var(--pc-hi, #fff) 0 7%, var(--pc) 54%, var(--pc-d, var(--pc)) 100%);
     box-shadow: inset 0 calc(var(--cr) * .04) calc(var(--cr) * .12) rgba(255, 255, 255, .8), 0 0 0 calc(var(--cr) * .09) rgba(255, 255, 255, .95), 0 calc(var(--cr) * .12) calc(var(--cr) * .3) rgba(30, 70, 40, .22);
