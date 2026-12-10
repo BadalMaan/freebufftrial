@@ -235,7 +235,11 @@ const state = {
   targetExtra: false,
   goti: 2,
   pull: 0,
-  started: false
+  started: false,
+  diceShown: false,   // the rolled number stays on the board until the next turn
+  rollOwner: 0,
+  diceText: '',
+  diceSub: ''
 };
 
 let L = null;
@@ -342,13 +346,8 @@ function paintBoard() {
     const r = yardRectOf(i);
     if (!r) return;
 
-    /* the whole quadrant is this player's open courtyard: one clean paved yard,
-       so the wide road running past it reads as a road and not as a tile field */
-    out.push(`<rect x="${X(yd.col).toFixed(1)}" y="${Y(yd.row).toFixed(1)}" width="${(cw * 6).toFixed(1)}" height="${(ch * 6).toFixed(1)}" fill="${alpha(pal.c, 0.1)}"/>`);
-    const yardInset = m * 0.1;
-    out.push(`<rect x="${(X(yd.col) + yardInset).toFixed(1)}" y="${(Y(yd.row) + yardInset).toFixed(1)}" width="${(cw * 6 - yardInset * 2).toFixed(1)}" height="${(ch * 6 - yardInset * 2).toFixed(1)}" rx="${(m * 0.7).toFixed(1)}" fill="${pal.tint}" stroke="${alpha(pal.c, 0.3)}" stroke-width="${Math.max(0.9, m * 0.04)}"/>`);
-    out.push(`<rect x="${(X(yd.col) + yardInset * 3).toFixed(1)}" y="${(Y(yd.row) + yardInset * 3).toFixed(1)}" width="${(cw * 6 - yardInset * 6).toFixed(1)}" height="${(ch * 6 - yardInset * 6).toFixed(1)}" rx="${(m * 0.55).toFixed(1)}" fill="none" stroke="${alpha(pal.c, 0.18)}" stroke-width="${Math.max(0.8, m * 0.03)}"/>`);
-
+    /* the quadrant stays plain: no light green or light red wash beside the
+       road, so the corner shows one main box and nothing else */
     /* the player's box */
     out.push(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" rx="${(m * 0.44).toFixed(1)}" fill="url(#pc${i})" filter="url(#boardShadow)"/>`);
     out.push(`<rect x="${r.x.toFixed(1)}" y="${r.y.toFixed(1)}" width="${r.w.toFixed(1)}" height="${r.h.toFixed(1)}" rx="${(m * 0.44).toFixed(1)}" fill="url(#pcGloss)"/>`);
@@ -394,7 +393,7 @@ function paintBoard() {
       fill = '#e6f5ff';
       stroke = '#a3cfea';
     }
-    slabs.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="${fill}" stroke="#c6ae7e" stroke-width="${(m * 0.028).toFixed(1)}" filter="url(#tileShadow)"/>`);
+    slabs.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="${fill}" stroke="#cdb88f" stroke-width="${(m * 0.013).toFixed(2)}" filter="url(#tileShadow)"/>`);
 
     if (owner >= 0) {
       mark.push(`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(side * 0.17).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.05).toFixed(1)}" opacity=".8"/>`);
@@ -427,7 +426,7 @@ function paintBoard() {
       const gap = m * 0.025;
       const b = { x: X(c[0]) + gap, y: Y(c[1]) + gap, w: cw - gap * 2, h: ch - gap * 2 };
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      out.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="url(#pc${i})" stroke="${PALETTE[i].d}" stroke-width="${(m * 0.028).toFixed(1)}" filter="url(#tileShadow)"/>`);
+      out.push(`<rect x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" rx="${(m * 0.2).toFixed(1)}" fill="url(#pc${i})" stroke="${PALETTE[i].d}" stroke-width="${(m * 0.013).toFixed(2)}" filter="url(#tileShadow)"/>`);
       out.push(`<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${[0, 90, 180, 270][i]})" opacity=".85">
         <path d="M${(-m * 0.13).toFixed(1)} ${(-m * 0.15).toFixed(1)} L${(m * 0.11).toFixed(1)} 0 L${(-m * 0.13).toFixed(1)} ${(m * 0.15).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(m * 0.07).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>
       </g>`);
@@ -631,7 +630,7 @@ function paintBoardWheel() {
   lanePoints.forEach((cells, i) => {
     cells.forEach((p) => {
       out.push(`<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${laneRot[i].toFixed(1)})">
-        <rect x="${(-lc / 2).toFixed(1)}" y="${(-lc / 2).toFixed(1)}" width="${lc.toFixed(1)}" height="${lc.toFixed(1)}" rx="${(lc * 0.22).toFixed(1)}" fill="url(#pc${i})" stroke="${PALETTE[i].d}" stroke-width="${(lc * 0.028).toFixed(1)}"/>
+        <rect x="${(-lc / 2).toFixed(1)}" y="${(-lc / 2).toFixed(1)}" width="${lc.toFixed(1)}" height="${lc.toFixed(1)}" rx="${(lc * 0.22).toFixed(1)}" fill="url(#pc${i})" stroke="${PALETTE[i].d}" stroke-width="${(lc * 0.013).toFixed(2)}"/>
         <path d="M${(-lc * 0.17).toFixed(1)} ${(-lc * 0.19).toFixed(1)} L${(lc * 0.17).toFixed(1)} 0 L${(-lc * 0.17).toFixed(1)} ${(lc * 0.19).toFixed(1)}" fill="none" stroke="#fff" stroke-width="${(lc * 0.075).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
       </g>`);
     });
@@ -664,7 +663,7 @@ function paintBoardWheel() {
       icon = '🚀';
     }
     out.push(`<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.rot.toFixed(1)})">
-      <rect x="${(-cs / 2).toFixed(1)}" y="${(-cs / 2).toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" rx="${(cs * 0.24).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${(cs * 0.028).toFixed(1)}"/>${extra}</g>`);
+      <rect x="${(-cs / 2).toFixed(1)}" y="${(-cs / 2).toFixed(1)}" width="${cs.toFixed(1)}" height="${cs.toFixed(1)}" rx="${(cs * 0.24).toFixed(1)}" fill="${fill}" stroke="${stroke}" stroke-width="${(cs * 0.013).toFixed(2)}"/>${extra}</g>`);
     if (icon) out.push(`<text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" font-size="${(cs * 0.6).toFixed(1)}" text-anchor="middle" dominant-baseline="central">${icon}</text>`);
   });
 
@@ -841,22 +840,29 @@ function yardBoxRect(pi) {
 function syncRollBox() {
   const el = $('#yardRoll');
   if (!el) return;
-  const pl = state.players[state.turn];
+  /* after a roll the box keeps the number on the same player's box, and it
+     only changes when the next player gets the turn */
+  const owner = state.diceShown ? state.rollOwner : state.turn;
+  const pl = state.players[owner];
   const canRoll = pl && (state.phase === 'roll' || state.phase === 'rolling');
-  const box = state.started && canRoll && L ? yardBoxRect(state.turn) : null;
+  const box = state.started && pl && L && (canRoll || state.diceShown) ? yardBoxRect(owner) : null;
   if (!box) { el.classList.remove('show'); return; }
   el.style.left = `${box.x}px`;
   el.style.top = `${box.y}px`;
   el.style.width = `${box.w}px`;
   el.style.height = `${box.h}px`;
   el.style.setProperty('--rb', `${Math.min(box.w, box.h)}px`);
-  const pal = PALETTE[state.turn];
+  const pal = PALETTE[owner];
   el.style.setProperty('--rc', pal.c);
   el.style.setProperty('--rcd', pal.d);
-  if (state.phase === 'roll') {
+  if (state.diceShown) {
+    $('#yardRollNum').textContent = state.diceText || '';
+    $('#yardRollSub').textContent = state.diceSub || '';
+  } else if (state.phase === 'roll') {
     $('#yardRollNum').textContent = 'ROLL';
     $('#yardRollSub').textContent = state.diceCount === 1 ? 'tap to roll' : '2 dice · tap';
   }
+  el.classList.toggle('waiting', state.diceShown);
   el.classList.add('show');
 }
 
@@ -933,27 +939,37 @@ async function roll() {
   btn.classList.add('rolling');
   const yardBtn = $('#yardRoll');
   yardBtn?.classList.add('rolling');
+  state.diceShown = false;
+  state.rollOwner = state.turn;
+  state.diceText = '';
+  state.diceSub = '';
   syncRollBox();
-  for (let i = 0; i < 8; i++) {
+  /* the faces spin with a soft ease: a fast tumble that slows before it stops */
+  const beats = [40, 46, 52, 60, 70, 82, 96, 112, 130];
+  for (let i = 0; i < beats.length; i++) {
     const face = String(rnd(1, 6));
     $('#rollNum').textContent = face;
     if ($('#yardRollNum')) $('#yardRollNum').textContent = face;
-    if ($('#yardRollSub')) $('#yardRollSub').textContent = 'rolling'; 
-    await sleep(Math.min(52, SPEED));
+    if ($('#yardRollSub')) $('#yardRollSub').textContent = 'rolling';
+    await sleep(Math.min(beats[i], SPEED));
   }
   btn.classList.remove('rolling');
   yardBtn?.classList.remove('rolling');
   btn.classList.remove('pop');
   void btn.offsetWidth;
   btn.classList.add('pop');
+  /* the number stays in the box of the player who rolled it, and it stays
+     there until the next player gets the turn */
+  state.diceShown = true;
+  state.rollOwner = state.turn;
+  state.diceText = String(total);
+  state.diceSub = dice.length > 1 ? dice.join(' + ') : '';
   $('#rollNum').textContent = String(total);
   $('#rollSub').textContent = dice.length > 1 ? dice.join(' + ') : '1 dice';
   if ($('#yardRollNum')) $('#yardRollNum').textContent = String(total);
-  if ($('#yardRollSub')) $('#yardRollSub').textContent = dice.length > 1 ? dice.join(' + ') : 'rolled';
+  if ($('#yardRollSub')) $('#yardRollSub').textContent = dice.length > 1 ? dice.join(' + ') : '';
 
-  /* the number lingers in the box for a beat, then the character comes back */
-  await pause(620);
-  hideRollBox();
+  await pause(520);
 
   const six = dice.includes(6);
   const movable = pl.tokens.map((p, ti) => ({ p, ti })).filter((o) => o.p < HOME_POS);
@@ -1214,8 +1230,13 @@ async function finishTurn(extra) {
   const pi = state.turn, pl = state.players[pi];
   if (!pl) return;
   if (pl.tokens.every((p) => p === HOME_POS)) { finish(pi); return; }
+  /* a new roll clears the old number from the box */
+  state.diceShown = false;
+  state.diceText = '';
+  state.diceSub = '';
   if (extra) { state.phase = 'roll'; updateUI(); return; }
   state.turn = (state.turn + 1) % state.players.length;
+  state.rollOwner = state.turn;
   state.sixStreak = 0;
   state.phase = 'roll';
   updateUI();
@@ -1266,6 +1287,10 @@ function startGame() {
   state.phase = 'roll';
   state.sixStreak = 0;
   state.targetExtra = false;
+  state.diceShown = false;
+  state.diceText = '';
+  state.diceSub = '';
+  state.rollOwner = 0;
   state.started = true;
   busy = false;
   $('#result').classList.remove('show');

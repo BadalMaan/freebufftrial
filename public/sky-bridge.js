@@ -1109,6 +1109,7 @@ const state = {
   names: [],
   houseWay: 0,
   lastHouseWay: -1,
+  houseBag: [],
   waysHouse: null,
   waysPicker: null,
   planeFinder: null,
@@ -2765,14 +2766,40 @@ async function chooseWay(way){
   nextWayTurn();
 }
 
-/* The house always lands on a way somebody picked, and it moves: it never
-   sits on the same way two games in a row, so it is not always the middle. */
+/* The three ways are shuffled into a bag before every game, so the house is
+   not always the middle one: it can be 1, 2 or 3. The bag makes sure all three
+   come up over a few games, and the next game never repeats the last way. */
+function dealHouseWays(){
+  const bag = [0, 1, 2];
+  for (let i = bag.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = bag[i]; bag[i] = bag[j]; bag[j] = t;
+  }
+  state.houseBag = bag;
+}
+
+/* The house always lands on a way somebody picked, so every round has a winner. */
 function chooseHouseWay(cast){
   const picked = [...new Set(cast.filter((p) => p.wayPick != null).map((p) => p.wayPick))];
   const pool = picked.length ? picked : [0, 1, 2];
-  let options = pool.filter((w) => w !== state.lastHouseWay);
-  if (!options.length) options = pool;
-  const way = options[rndInt(options.length)];
+  if (!state.houseBag || !state.houseBag.length) dealHouseWays();
+
+  /* take the next way from the shuffled bag that somebody picked */
+  const bag = state.houseBag.slice();
+  let way = null;
+  let fromBag = -1;
+  for (let k = 0; k < bag.length; k++){
+    if (pool.includes(bag[k]) && bag[k] !== state.lastHouseWay){ way = bag[k]; fromBag = k; break; }
+  }
+  if (way == null){
+    const options = pool.filter((w) => w !== state.lastHouseWay);
+    const list = options.length ? options : pool;
+    way = list[rndInt(list.length)];
+  } else {
+    bag.splice(fromBag, 1);
+  }
+  state.houseBag = bag;
+  if (!state.houseBag.length) dealHouseWays();
   state.lastHouseWay = way;
   return way;
 }
@@ -3156,6 +3183,9 @@ function startGame(){
   state.crossOrder = [];
   state.waysPicker = null;
   state.houseWay = rndInt(3);
+  /* a fresh shuffle of the three ways at the start of every game */
+  state.lastHouseWay = -1;
+  dealHouseWays();
   state.players.forEach((p) => { p.cratePick = null; p.wayPick = null; p.rank = 0; });
   plane.group.visible = false;
   plane.group.scale.setScalar(1);
