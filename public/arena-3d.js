@@ -8,12 +8,14 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 // name; SUPERHERO drives the same Mixamo skeleton; KRATOS is a high-poly scan
 // with no skeleton at all, so he is acted as a rigid body (see applyRigidBody).
 const CHAR_FILES = {
-  giant:    { url: '/models/animated-ogre-warrior.glb?v=3',            height: 5.15 },
-  wizard:   { url: '/models/wizard.glb?v=3',                           height: 4.98 },
-  warrior:  { url: '/models/animated-plate-knight.glb?v=3',            height: 4.92 },
-  captain:  { url: '/models/spiderman-hd.glb?v=7',                     height: 4.88 },
-  spartan:  { url: '/models/superhero.glb?v=1',                        height: 5.10 },
-  reaper:   { url: '/models/kratos-hd.glb?v=2',                        height: 5.20 }
+  giant:    { url: '/models/opt/ogre.glb?v=4',            height: 5.15 },
+  wizard:   { url: '/models/opt/wizard.glb?v=4',                           height: 4.98 },
+  warrior:  { url: '/models/opt/knight.glb?v=4',            height: 4.92 },
+  captain:  { url: '/models/opt/spiderman.glb?v=8',                     height: 4.88 },
+  spartan:  { url: '/models/opt/superhero.glb?v=2',                        height: 5.10 },
+  reaper:   { url: '/models/opt/kratos.glb?v=3',                        height: 5.20 },
+  zombie:   { url: '/models/opt/zombie.glb?v=1',                        height: 4.95 },
+  soldier:  { url: '/models/opt/soldier.glb?v=1',                       height: 5.05 }
 };
 
 
@@ -41,7 +43,11 @@ const LOOKS = {
   // own node chain already stands it upright, and its baked T-pose was relaxed
   // into an A-pose in the model file itself, so the body is driven as a rigid
   // fighter with nothing posed at load time.
-  reaper:  { model: 'reaper', height: 5.20, restOnly: true, rigid: true }
+  reaper:  { model: 'reaper', height: 5.20, restOnly: true, rigid: true },
+  // ZOMBIE: a full-body scan on a Mixamo skeleton; the rig layer acts every pose.
+  zombie:  { model: 'zombie', height: 4.95, restOnly: true },
+  // SOLDIER: tactical commando with a cybernetic arm, same skeleton family.
+  soldier: { model: 'soldier', height: 5.05, restOnly: true }
 };
 const lookOf = (id) => LOOKS[id] || LOOKS.warrior;
 const modelOf = (id) => lookOf(id).model;
@@ -57,7 +63,38 @@ const STYLES = {
   // SUPERHERO: athletic and springy, leaps high and lands in a deep crouch.
   spartan: { lean: 1.02, lunge: 1.18, jump: 1.20, lap: 1.12, recoil: 0.94, taunt: 'fly' },
   // KRATOS: heavy, forward-driving, holds the centre and roars.
-  reaper:  { lean: 0.96, lunge: 1.14, jump: 0.94, lap: 1.02, recoil: 0.90, taunt: 'roar' }
+  reaper:  { lean: 0.96, lunge: 1.14, jump: 0.94, lap: 1.02, recoil: 0.90, taunt: 'roar' },
+  // ZOMBIE: slow, lurching, shrugs off hits and keeps coming.
+  zombie:  { lean: 1.10, lunge: 0.86, jump: 0.70, lap: 0.80, recoil: 0.80, taunt: 'lurch' },
+  // SOLDIER: drilled and precise, short sharp lunges, marches on the spot.
+  soldier: { lean: 0.92, lunge: 1.08, jump: 1.00, lap: 1.06, recoil: 0.96, taunt: 'march' }
+};
+
+// How each champion goes down and comes back. air: seconds thrown; fly/slide:
+// distance thrown and slid; lift: height of the throw; lie: how flat; flip/spin:
+// a backflip or a pirouette on the way down; front: lands face down; kip: springs
+// up; crawl: pace, distance and how far the chest lifts; rise: share of the
+// recovery window the stand-up takes (smaller is quicker).
+const TAU = Math.PI * 2;
+const KO = {
+  // Ogre: a felled tree. Slow topple, huge bounce, drags himself back, heavy rise.
+  giant:   { air: .62, fly: .30, slide: .16, lift: .12, lie: 1.0, heavy: true, bounce: 1.6, twist: .6, whip: .6, crawl: { rate: .85, dist: .26, prop: .34 }, rise: 1.0 },
+  // Wizard: spun round by the blast, robes flying, scoots back on his elbows.
+  wizard:  { air: .58, fly: .50, slide: .12, lift: .35, lie: .98, spin: true, bounce: 1.0, twist: 1.2, whip: 1.0, crawl: { rate: 1.25, dist: .30, prop: .42 }, rise: .9 },
+  // Knight: armour crashes down flat, slides, crawls back, rises shield-first.
+  warrior: { air: .52, fly: .42, slide: .24, lift: .22, lie: 1.0, heavy: true, bounce: 1.2, twist: .8, whip: .8, crawl: { rate: 1.05, dist: .28, prop: .38 }, rise: .95 },
+  // Spider: flips backwards through the hit, lands face down, scuttles on all
+  // fours and springs up.
+  captain: { air: .62, fly: .62, slide: .10, lift: .85, lie: .9, flip: true, front: true, bounce: .7, twist: .9, whip: 1.4, kip: true, crawl: { rate: 2.3, dist: .44, prop: .3 }, rise: .6 },
+  // Superhero: blasted through the air, skids face down, pushes up, kips to his feet.
+  spartan: { air: .66, fly: .78, slide: .30, lift: .60, lie: .95, front: true, bounce: .9, twist: .7, whip: 1.2, kip: true, crawl: { rate: 1.6, dist: .32, prop: .38 }, rise: .7 },
+  // God of war: falls like a statue, slams hard, claws back and rises slowly.
+  reaper:  { air: .5, fly: .34, slide: .14, lift: .1, lie: .96, heavy: true, bounce: 1.4, twist: .5, whip: .5, crawl: { rate: .9, dist: .24, prop: .34 }, rise: .95 },
+  // Zombie: pitches forward onto its face, drags itself along on its arms,
+  // then lurches upright as if nothing happened.
+  zombie:  { air: .55, fly: .30, slide: .18, lift: .12, lie: .95, front: true, heavy: true, bounce: .9, twist: 1.1, whip: .7, crawl: { rate: .7, dist: .20, prop: .26 }, rise: 1.0 },
+  // Soldier: blown off his feet, rolls with it, crawls to cover fast, back up drilled.
+  soldier: { air: .56, fly: .55, slide: .22, lift: .40, lie: 1.0, bounce: 1.0, twist: .8, whip: 1.0, crawl: { rate: 1.9, dist: .36, prop: .44 }, rise: .75 }
 };
 
 // ---- Skeleton control ---------------------------------------------------
@@ -111,10 +148,13 @@ function makeFall(c) {
   const legL = c.legL == null ? -.34 : c.legL;
   const legR = c.legR == null ? -.22 : c.legR;
   const knee = c.knee == null ? .45 : c.knee;
+  // Lying on the back, a knee bent further than its thigh is raised drives the
+  // foot down through the terrace: keep each shin at or above the floor line.
+  const kL = Math.min(knee, -legL * .9 + .04), kR = Math.min(knee * .7, -legR * .9 + .04);
   return { dur: 1.15, keys: [
     { t: 0, p: { armL: [-.9, 0, -sp * .7], armR: [-.9, 0, sp * .7], spineB: [-.22, 0, 0], head: [-.28, 0, 0] } },
-    { t: .5, p: { armL: [-1.9 - sp * .2, 0, -sp], armR: [-1.9 - sp * .2, 0, sp], foreL: [-.4, 0, 0], foreR: [-.3, 0, 0], spineB: [.16, 0, 0], head: [head, 0, 0], legL: [legL, 0, 0], legR: [legR, 0, 0], shinL: [knee, 0, 0], shinR: [knee * .7, 0, 0] } },
-    { t: 1, p: { armL: [-2.0 - sp * .15, 0, -sp * 1.05], armR: [-2.0 - sp * .15, 0, sp * 1.05], foreL: [-.35, 0, 0], foreR: [-.25, 0, 0], spineB: [.1, 0, 0], head: [head * 1.1, 0, 0], legL: [legL * .9, 0, 0], legR: [legR * .9, 0, 0], shinL: [knee * .9, 0, 0], shinR: [knee * .65, 0, 0] } }
+    { t: .5, p: { armL: [-1.9 - sp * .2, 0, -sp], armR: [-1.9 - sp * .2, 0, sp], foreL: [-.4, 0, 0], foreR: [-.3, 0, 0], spineB: [.16, 0, 0], head: [head, 0, 0], legL: [legL, 0, 0], legR: [legR, 0, 0], shinL: [kL, 0, 0], shinR: [kR, 0, 0] } },
+    { t: 1, p: { armL: [-2.0 - sp * .15, 0, -sp * 1.05], armR: [-2.0 - sp * .15, 0, sp * 1.05], foreL: [-.35, 0, 0], foreR: [-.25, 0, 0], spineB: [.1, 0, 0], head: [head * 1.1, 0, 0], legL: [legL * .9, 0, 0], legR: [legR * .9, 0, 0], shinL: [kL * .85, 0, 0], shinR: [kR * .85, 0, 0] } }
   ] };
 }
 
@@ -159,6 +199,21 @@ function makeGetup(c) {
     // Upright, carrying the last of the sway.
     { t: 1, p: { spineB: [.04, 0, 0], spineC: [0, 0, 0], head: [-.02, 0, 0], legL: [-.06, 0, 0], shinL: [.10, 0, 0], armL: [-.10, 0, -.12], armR: [-.10, 0, .12] } }
   ] };
+}
+
+// Crawling clear after a knockdown. Face down: hands and knees, opposite limbs
+// reaching together. On the back: propped on the elbows, heels digging in turn
+// to scoot the body away. One loop is two steps; the root adds the pulses.
+function makeCrawl(front) {
+  const pose = front
+    ? (a) => ({ spineB: [-.2, 0, 0], spineC: [-.12, 0, 0], head: [-.55, 0, 0],
+      armL: [-1.45 - .35 * a, 0, -.18], armR: [-1.45 + .35 * a, 0, .18], foreL: [-.25 + .2 * a, 0, 0], foreR: [-.25 - .2 * a, 0, 0],
+      legL: [-1.25 + .3 * a, 0, 0], legR: [-1.25 - .3 * a, 0, 0], shinL: [1.7, 0, 0], shinR: [1.7, 0, 0] })
+    : (a) => ({ spineB: [.38, 0, 0], spineC: [.2, 0, 0], head: [.32, 0, 0],
+      armL: [.55, 0, -.38], armR: [.55, 0, .38], foreL: [-1.25, 0, 0], foreR: [-1.25, 0, 0],
+      legL: [-.25 - .75 * Math.max(0, a), 0, 0], legR: [-.25 - .75 * Math.max(0, -a), 0, 0],
+      shinL: [.35 + 1.2 * Math.max(0, a), 0, 0], shinR: [.35 + 1.2 * Math.max(0, -a), 0, 0] });
+  return { dur: 2, loop: true, keys: [{ t: 0, p: pose(1) }, { t: .5, p: pose(-1) }, { t: 1, p: pose(1) }] };
 }
 
 // Deep coil: the anticipation beat. Everything sinks, the arms swing back, the
@@ -455,6 +510,7 @@ Object.keys(MOVES).forEach((id) => {
   const aux = AUX[id] || AUX.giant;
   MOVES[id].jump = makeJump(aux.jump);
   MOVES[id].getup = makeGetup(aux.getup);
+  MOVES[id].crawl = makeCrawl(!!(KO[id] || (id === 'superhero' ? KO.spartan : KO.warrior)).front);
   MOVES[id].run = makeRun(aux.run);
   // The crouch measured the shallowest beat on every champion, so the coil is
   // deepened: the extra depth now comes from the waist hinge in makeCrouch, which
@@ -529,9 +585,9 @@ const REACTIONS = {
     ] },
     fall: { dur: 1.5, keys: [
       { t: 0, p: { spineB: [-.20, .10, 0], armR: [-1.80, .30, .80], armL: [-.90, 0, -.60], legR: [.30, 0, 0], shinR: [.40, 0, 0] } },
-      { t: .40, p: { spineB: [.30, .20, 0], spineC: [.20, .30, 0], head: [.30, .20, 0], legL: [-.90, 0, 0], shinL: [1.50, 0, 0], legR: [.40, 0, 0], shinR: [1.10, 0, 0], armR: [-1.20, .20, 1.20], armL: [-.60, 0, -.90] } },
-      { t: .75, p: { spineB: [.20, .30, .40], head: [.20, .30, .30], legL: [-1.10, 0, 0], shinL: [1.60, 0, 0], legR: [.30, 0, 0], shinR: [.90, 0, 0], armR: [-.80, 0, 1.40] } },
-      { t: 1, p: { spineB: [.15, .40, .50], head: [.15, .30, .35], legL: [-1.15, 0, 0], shinL: [1.55, 0, 0], legR: [.25, 0, 0], shinR: [.85, 0, 0], armR: [-.60, 0, 1.50], armL: [-.40, 0, -.90] } }
+      { t: .40, p: { spineB: [.30, .20, 0], spineC: [.20, .30, 0], head: [.30, .20, 0], legL: [-.90, 0, 0], shinL: [1.50, 0, 0], legR: [-.45, 0, 0], shinR: [.42, 0, 0], armR: [-1.20, .20, 1.20], armL: [-.60, 0, -.90] } },
+      { t: .75, p: { spineB: [.20, .30, .40], head: [.20, .30, .30], legL: [-1.10, 0, 0], shinL: [1.60, 0, 0], legR: [-.55, 0, 0], shinR: [.48, 0, 0], armR: [-.80, 0, 1.40] } },
+      { t: 1, p: { spineB: [.15, .40, .50], head: [.15, .30, .35], legL: [-1.15, 0, 0], shinL: [1.55, 0, 0], legR: [-.6, 0, 0], shinR: [.5, 0, 0], armR: [-.60, 0, 1.50], armL: [-.40, 0, -.90] } }
     ] }
   },
   zombie: {
@@ -829,7 +885,9 @@ const FLAVOR = {
   warrior: { spineC_Y: .10, legL: -.06, shinL: .09, headY: .05 },
   captain: { spineB: .12, legL: -.10, shinL: .17, head: .05 },
   spartan: { spineB: -.07, armLZ: -.10, armRZ: .10, head: -.05 },
-  reaper:  { spineC_Y: .15, headY: .09, legR: -.06, spineB: .05 }
+  reaper:  { spineC_Y: .15, headY: .09, legR: -.06, spineB: .05 },
+  zombie:  { spineB: .14, head: .10, headY: -.08, armLZ: -.06, armRZ: .06 },
+  soldier: { spineC_Y: .06, legL: -.05, shinL: .08, head: -.03 }
 };
 function flavorMove(move, f) {
   if (!f) return move;
@@ -1402,11 +1460,59 @@ bindSignatures('reaper', [
   ['god-charge',     'shoulderBash', { power: 'phoenix', name: 'GOD CHARGE', side: 1, amp: 1.05 }]
 ]);
 
+bindPowers('zombie', [
+  ['shadow', P.headbutt, { name: 'GRAVE BITE' }],
+  ['earth', P.slam, { name: 'TOMB BREAKER' }],
+  ['frost', P.summon, { name: 'DEATH CHILL' }],
+  ['megapower', P.charge, { name: 'HORDE RUSH' }],
+  ['venom', P.pound, { name: 'ROT CLAW' }],
+]);
+bindPowers('soldier', [
+  ['thunder', P.point, { name: 'RAIL SHOT' }],
+  ['fire', P.blast, { name: 'NAPALM BURST' }],
+  ['plasma', P.spear, { name: 'PLASMA LANCE' }],
+  ['megapower', P.roundhouse, { name: 'OVERDRIVE' }],
+  ['venom', P.barrier, { name: 'TOXIN SHIELD' }],
+]);
+
+// ZOMBIE — claws, bites, grabs and stomps; nothing graceful, all weight.
+bindSignatures('zombie', [
+  ['grave-grab',    'grabThrow',    { power: 'shadow', name: 'GRAVE GRAB', side: 1, amp: 1.0 }],
+  ['night-maul',    'hammer',       { power: 'shadow', name: 'NIGHT MAUL', side: -1, amp: 1.05 }],
+  ['ghoul-butt',    'headbutt',     { power: 'shadow', name: 'GHOUL HEADBUTT', amp: 1.05 }],
+  ['tomb-stomp',    'stompShock',   { power: 'earth',  name: 'TOMB STOMP', side: 1, amp: 1.1 }],
+  ['crypt-pound',   'groundPound',  { power: 'earth',  name: 'CRYPT POUND', amp: 1.1 }],
+  ['bone-bash',     'shoulderBash', { power: 'earth',  name: 'BONE BASH', side: 1, amp: 1.05 }],
+  ['death-howl',    'roar',         { power: 'frost',  name: 'DEATH HOWL', amp: 1.1 }],
+  ['cold-claw',     'hook',         { power: 'frost',  name: 'COLD CLAW', side: -1, amp: 1.05 }],
+  ['frozen-swipe',  'lariat',       { power: 'frost',  name: 'FROZEN SWIPE', side: 1, amp: 1.05 }],
+  ['rot-claw',      'backfist',     { power: 'venom',  name: 'ROT CLAW', side: 1, amp: 1.0 }],
+  ['plague-knee',   'knee',         { power: 'venom',  name: 'PLAGUE KNEE', side: -1, amp: 1.0 }],
+  ['infect-slam',   'doublePalm',   { power: 'venom',  name: 'INFECT SLAM', amp: 1.05 }]
+]);
+
+// SOLDIER — combat drills: tight strikes, a commando kick, and the cyber arm
+// that channels his weapons tech.
+bindSignatures('soldier', [
+  ['rail-jab',      'jab',          { power: 'thunder', name: 'RAIL JAB', side: 1, amp: 1.0 }],
+  ['shock-cross',   'cross',        { power: 'thunder', name: 'SHOCK CROSS', side: 1, amp: 1.05 }],
+  ['emp-palm',      'castBeam',     { power: 'thunder', name: 'EMP BLAST', amp: 1.05 }],
+  ['napalm-kick',   'sideKick',     { power: 'fire',    name: 'NAPALM KICK', side: 1, amp: 1.05 }],
+  ['flare-upper',   'uppercut',     { power: 'fire',    name: 'FLARE UPPER', side: -1, amp: 1.05 }],
+  ['blast-elbow',   'elbow',        { power: 'fire',    name: 'BLAST ELBOW', side: 1, amp: 1.0 }],
+  ['plasma-lance',  'dashSlash',    { power: 'plasma',  name: 'PLASMA LANCE', side: 1, amp: 1.05 }],
+  ['ion-kick',      'frontKick',    { power: 'plasma',  name: 'ION KICK', side: 1, amp: 1.05 }],
+  ['cyber-hook',    'hook',         { power: 'plasma',  name: 'CYBER HOOK', side: 1, amp: 1.05 }],
+  ['toxin-guard',   'guardBrace',   { power: 'venom',   name: 'TOXIN GUARD', amp: 1.0 }],
+  ['commando-sweep','sweep',        { power: 'venom',   name: 'COMMANDO SWEEP', side: 1, amp: 1.05 }],
+  ['breach-kick',   'roundhouse',   { power: 'venom',   name: 'BREACH KICK', side: -1, amp: 1.05 }]
+]);
+
 // Which bone choreography an animation pose maps to.
 const POSE_MOVE = {
   charge: 'charge', thrust: 'attack', strike: 'attack', clash: 'clash',
   hurt: 'hurt', recoil: 'hurt', fall: 'fall', down: 'fall',
-  getup: 'getup', jump: 'jump', run: 'run', celebrate: 'win',
+  getup: 'getup', crawl: 'crawl', jump: 'jump', run: 'run', celebrate: 'win',
   crouch: 'crouch', fly: 'fly'
 };
 
@@ -1835,8 +1941,8 @@ function buildBrute() {
   // A plain fetch keeps the download abortable: clicking through champions used
   // to leave every previous model downloading in parallel, so on a slow link the
   // one you actually wanted arrived last.
-  async function fetchGlb(url, signal) {
-    const res = await fetch(url, { signal, credentials: 'same-origin', priority: 'high' });
+  async function fetchGlb(url, signal, low) {
+    const res = await fetch(url, { signal, credentials: 'same-origin', priority: low ? 'low' : 'high' });
     if (!res.ok) throw new Error('HTTP ' + res.status + ' loading ' + url);
     const total = Number(res.headers.get('content-length') || 0);
     const reader = res.body.getReader();
@@ -1891,7 +1997,7 @@ function buildBrute() {
     return { height: Math.max(boxH, .001), minY: box.min.y, ...centre };
   }
 
-  function loadCharacter(id) {
+  function loadCharacter(id, low) {
     const spec = CHAR_FILES[id] || CHAR_FILES.warrior;
     if (assets.has(id)) return assets.get(id);
     if (spec.build) {
@@ -1909,11 +2015,25 @@ function buildBrute() {
     }
     const ctrl = new AbortController();
     controllers.set(id, ctrl);
-    const job = fetchGlb(spec.url, ctrl.signal)
-      .then((buffer) => loader.parseAsync(buffer, ''))
+    const job = fetchGlb(spec.url, ctrl.signal, low)
+      .then((buffer) => {
+        // Downloaded: from here the asset is kept even if another champion is
+        // picked, so switching back never downloads it a second time.
+        controllers.delete(id);
+        return loader.parseAsync(buffer, '');
+      })
       .then(async (gltf) => {
         const model = gltf.scene;
         const maxAniso = renderer.capabilities.getMaxAnisotropy();
+        // Upload every texture to the GPU now, while the page is still loading,
+        // instead of on the first frame the champion is drawn (that was a hitch).
+        const seenTex = new Set();
+        model.traverse((o) => {
+          if (!o.isMesh || !o.material) return;
+          (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+            for (const k in m) { const t = m[k]; if (t && t.isTexture && !seenTex.has(t)) { seenTex.add(t); try { renderer.initTexture(t); } catch (_) {} } }
+          });
+        });
         model.traverse((o) => {
           if (!o.isMesh) return;
           // Skinned bounds are computed from the bind pose, so a big attack pose
@@ -2250,7 +2370,7 @@ function buildBrute() {
     const move = sigMove || powerMove || (kind && lib[kind] && !(kind === 'run' && !f.restOnly) ? lib[kind] : null);
     if (move) {
       const raw = f.moveT / move.dur;
-      const u = (kind === 'win' || kind === 'run') ? raw % 1 : clamp(raw, 0, 1);
+      const u = (kind === 'win' || kind === 'run' || kind === 'crawl') ? raw % 1 : clamp(raw, 0, 1);
       // Half-strength on the champions whose clip is already acting the pose;
       // all of a power action is the rig's, so it plays at full weight.
       const blend = (sigMove || powerMove) ? 1 : (!f.restOnly && f.action && CLIP_BLEND_POSES.has(pose) ? .78 : 1);
@@ -2360,6 +2480,7 @@ function buildBrute() {
     fall:      { lean: -.15, sink: -.05,  yaw: -.06, roll: .10 },
     down:      { lean: -.10, sink: -.07,  yaw: -.04, roll: .04 },
     getup:     { lean: .12,  sink: -.05,  yaw: 0,    roll: 0 },
+    crawl:     { lean: .08,  sink: -.06,  yaw: 0,    roll: .05 },
     run:       { lean: .12,  sink: 0,     yaw: 0,    roll: 0 },
     win:       { lean: -.11, sink: 0,     yaw: .30,  roll: 0 },
     celebrate: { lean: -.11, sink: 0,     yaw: .30,  roll: 0 }
@@ -2416,7 +2537,7 @@ function buildBrute() {
     return hit;
   }
   function attachProps(f) {
-    if (f.charId === 'soldier') {
+    if (f.charId === 'soldier' && false) { // rifle retired: the cyber arm channels his powers
       // The rifle is parented to the fighter root (world-sized) and then glued
       // to the right hand every frame, so no bone-space surprises.
       const hand = findBone(f.model, [/right.*hand/i, /hand.*r\b/i, /hand_r/i]);
@@ -2685,8 +2806,27 @@ function buildBrute() {
     const roles = ids.length > 2 ? [[1, 0, 1], [1, 1, 1], [-1, 0, 1], [-1, 1, 1]] : [[1, 0], [-1, 0]];
     ids.forEach((id, i) => { fighters[i] = makeFighter(i, id, loaded[i], roles[i]); });
     resize();
+    // Build every shader before the first frame so the champions appear smoothly.
+    try { renderer.compile(scene, camera); } catch (_) { /* compiled on first draw instead */ }
     window.gsh3dReady = true;
     window.gsh3dProgress = 1;
+    prefetchOthers();
+  }
+  // Once the chosen fighters are on screen, quietly download the rest one at a
+  // time, so picking any other champion later is instant.
+  let prefetching = false;
+  function prefetchOthers() {
+    if (prefetching) return;
+    prefetching = true;
+    const queue = Object.keys(CHAR_FILES).filter((id) => !CHAR_FILES[id].build && !assets.has(id));
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 400));
+    const next = () => {
+      const id = queue.shift();
+      if (!id) { prefetching = false; return; }
+      if (assets.has(id)) { next(); return; }
+      idle(() => loadCharacter(id, true).catch(() => {}).then(() => setTimeout(next, 150)), { timeout: 2500 });
+    };
+    setTimeout(next, 1200);
   }
   async function refreshAll() {
     const ids = currentIds();
@@ -3039,7 +3179,7 @@ function buildBrute() {
       if (victory) {
         if (!fighters[0].wasVictory) fighters.forEach((f) => { f.victoryAt = elapsed; f.wasVictory = true; });
       } else if (fighters[0].wasVictory) {
-        fighters.forEach((f) => { f.wasVictory = false; });
+        fighters.forEach((f) => { f.wasVictory = false; f.vDown = false; });
       }
 
       fighters.forEach((f, i) => {
@@ -3053,7 +3193,7 @@ function buildBrute() {
         // knockdown frozen at that instant, so the collapse can be judged beat by
         // beat without waiting for a match. Set it to null to hand control back.
         const q = demoFall === null ? qState : Object.assign({}, qState, {
-          fallMax: 4.2, fall: Math.max(.01, 4.2 - demoFall)
+          fallMax: (qState.fallMax || 3.95), fall: Math.max(.01, (qState.fallMax || 3.95) - demoFall)
         });
         const toward = f.toward;
         const sig = STYLES[f.charId] || STYLES[modelOf(f.charId)] || STYLES.warrior;
@@ -3104,94 +3244,126 @@ function buildBrute() {
           }
         } else if (victory) {
           const vt = Math.max(0, elapsed - (f.victoryAt || elapsed));
-          const kd = ease(clamp(vt / .85, 0, 1));
+          // A champion already on the floor from the final blow stays there.
+          if (f.pose === 'fall' || f.pose === 'crawl') f.vDown = true;
+          const kd = f.vDown ? 1 : ease(clamp(vt / .85, 0, 1));
+          const koV = KO[f.modelId] || KO.warrior;
           pose = 'down';
           y = .03 + .02 * kd;
-          // Thrown away from the winner, laid out flat on his own back — the pitch
-          // is body-local, so both champions fall the same direction relative to
-          // the way they were facing.
-          x -= toward * .62 * kd;
-          rx = -1.12 * kd;
+          // Thrown away from the winner and laid out — on the back, or face down
+          // for the champions who land that way.
+          x -= toward * (f.vDown ? .26 + koV.fly + koV.slide : .62) * kd;
+          rx = (f.vDown ? (koV.front ? 1.36 : -1.4) : -1.12) * kd;
           if (kd >= 1) rx += Math.sin(elapsed * 1.3) * .012;
         } else if ((q.fall || 0) > .02) {
-          // Full knockdown arc: stagger → fall → lie still → stand back up.
-          const since = Math.max(0, (q.fallMax || 2.6) - (q.fall || 0));
-          const riseStart = FT.riseStart, riseEnd = FT.riseEnd;
+          // Full knockdown, acted per champion: the hit jolts the body, it is
+          // thrown (a heavy topple, a spinning fall, a backflip, a flight across
+          // the terrace), slams and slides, lies stunned, crawls clear, and gets
+          // back up in its own way. Clocked by the page's fall timer so the limb
+          // tracks never drift from the body's arc.
+          const ko = KO[f.modelId] || KO[f.charId] || KO.warrior;
+          const since = Math.max(0, (q.fallMax || state.fallMax || 3.95) - (q.fall || 0));
+          const lieEnd = FT.lieEnd || (FT.riseStart - .9), riseStart = FT.riseStart, riseEnd = FT.riseEnd;
+          const face = ko.front ? 1 : -1;            // -1 lands on the back, +1 face down
+          const LIE = 1.44 * ko.lie;
+          const H = f.bodyH || 2.9;
           if (since < FT.stagger) {
+            // The blow lands: a hard snap backwards, then the knees start to go.
             pose = 'hurt';
-            const amt = (1 - since / FT.stagger) * sig.recoil;
-            x -= toward * (.12 + .18 * amt); y = Math.sin(elapsed * 46) * .014 * amt;
-            rz = toward * .16 * amt; ry = f.baseRot - toward * .12 * amt;
-          } else if (since < riseStart) {
-            // A human collapse, in the order it happens: the knees give out, the
-            // body topples under gravity (not at a constant rate), the back slams
-            // the terrace, bounces once on the shoulders and then lies still with
-            // the chest moving. The root pitches backwards so the body lands away
-            // from the camera instead of tipping over like a plank.
-            // Timed in real seconds, not as slices of the window: a body is over
-            // its heels in a quarter of a second and its back is on the floor at
-            // about six tenths. The rest of the window is a body lying still.
+            const u = since / FT.stagger;
+            const snap = Math.sin(clamp(u / .35, 0, 1) * Math.PI * .5);
+            const amt = sig.recoil;
+            x -= toward * (.10 + .26 * snap) * amt;
+            y = Math.sin(u * Math.PI) * .05 * ko.lift * 2 + Math.sin(elapsed * 46) * .012 * (1 - u);
+            rz = toward * .2 * snap * amt * ko.twist;
+            rx = -.22 * snap * ko.whip;
+            ry = f.baseRot - toward * .18 * snap * amt;
+          } else if (since < lieEnd) {
             const t = since - FT.stagger;
-            const buckle = ease(clamp(t / .18, 0, 1));
-            const topple = Math.pow(clamp((t - .14) / .58, 0, 1), 2);
-            const impact = clamp((t - .68) / .16, 0, 1);
-            const rest = clamp((t - .86) / .34, 0, 1);
-            const LIE = 1.44;
+            const air = ko.air;                      // seconds in the air
+            const g = Math.pow(clamp(t / air, 0, 1), ko.heavy ? 2.2 : 1.6);
+            const arc = Math.sin(clamp(t / air, 0, 1) * Math.PI);
+            const impact = clamp((t - air) / .2, 0, 1);
+            const slide = ease(clamp((t - air) / .45, 0, 1));
+            const rest = clamp((t - air - .25) / .4, 0, 1);
             pose = 'fall';
             fallClock = t;
-            // The authored limb track is 1.5–1.7 s long and the body is down in
-            // under 0.7 s, so the track is mapped onto the same 0.95 s beat.
-            if (f.fallDur == null) f.fallDur = ((MOVES[f.modelId] || MOVES.warrior).fall || {}).dur || 1.6;
-            fallRate = f.fallDur / 1.05;
-            // The soles still carry the body while the knees fold and only leave
-            // the floor once the body is past its balance point.
-            f.fallTopple = topple;
-
-            // 1. Knees buckle: the body drops and rocks back onto the heels.
-            const bk = ease(buckle);
-            y = -.03 * bk;
-            x -= toward * .12 * bk;
-
-            // 2. Topple straight over his own heels. The pitch stays in the
-            // fighter's frame (root uses YXZ), so no sideways roll and no yaw
-            // twist: he goes down on his back, away from the rival. Gravity is
-            // squared, so the last third of the arc is fast.
-            const g = topple;
-            rx = -LIE * g;
-            x -= toward * (.58 * g);
-            y += .015 * g;
-
-            // 3. Impact and one bounce on the shoulders; the limbs keep travelling.
+            if (f.fallDur == null) f.fallDur = ((MOVES[f.modelId] || MOVES.warrior).fall || {}).dur || 1.15;
+            fallRate = f.fallDur / Math.max(.5, air + .2);
+            f.fallTopple = clamp(t / (air * .6), 0, 1);
+            // Thrown away from the rival and up, then down onto the terrace.
+            x -= toward * (.26 + ko.fly * g + ko.slide * slide);
+            y = arc * ko.lift * H * .18 - .02 * (1 - g) * (t < .15 ? 1 : 0);
+            rx = face * LIE * g;
+            // Signature flourishes in the air.
+            if (ko.flip) {
+              // Backflip about the hips, not the heels, so the head clears the floor.
+              const fa = TAU * ease(clamp(t / air, 0, 1));
+              rx -= fa;
+              y += H * .5 * (1 - Math.cos(fa));
+            }
+            if (ko.spin) ry = f.baseRot + toward * TAU * ease(clamp(t / air, 0, 1)); // pirouette fall
+            else ry = f.baseRot - toward * .1 * (1 - g);
+            rz = toward * .12 * arc * ko.twist;
             if (impact > 0) {
-              const hit = Math.sin(impact * Math.PI) * (1 - impact * .45);
-              rx = -LIE - .09 * hit;
-              y += .05 * hit;
-              x -= toward * .05 * hit;
+              // Slam: one bounce off the shoulders (or chest), bigger for the heavies.
+              const hit = Math.sin(impact * Math.PI) * (1 - impact * .4);
+              rx = face * (LIE + .1 * hit * ko.bounce);
+              if (ko.flip) rx -= TAU;
+              if (ko.spin) ry = f.baseRot + toward * TAU;
+              y = .07 * hit * ko.bounce;
             }
-            // 4. Lying flat, breathing, the body settling the last few millimetres.
             if (rest > 0) {
-              rx = -(LIE + .07) + Math.sin(elapsed * 1.55 + f.seed) * .014 * rest;
-              y = .010;
-              rz = Math.sin(elapsed * 1.05 + f.seed) * .008 * rest;
-              x -= toward * .06 * rest;
+              // Stunned on the floor: chest heaving, a small twitch.
+              rx += face * Math.sin(elapsed * 1.6 + f.seed) * .016 * rest;
+              rz = Math.sin(elapsed * 1.1 + f.seed) * .02 * rest;
+              y = .012;
             }
+          } else if (since < riseStart) {
+            // Crawl clear of the rival before trying to stand: on the elbows
+            // scooting backwards, or on hands and knees, at the champion's pace.
+            pose = 'crawl';
+            const t = since - lieEnd, win = Math.max(.3, riseStart - lieEnd);
+            fallClock = t; fallRate = ko.crawl.rate;
+            f.fallTopple = 1;
+            const ease0 = ease(clamp(t / .3, 0, 1));
+            const steps = t * ko.crawl.rate;
+            const stepPhase = steps % 1;
+            const prog = (Math.floor(steps) + ease(stepPhase)) / Math.max(1, win * ko.crawl.rate);
+            const bob = Math.sin(stepPhase * Math.PI);
+            const prop = ko.crawl.prop;               // how far the chest lifts off the floor
+            x -= toward * (.26 + ko.fly + ko.slide + ko.crawl.dist * prog);
+            rx = face * (LIE - prop * ease0) + face * bob * .04;
+            if (ko.flip) rx -= TAU;
+            ry = (ko.spin ? f.baseRot + toward * TAU : f.baseRot) + Math.sin(steps * Math.PI) * .08;
+            rz = Math.sin(steps * Math.PI) * .06 * ko.twist;
+            y = .04 * ease0 + bob * .03;
           } else {
-            // Getting up the way people do: roll to a hip, plant the hands, push
-            // the hips over the front knee, bring the hands off the floor and only
-            // then straighten — with a pause at each beat instead of one long ease.
-            const u = clamp((since - riseStart) / Math.max(.2, riseEnd - riseStart), 0, 1);
+            // Up again: plant, push, hips over the front knee, stand — the heavy
+            // ones in slow beats, the acrobats spring straight up.
+            const span = Math.max(.2, (riseEnd - riseStart) * ko.rise);
+            const u = clamp((since - riseStart) / span, 0, 1);
             pose = 'getup';
-            fallClock = since - riseStart;
+            fallClock = (since - riseStart) / ko.rise;
             fallRate = 1;
             f.fallTopple = 0;
-            const LIE = 1.44;
-            const roll = knot(u, [0, .18, .44, .70, .88, 1], [LIE, 1.24, .78, .30, -.04, 0]);
+            const from = LIE - ko.crawl.prop;
+            const roll = knot(u, [0, .2, .45, .7, .88, 1], [from, from * .86, from * .55, from * .22, -.03, 0]);
             const push = Math.sin(clamp(u / .62, 0, 1) * Math.PI);
-            rx = -roll;
-            y = push * .055 - (1 - ease(u)) * .01;
-            x -= toward * .20 * (1 - knot(u, [0, .5, 1], [1, .52, 0]));
+            rx = face * roll;
+            if (ko.flip) rx -= TAU;
+            const spring = ko.kip ? Math.sin(clamp((u - .25) / .6, 0, 1) * Math.PI) * H * .12 : 0;
+            y = push * .055 + spring - (1 - ease(u)) * .01;
+            x -= toward * (.26 + ko.fly + ko.slide + ko.crawl.dist) * (1 - ease(clamp((u - .2) / .8, 0, 1)) * .55);
             rz = toward * .06 * (1 - knot(u, [0, .45, 1], [1, .48, 0]));
-            ry = f.baseRot - toward * .06 * (1 - ease(u));
+            ry = (ko.spin ? f.baseRot + toward * TAU : f.baseRot) - toward * .06 * (1 - ease(u));
+            if (u >= 1) {
+              // Back on the feet: shake it off and square up again.
+              const after = since - riseStart - span;
+              const sh = Math.exp(-after * 3) * Math.sin(after * 14);
+              rz += sh * .05; y += Math.abs(sh) * .02;
+              pose = 'idle';
+            }
           }
         } else if ((q.hurt || 0) > .02) {
           pose = 'hurt';
@@ -3293,7 +3465,7 @@ function buildBrute() {
           // the champion folded into a crouch and hung in the air while the root
           // was already tipping him over. An empty clip leaves the bind pose as
           // the base, which is the only pose the authored fall can rely on.
-          else if (pose === 'fall' || pose === 'down') setStill(f);
+          else if (pose === 'fall' || pose === 'down' || pose === 'crawl') setStill(f);
           else if (pose === 'getup') setPose(f, f.idle || f.walk, f.idle ? null : .22);
           else if (pose === 'recoil') setAction(f, f.hit, .55);
           else if (pose === 'run') setPose(f, f.run || f.walk, null);
@@ -3310,6 +3482,13 @@ function buildBrute() {
         x = clamp(x, -8, 8);
         // Ease the placed root so phase changes never snap the whole fighter.
         const kRoot = 1 - Math.exp(-adt * 13);
+        // Flips and pirouettes end a full turn away from where they started:
+        // keep the eased angles within half a turn of the target so the body
+        // never unwinds backwards afterwards.
+        while (ry - f.sRy > Math.PI) f.sRy += TAU;
+        while (f.sRy - ry > Math.PI) f.sRy -= TAU;
+        while (rx - f.sRx > Math.PI) f.sRx += TAU;
+        while (f.sRx - rx > Math.PI) f.sRx -= TAU;
         f.sX += (x - f.sX) * kRoot;
         f.sY += (y - f.sY) * kRoot;
         f.sRz += (rz - f.sRz) * kRoot;

@@ -337,7 +337,7 @@
   .power-slot-btn .slot-index,.slot-reel-card .slot-index{position:absolute;top:2px;left:4px;z-index:2;font:900 8px/1 Orbitron,Inter,sans-serif;color:#2b6a95;background:rgba(255,255,255,.84);border-radius:4px;padding:1px 3px;box-shadow:0 1px 2px rgba(9,38,64,.18)}
   .power-slot-btn.has-art.selected-power{box-shadow:0 0 20px var(--selected-power),inset 0 0 0 2px #fff!important}
   /* ---------- Character picker ---------- */
-  .char-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .char-pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
   .char-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:5px 4px;border-radius:10px;border:1px solid #c9dced;background:linear-gradient(180deg,#fff,#eef6ff);font:900 9px/1.1 Orbitron,Inter,sans-serif;letter-spacing:.06em;color:#173d5d;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
   .char-btn .char-emoji{font-size:15px;line-height:1}
   .char-btn .char-tag{font:700 6.5px/1 Inter,sans-serif;letter-spacing:.12em;color:#7b9ab5}
@@ -937,8 +937,9 @@
     };
     POWER_ARSENAL.forEach((power) => { power.art = POWER_ART[power.id] || null; });
 
-    // Six selectable warriors — six different bodies: the ogre GIANT, the WIZARD,
-    // the plate-knight WARRIOR, the knight CAPTAIN, the SPARTAN, and the REAPER,
+    // Eight selectable warriors — eight different bodies: the ogre GIANT, the WIZARD,
+    // the plate-knight WARRIOR, the knight CAPTAIN, the SPARTAN, the REAPER,
+    // the shambling ZOMBIE and the cyber-armed SOLDIER,
     // who is modelled and rigged in code (arena-3d.js) like the rest of the cast.
     // Ids match the 3D layer's character keys one to one.
     // Every fighter carries five powers: four elemental techs plus the fixed
@@ -974,6 +975,16 @@
         id: 'reaper', name: 'KRATOS', tag: 'GOD OF WAR', emoji: '\u{1FA93}', suitId: 'volt', accent: '#dc2626',
         powers: ['shadow', 'venom', 'fire', 'megapower', 'phoenix'],
         style: { lean: 0.96, lunge: 1.14, jump: 0.94, lap: 1.02, recoil: 0.90, taunt: 'roar' }
+      },
+      {
+        id: 'zombie', name: 'ZOMBIE', tag: 'UNDEAD', emoji: '\u{1F9DF}', suitId: 'hex', accent: '#65a30d',
+        powers: ['shadow', 'earth', 'frost', 'megapower', 'venom'],
+        style: { lean: 1.10, lunge: 0.86, jump: 0.70, lap: 0.80, recoil: 0.80, taunt: 'lurch' }
+      },
+      {
+        id: 'soldier', name: 'SOLDIER', tag: 'COMMANDO', emoji: '\u{1FA96}', suitId: 'ember', accent: '#f97316',
+        powers: ['thunder', 'fire', 'plasma', 'megapower', 'venom'],
+        style: { lean: 0.92, lunge: 1.08, jump: 1.00, lap: 1.06, recoil: 0.96, taunt: 'march' }
       }
     ];
     const CHARACTER_MAP = new Map(CHARACTERS.map(c => [c.id, c]));
@@ -1190,10 +1201,10 @@ const p1NameInput = document.getElementById('p1NameInput');
     const HITSTOP_BLOW = 0.22;
     const SURGE_TIME = 0.34;
     const DRAW_TIME = 0.95;
-    const AFTERMATH_TIME = 3.5;
-    const FALL_DURATION = 3.32;
-    // stagger → topple/impact → lying still → five-beat push-up recovery.
-    const FALL_TIMINGS = { stagger: .45, riseStart: 2.05, riseEnd: 3.0 };
+    const AFTERMATH_TIME = 4.15;
+    const FALL_DURATION = 3.95;
+    // hit jolt → thrown/topple + slam → stunned → crawl clear → stand back up.
+    const FALL_TIMINGS = { stagger: .32, lieEnd: 1.72, riseStart: 2.62, riseEnd: 3.62 };
 
     let vfxParticles = [];
     let shockRings = [];
@@ -3618,6 +3629,10 @@ const p1NameInput = document.getElementById('p1NameInput');
           const rows=getFighterScreenAnchors(w,h);
           const victim=game.clash.winnerSide===1?rows.p2:rows.p1;
           spawnImpactBurst(victim.x,victim.y,a); spawnImpactBurst(victim.x,victim.y,b);
+          if (window.ArenaFX) {
+            const winPw = game.clash.winnerSide === 1 ? a : game.clash.winnerSide === 2 ? b : null;
+            if (winPw) window.ArenaFX.impact(victim.x, victim.y, winPw, game.clash.outcomeKind === 'mega');
+          }
           const outcomeKind = game.clash.outcomeKind || 'clash';
           const clashDamage = game.clash.damage || 0;
           let damageToP1=0, damageToP2=0;
@@ -3675,7 +3690,13 @@ const p1NameInput = document.getElementById('p1NameInput');
           const beamFade = Math.max(0, 1 - game.clash.timer / 0.42);
           game.clash.p1Reach = beamFade;
           game.clash.p2Reach = beamFade;
-          if (game.clash.timer >= AFTERMATH_TIME) {
+          // Never cut a knockdown short: the next round waits until every
+          // fallen champion is back on their feet.
+          const stillDown = FIGHTER_KEYS.some((k) => game[k] && game[k].fallTimer > .05);
+          // The finishing blow: the loser stays down and the match ends once
+          // the body has hit the floor, instead of standing up to fall again.
+          const lethal = game.p1.power <= 0 || game.p2.power <= 0;
+          if ((lethal && game.clash.timer >= FALL_TIMINGS.lieEnd + .25) || (game.clash.timer >= AFTERMATH_TIME && !stillDown)) {
             if (game.p1.power <= 0) {
               finishMatch(2);
             } else if (game.p2.power <= 0) {
@@ -3809,19 +3830,22 @@ const p1NameInput = document.getElementById('p1NameInput');
       if (!w || !h) return;
 
       ctx.save();
+      let shakeX = 0, shakeY = 0;
       if (game.shake > 0.2) {
         // A continuous wobble instead of a fresh random jolt every frame: the
         // camera keeps moving smoothly through the hit and settles without the
         // frame-to-frame flicker the old per-frame random offsets gave it.
         const t = game.time;
         const amp = game.shake * .55;
-        ctx.translate(
-          (Math.sin(t * 46.3) * .62 + Math.sin(t * 93.7) * .38) * amp,
-          (Math.cos(t * 54.1) * .6 + Math.sin(t * 78.9) * .4) * amp
-        );
+        shakeX = (Math.sin(t * 46.3) * .62 + Math.sin(t * 93.7) * .38) * amp;
+        shakeY = (Math.cos(t * 54.1) * .6 + Math.sin(t * 78.9) * .4) * amp;
+        ctx.translate(shakeX, shakeY);
       } else {
         game.shake = 0;
       }
+      // Elemental effects paint on an overlay in front of the 3D champions.
+      const FXL = window.ArenaFX || null;
+      const fx = FXL ? FXL.begin(w, h, battleCanvas._dpr || 1, shakeX, shakeY, QUALITY.tier, game.hitStop > 0) : null;
 
       ctx.save(); ctx.filter = 'none'; renderSkyTerraceArena(ctx, w, h); ctx.restore();
 
@@ -3871,7 +3895,9 @@ const p1NameInput = document.getElementById('p1NameInput');
           const charge = Math.max(0, Math.min(1, game.clash.timer / (CHARGE_TIME * .95)));
           casters.forEach(({ key, a, side }) => {
             const pw = game[key].pickedPower;
-            if (pw) drawChargeOrb(ctx, a.x, a.y, pw, game.time, charge, side === 1 ? 1 : -1);
+            if (!pw) return;
+            if (fx) FXL.charge(fx, a.x, a.y, pw, game.time, charge, side === 1 ? 1 : -1);
+            else drawChargeOrb(ctx, a.x, a.y, pw, game.time, charge, side === 1 ? 1 : -1);
           });
         } else {
           // Both powers leave the hands and travel to meet dead centre.
@@ -3883,6 +3909,13 @@ const p1NameInput = document.getElementById('p1NameInput');
             const dir = clashMid.x >= a.x ? 1 : -1;
             const span = Math.abs(clashMid.x - a.x);
             const endX = a.x + dir * span * reach;
+            if (fx) {
+              // The element pours out of the fist as its own material (flame,
+              // water, lightning, ice, rock...) with the power still burning in the hand.
+              FXL.stream(fx, a.x, endX, a.y, pw, game.time);
+              FXL.charge(fx, a.x, a.y, pw, game.time, .62 * Math.min(1, reach + .3), dir);
+              return;
+            }
             drawPowerBeam(ctx, a.x, endX, a.y, pw, game.time);
             // The element stays in the champion's own hands and grows there:
             // nothing flies across the terrace. Only the energy stream reaches
@@ -3924,7 +3957,9 @@ const p1NameInput = document.getElementById('p1NameInput');
           radius = base * .14 * (1 - s);
           alpha = Math.max(0, .4 * (1 - s));
         }
-        if (radius > 2 && alpha > .02) {
+        if (fx && radius > 2 && alpha > .02) {
+          FXL.clash(fx, cx, cy, lead, trail, radius, alpha, t, game.phase);
+        } else if (radius > 2 && alpha > .02) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = alpha;
@@ -3964,7 +3999,8 @@ const p1NameInput = document.getElementById('p1NameInput');
         }
       }
 
-      updateAndDrawVFX(ctx);
+      updateAndDrawVFX(fx || ctx);
+      if (fx) FXL.finish(fx);
       ctx.restore();
     }
 
@@ -4151,6 +4187,7 @@ const p1NameInput = document.getElementById('p1NameInput');
       if (game.phase !== 'PICKING') return true;
       if (game.shake > 0.2) return true;
       if (shockRings.length || vfxParticles.length) return true;
+      if (window.ArenaFX && window.ArenaFX.busy()) return true;
       return false;
     }
 
@@ -4316,6 +4353,7 @@ const p1NameInput = document.getElementById('p1NameInput');
     requestAnimationFrame(mainLoop);
   </script>
 
+<script src="/arena-fx.js"></script>
 <script type="module" src="/arena-3d.js"></script>
 </body>
 </html>

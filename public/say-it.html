@@ -177,7 +177,8 @@ button{font:inherit;cursor:pointer;color:inherit}
 #play.has-3d .word-line:before{content:"";position:absolute;left:50%;bottom:-4px;width:min(560px,86vw);height:150px;transform:translate(-50%,0);z-index:-1;pointer-events:none;
   background:radial-gradient(ellipse at 50% 82%,#0626176b 0%,#0626173d 46%,transparent 76%);filter:blur(8px)}
 .word{font-size:clamp(28px,4.8vw,44px);font-weight:900;letter-spacing:-1.4px;line-height:1;color:#12303f;transition:color .3s ease}
-#play.has-3d .word{font-size:clamp(34px,6vw,58px);color:#fffdf6;text-shadow:0 2px 0 #0b3a2357,0 14px 34px #072c1a99}
+#play.has-3d .answer-line.hidden{min-height:0;height:0;margin:0}
+#play.has-3d .word{font-size:clamp(30px,5vw,50px);color:#fffdf6;text-shadow:0 2px 0 #0b3a2357,0 14px 34px #072c1a99}
 #play.has-3d .word-sub{color:#eafff4;text-shadow:0 1px 8px #072c1aaa;letter-spacing:2.6px}
 #play.has-3d .answer-line span{color:#c8ffe9;text-shadow:0 2px 0 #0b3a2370,0 0 34px #0f8f6f88}
 #play.has-3d .reveal{color:#f2fff9;text-shadow:0 1px 8px #072c1aaa}
@@ -318,14 +319,6 @@ button{font:inherit;cursor:pointer;color:inherit}
 #play[data-sec=colours] .tilt{animation:idle3d 5.6s ease-in-out infinite reverse}
 @keyframes idle3d{0%,100%{transform:perspective(900px) rotateY(-7deg) translateY(0)}50%{transform:perspective(900px) rotateY(7deg) translateY(-1.6%)}}
 .art-wrap{transition:width .3s var(--spring),height .3s var(--spring)}
-.art-wrap.has-photo{
-  width:clamp(220px,44vh,400px);height:clamp(220px,44vh,400px);padding:0;border-radius:30px;overflow:hidden;
-  background:radial-gradient(120% 120% at 34% 12%,#ffffff,#f4f9ff);
-  box-shadow:0 26px 52px -26px #2b5d8c66,0 0 0 6px #ffffffcc,0 0 0 7px #dcebf8;
-}
-.art-wrap.has-photo .art{animation:none;filter:none}
-.art-wrap.has-photo .basket{display:none!important}
-.art-wrap.has-photo .photo{border-radius:30px;mix-blend-mode:normal}
 .card[data-scene=words] .art-wrap{width:clamp(150px,24vh,205px);height:clamp(150px,24vh,205px)}
 #play[data-sec=colours] .art .photo{mix-blend-mode:normal;border-radius:20px}
 #play[data-sec=colours] .art-wrap:before{content:"";position:absolute;inset:1%;border-radius:50%;background:radial-gradient(circle at 50% 46%,var(--ch,#7b61ff66) 0%,transparent 70%);filter:blur(7px);z-index:0}
@@ -568,8 +561,8 @@ button{font:inherit;cursor:pointer;color:inherit}
     <div class="hero">
       <div class="eyebrow">LOOK · SPEAK · CLIMB</div>
       <h1>SAY <span class="it">IT</span></h1>
-      <p>Look at the <b>real photo</b>, say the <b>Punjabi word out loud</b>. Every card shows a big, clear picture of a real thing: a real apple, a real lion, a real eye. Words come with a <b>sentence bonus</b> — every right answer lifts your scale a step higher.</p>
-      <div class="hero-badges"><span>REAL PHOTOS</span><span>BIG PICTURES</span><span>BONUS SENTENCES</span></div>
+      <p>Look at the <b>real picture</b>, say the <b>Punjabi word out loud</b>. Fruit <b>rolls toward you on a table</b> — get it right and it's <b>sliced in two</b>, miss and it <b>splats on your screen</b>. Animals <b>roar, stomp and hop</b> — name them and they <b>sit</b>, miss and they <b>charge at you</b>! Colours are <b>superheroes</b> with real powers, and body parts go through the <b>Body Scanner</b>.</p>
+      <div class="hero-badges"><span>REAL PHOTOS</span><span>LIVE ANIMALS</span><span>COLOUR HEROES</span><span>BODY SCANNER</span></div>
     </div>
     <div class="setup">
       <h2>Who is playing?</h2>
@@ -708,7 +701,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 </div>
 
 <script src="/say-art.js"></script>
-<script type="module" src="/say-stage.js"></script>
+<script src="/say-world.js?v=2"></script>
 <script>
 (function(){
   const ADMIN_PASSWORD = 'Arena001';
@@ -831,7 +824,7 @@ button{font:inherit;cursor:pointer;color:inherit}
     if (!cv) return;
     $('play').classList.add('has-3d');
     try {
-      if (!S.mount(cv)) { $('play').classList.remove('has-3d'); return; }
+      if (!S.mount(cv, { sfx: sfx })) { $('play').classList.remove('has-3d'); return; }
     } catch (e) { $('play').classList.remove('has-3d'); return; }
   }
   function clear3d(){ const S = say3d(); if (S) { try { S.clear(); } catch (e) {} } }
@@ -898,7 +891,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 
   /* ================= home ================= */
   function renderHeroArt(){
-    const host = $('heroArt'); if (!host) return;
+    const host = $('heroArt');
     if (!host) return;
     host.innerHTML = '';
     ['apple','mango','elephant','c-green','hand'].forEach(key => {
@@ -982,6 +975,7 @@ button{font:inherit;cursor:pointer;color:inherit}
     $('basketItems').innerHTML = '';
     $('basketCount').textContent = '0';
     show('play');
+    mount3d();
     renderScores();
     buildScale();
     renderCard();
@@ -1045,7 +1039,12 @@ button{font:inherit;cursor:pointer;color:inherit}
     art.className = 'art';
     art.style.cssText = '';
     art.innerHTML = artMarkup(item);
-    $('artWrap').classList.toggle('has-photo', !!photoFor(item));
+    const S3 = say3d();
+    art.innerHTML = S3 ? '' : artMarkup(item);
+    if (S3) {
+      try { S3.show(state.secId, item); } catch (e) {}
+      try { if (S3.setHero) S3.setHero(state.turn); } catch (e) {}
+    }
     const scene = state.secId;
     $('card').dataset.scene = scene;
     art.classList.add('enter');
@@ -1229,6 +1228,19 @@ button{font:inherit;cursor:pointer;color:inherit}
       else if (kind === 'bad'){ beep(340, 210, .16, 'square', .07); beep(240, 150, .2, 'square', .06, .13); }
       else if (kind === 'good'){ beep(660, 990, .12, 'triangle', .1); beep(990, 1320, .16, 'triangle', .09, .09); beep(1320, 1600, .2, 'sine', .06, .2); }
       else if (kind === 'wawa'){ beep(880, 1240, .1, 'triangle', .06); beep(1120, 1500, .1, 'triangle', .06, .09); beep(1400, 1760, .12, 'sine', .05, .19); }
+      else if (kind === 'whoosh'){ noise(.42, 2400, .6, .22); }
+      else if (kind === 'splat'){ noise(.35, 600, .7, .45); beep(180, 60, .25, 'sine', .25); noise(.25, 2600, 1.2, .12, .05); }
+      else if (kind === 'wipe'){ noise(.32, 1500, 2.5, .14); noise(.2, 3500, 3, .06, .05); }
+      else if (kind === 'crack'){ noise(.08, 5000, .8, .5); noise(.45, 1800, .5, .3, .03); beep(120, 40, .3, 'sawtooth', .12); }
+      else if (kind === 'zap'){ noise(.25, 4200, .4, .3); beep(1800, 200, .22, 'sawtooth', .08); }
+      else if (kind === 'fire'){ noise(.8, 700, .5, .3); noise(.5, 2200, .6, .12, .1); }
+      else if (kind === 'magic'){ [880, 1175, 1480, 1760, 2350].forEach((f, i) => beep(f, f * 1.02, .22, 'sine', .07, i * .06)); }
+      else if (kind === 'scan'){ beep(600, 1400, .35, 'sine', .07); beep(1400, 1800, .12, 'triangle', .05, .32); }
+      else if (kind === 'error'){ beep(220, 200, .16, 'square', .08); beep(180, 160, .22, 'square', .08, .18); }
+      else if (kind === 'moo'){ beep(180, 120, .7, 'sawtooth', .12); beep(182, 125, .7, 'triangle', .1); }
+      else if (kind === 'bark'){ beep(520, 260, .09, 'sawtooth', .14); beep(520, 240, .1, 'sawtooth', .13, .16); }
+      else if (kind === 'meow'){ beep(600, 900, .18, 'triangle', .1); beep(900, 520, .3, 'triangle', .1, .18); }
+      else if (kind === 'hiss'){ noise(.7, 5200, .9, .2); }
       else { beep(520, 860, .14, 'triangle', .09); }
     }catch{}
   }
@@ -1451,12 +1463,10 @@ button{font:inherit;cursor:pointer;color:inherit}
     $('sign').classList.remove('show');
     const S3 = say3d();
     if (S3){
-      if (!ok){ try { S3.wrong(); } catch (e) {} sfx('bad'); return; }
-      showTag(actFor(item).tag);
-      try { S3.act(item); } catch (e) {}
-      return;
+      if (!ok){ sfx('bad'); try { return S3.wrong(); } catch (e) { return 0; } }
+      try { return S3.act(item); } catch (e) { return 0; }
     }
-    if (!ok){ art.classList.add('act-nope'); sfx('bad'); return; }
+    if (!ok){ art.classList.add('act-nope'); sfx('bad'); return 0; }
     const conf = actFor(item);
     if (conf.dir) art.style.setProperty('--dir', String(conf.dir));
     art.classList.add('act-' + conf.act);
@@ -1479,6 +1489,7 @@ button{font:inherit;cursor:pointer;color:inherit}
     else if (conf.act === 'wave'){ sfx('pop'); glints(8, '#bfe3ff'); }
     else doPulse(conf);
     if (state.secId === 'fruits') setTimeout(() => basketAdd(item), 560);
+    return 0;
   }
 
   function ribbon(text, kind){
@@ -1540,7 +1551,7 @@ button{font:inherit;cursor:pointer;color:inherit}
       state.streak += 1;
       state.best = Math.max(state.best, state.streak);
       state.cleared += 1;
-      playAct(item, true);
+      const waitOk = playAct(item, true) || 0;
       bumpWord();
       burstPoints(base);
       paintScale(true);
@@ -1550,15 +1561,15 @@ button{font:inherit;cursor:pointer;color:inherit}
       sfx('good');
       renderScores();
       if (state.secId === 'words' && item.s) setTimeout(() => openSentence(item), 820);
-      else setTimeout(nextCard, 1250);
+      else setTimeout(nextCard, Math.max(1250, waitOk));
     } else {
       state.streak = 0;
-      playAct(item, false);
+      const waitBad = playAct(item, false) || 0;
       ribbon(reason === 'time' ? "TIME'S UP" : 'TRY AGAIN', 'bad');
       nudgeToken();
-      shakeScreen();
+      if (!say3d()) shakeScreen();
       renderScores();
-      setTimeout(nextCard, 950);
+      setTimeout(nextCard, Math.max(950, waitBad));
     }
   }
 
