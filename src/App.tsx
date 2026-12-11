@@ -109,7 +109,8 @@ const WORD_WARRIORS: Game = {
   tag: 'Writing',
 }
 
-const FUN_GAMES: Game[] = [SUPERHERO, SKY_BRIDGE, HIDE_SHOOT, LUDO]
+const CAR_GUESS: Game = { id: 'car-guess', title: 'Guess the Car', img: '/images/games/car-guess.jpg', src: '/car-guess.html', tag: 'Fun' }
+const FUN_GAMES: Game[] = [SUPERHERO, CAR_GUESS, SKY_BRIDGE, HIDE_SHOOT, LUDO]
 
 const SKILLS: Skill[] = [
   {

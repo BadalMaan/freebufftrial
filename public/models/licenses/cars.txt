@@ -1,0 +1,335 @@
+Car models used by Guess the Car (car-guess.html)
+=================================================
+
+ferrari-458.glb
+  "Ferrari 458 Italia" by vicent091036
+  https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Taken from the three.js examples (examples/models/gltf/ferrari.glb).
+
+lamborghini-aventador.glb
+  "Lamborghini Aventador SVJ SDC ( FREE )" by SDC PERFORMANCE™️ (sketchfab.com/Lambo_SC04)
+  https://sketchfab.com/3d-models/lamborghini-aventador-svj-sdc-free-784e4656aca649cca55d6b18740a19b2
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+porsche-911.glb
+  "Porsche 911 (930) Turbo 1975" by Lexyc16 (sketchfab.com/Lexyc16)
+  https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+ferrari-f40.glb
+  "Ferrari f40" by Black Snow (sketchfab.com/BlackSnow02)
+  https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+bugatti-chiron.glb
+  "Bugatti Chiron Super Sport 300+" by kevin (ケビン) (sketchfab.com/sohyalebret)
+  https://sketchfab.com/3d-models/bugatti-chiron-super-sport-300-24c595760e194e63bcfc96508338fd3a
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+ford-mustang.glb
+  "Ford Mustang Shelby GT500" by Jiaxing (sketchfab.com/saitoyang)
+  https://sketchfab.com/3d-models/ford-mustang-shelby-gt500-0eaa7a16796540f29461ddae05ecdeb3
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+chevrolet-camaro.glb
+  "1970 Chevrolet Camaro" by DisneyCars (sketchfab.com/supercarmodels)
+  https://sketchfab.com/3d-models/1970-chevrolet-camaro-789b0af67d994306b967facf75ab2e01
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+bmw-m4.glb
+  "BMW m4 CSL 2023" by Black Snow (sketchfab.com/BlackSnow02)
+  https://sketchfab.com/3d-models/bmw-m4-csl-2023-26d05968e63b4fc28205cbb9abb0ea41
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+mercedes-g-wagon.glb
+  "Mercedes-Benz G-Class G63 AMG" by pranav27 (sketchfab.com/pranav27)
+  https://sketchfab.com/3d-models/mercedes-benz-g-class-g63-amg-fa70ea228e5749c2b4951a895385b055
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+audi-r8.glb
+  "2021 Audi R8 V10 Performance Quattro (Type 4S)" by DisneyCars (sketchfab.com/supercarmodels)
+  https://sketchfab.com/3d-models/2021-audi-r8-v10-performance-quattro-type-4s-8dd1c237238244d1a2a49d764d321b87
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+toyota-supra.glb
+  "Toyota Supra mk4" by Black Snow (sketchfab.com/BlackSnow02)
+  https://sketchfab.com/3d-models/toyota-supra-mk4-8bebdee25b774067929bb33e648533ac
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+nissan-gtr.glb
+  "Nissan Skyline GTR r35" by Black Snow (sketchfab.com/BlackSnow02)
+  https://sketchfab.com/3d-models/nissan-skyline-gtr-r35-7b142ea3376e4811a326256c59bbc7a2
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+rolls-royce-ghost.glb
+  "Rolls Royce Ghost" by kurojishi (sketchfab.com/kurojishi)
+  https://sketchfab.com/3d-models/rolls-royce-ghost-1f614e803fc24946b83bdc2dd9926d62
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+mahindra-thar.glb
+  "Mahindra - Thar Roxx" by ansari_studios (sketchfab.com/ansari_studios)
+  https://sketchfab.com/3d-models/mahindra-thar-roxx-f85210fe98774b7fab1199d8ee151ead
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+toyota-fortuner.glb
+  "2020 Toyota Fortuner Legender" by David_Holiday (sketchfab.com/David_Holiday)
+  https://sketchfab.com/3d-models/2020-toyota-fortuner-legender-3d9701bc2610466198f2cea996bd0fdc
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+range-rover.glb
+  "2006 Land Rover Range Rover Supercharged" by Randomness (sketchfab.com/throwbackthursdaymodels)
+  https://sketchfab.com/3d-models/2006-land-rover-range-rover-supercharged-277cf51a9f95473c85580612651990fd
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+mclaren-p1.glb
+  "Mclaren P1 | www.vecarz.com" by vecarz (sketchfab.com/heynic)
+  https://sketchfab.com/3d-models/mclaren-p1-wwwvecarzcom-adae2edc721e4ce7b31c1d06a581e30a
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+mini-cooper.glb
+  "2011 Mini John Cooper Works (R56)" by DisneyCars (sketchfab.com/supercarmodels)
+  https://sketchfab.com/3d-models/2011-mini-john-cooper-works-r56-1b628ba826f04ba79823ef62dccaa0df
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+tesla-cybertruck.glb
+  "Tesla Cybertruck" by Lexyc16 (sketchfab.com/Lexyc16)
+  https://sketchfab.com/3d-models/tesla-cybertruck-f12e67159f75486bb21213e573520612
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+koenigsegg-jesko.glb
+  "2020 Koenigsegg Jesko" by Ddiaz Design (sketchfab.com/ddiaz-design)
+  https://sketchfab.com/3d-models/2020-koenigsegg-jesko-c657f51fb0db43e38fea172dfa385287
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+suzuki-swift.glb
+  "Suzuki Swift" by Casacade Models (sketchfab.com/CasacadeOperations)
+  https://sketchfab.com/3d-models/suzuki-swift-218c3c0c6afd4d0eb343bd50d8868fd0
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+ferrari-sf90.glb
+  "2023 Ferrari SF90 XX Stradale" by Ddiaz Design (sketchfab.com/ddiaz-design)
+  https://sketchfab.com/3d-models/2023-ferrari-sf90-xx-stradale-2c80c667232544649328cf3589921bcd
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+ferrari-laferrari.glb
+  "2017 Ferrari LaFerrari Aperta" by Ddiaz Design (sketchfab.com/ddiaz-design)
+  https://sketchfab.com/3d-models/2017-ferrari-laferrari-aperta-4a129721f8174c27ba0083f892913a51
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+ferrari-roma.glb
+  "2020 Ferrari Roma" by Ddiaz Design (sketchfab.com/ddiaz-design)
+  https://sketchfab.com/3d-models/2020-ferrari-roma-cbc0c13c0fb54fc8bbfa79a9ff99e3aa
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+porsche-taycan.glb
+  "Porsche Taycan Turbo S (Project Cars 3)" by VuckyZ (sketchfab.com/VuckyZ123)
+  https://sketchfab.com/3d-models/porsche-taycan-turbo-s-project-cars-3-05d7951204e84686ba12625c66d7a8b7
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+porsche-cayenne.glb
+  "2009 Porsche Cayenne Turbo S" by DisneyCars (sketchfab.com/supercarmodels)
+  https://sketchfab.com/3d-models/2009-porsche-cayenne-turbo-s-09c6832d4e4447c8b3992d7c51adbd8c
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+lamborghini-countach.glb
+  "1989 Lamborghini Countach 25th Anniversary" by Ddiaz Design (sketchfab.com/ddiaz-design)
+  https://sketchfab.com/3d-models/1989-lamborghini-countach-25th-anniversary-75acd9a580574e128c0886d2bc5a2b21
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+bmw-i8.glb
+  "BMW i8 XS 2015 | www.vecarz.com" by vecarz (sketchfab.com/heynic)
+  https://sketchfab.com/3d-models/bmw-i8-xs-2015-wwwvecarzcom-b7108d20560c43e2b0a2d1473b311cfb
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+bmw-x5.glb
+  "2020 BMW X5 M Competition" by David_Holiday (sketchfab.com/David_Holiday)
+  https://sketchfab.com/3d-models/2020-bmw-x5-m-competition-9b211d525797457e988c903f67d0b753
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+mercedes-s-class.glb
+  "Mersedes-Benz S-class W221" by Black Snow (sketchfab.com/BlackSnow02)
+  https://sketchfab.com/3d-models/mersedes-benz-s-class-w221-6b1c0ad55406406a8cf8177dc0a4f2b9
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+mercedes-maybach.glb
+  "Mersedes- Benz Maybach GLS 600" by Black Snow (sketchfab.com/BlackSnow02)
+  https://sketchfab.com/3d-models/mersedes-benz-maybach-gls-600-34c4687ba8204efaa7551afea9f5689f
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+audi-rs6.glb
+  "2020 Audi RS 6 Avant" by Galaxy Car Showroom (sketchfab.com/adrianaflak09)
+  https://sketchfab.com/3d-models/2020-audi-rs-6-avant-dd3fa0ca27ae4b73b89cac131f8d5bac
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+vw-golf-gti.glb
+  "Volkswagen Golf 8. GTI (A8)" by Mona x Supercars (sketchfab.com/Car2022)
+  https://sketchfab.com/3d-models/volkswagen-golf-8-gti-a8-e87d7c0f8937481db236529beb5ecab7
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+toyota-ae86.glb
+  "Toyota GT Apex Trueno (AE86) Stock JDM" by Raain86 (sketchfab.com/Raain86)
+  https://sketchfab.com/3d-models/toyota-gt-apex-trueno-ae86-stock-jdm-552435085b5a4e20a0e89150c3c0f292
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+honda-civic.glb
+  "Honda Civic TypeR FK8 Vaho 2018 | www.vecarz.com" by vecarz (sketchfab.com/heynic)
+  https://sketchfab.com/3d-models/honda-civic-typer-fk8-vaho-2018-wwwvecarzcom-c79e8d2fb2ba4796b5bbb07730413cdf
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+honda-nsx.glb
+  "Honda NSX 1990" by Lexyc16 (sketchfab.com/Lexyc16)
+  https://sketchfab.com/3d-models/honda-nsx-1990-1cc15628a00a4739a6b6c01128927c8d
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+mazda-rx7.glb
+  "Mazda RX-7" by wallon (sketchfab.com/realwallon)
+  https://sketchfab.com/3d-models/mazda-rx-7-45cb02e634ed477a9a04bb19813443f2
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+subaru-impreza.glb
+  "Subaru Impreza WRX STi 2004 Custom" by MAC ULT ARTS (sketchfab.com/MACULTARTS)
+  https://sketchfab.com/3d-models/subaru-impreza-wrx-sti-2004-custom-08296bc950364621b6174a3078bb19e0
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+mitsubishi-lancer.glb
+  "Mitsubishi Lancer Evolution 6  | www.vecarz.com" by vecarz (sketchfab.com/heynic)
+  https://sketchfab.com/3d-models/mitsubishi-lancer-evolution-6-wwwvecarzcom-c3d5dcd8ff724bc88c46760d92fc5188
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+dodge-challenger.glb
+  "( FREE ) Dodge Challenger SRT" by SDC PERFORMANCE™️ (sketchfab.com/Lambo_SC04)
+  https://sketchfab.com/3d-models/free-dodge-challenger-srt-38a1fd572beb433fa2d26d8c1070c8fa
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+chevrolet-corvette.glb
+  "2019 Chevrolet Corvette C8 Stingray" by Hari Prasath R (sketchfab.com/Haris3D)
+  https://sketchfab.com/3d-models/2019-chevrolet-corvette-c8-stingray-790c40ccff6843eab0b7b4bd18421ff8
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+hummer-h3.glb
+  "Hummer H3" by David_Holiday (sketchfab.com/David_Holiday)
+  https://sketchfab.com/3d-models/hummer-h3-278c15b01448495b8484b153962de919
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+aston-martin-db11.glb
+  "Aston Martin db11" by Black Snow (sketchfab.com/BlackSnow02)
+  https://sketchfab.com/3d-models/aston-martin-db11-0ce56f01b1ff40b3a4e36bc56873dbc7
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+bentley-continental.glb
+  "Bentley Continental GT V8" by Mona x Supercars (sketchfab.com/Car2022)
+  https://sketchfab.com/3d-models/bentley-continental-gt-v8-2bb8aff1bbc54e9c9e59557f0484162d
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+pagani-huayra.glb
+  "Pagani Huayra [Free]" by Black Snow (sketchfab.com/BlackSnow02)
+  https://sketchfab.com/3d-models/pagani-huayra-free-c2d61a9f53a54a229547bb76e4b71e25
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+jaguar-f-type.glb
+  "Jaguar F-Type" by Mona x Supercars (sketchfab.com/Car2022)
+  https://sketchfab.com/3d-models/jaguar-f-type-b338091497c64d31bef9bd7de49ade81
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+cadillac-escalade.glb
+  "2021_ Cadillac_escalade_premium_luxury" by rexrain studio (sketchfab.com/akamujoshua)
+  https://sketchfab.com/3d-models/2021--cadillac-escalade-premium-luxury-d215f87bfd55479fa68683e545a0785b
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+fiat-500.glb
+  "Fiat Abarth 500" by Luquita (sketchfab.com/speedmodel)
+  https://sketchfab.com/3d-models/fiat-abarth-500-b59a403dfa1d40318c1126e658f87c19
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+nissan-skyline-r34.glb
+  "Nissan Skyline R34 GT-R" by Lexyc16 (sketchfab.com/Lexyc16)
+  https://sketchfab.com/3d-models/nissan-skyline-r34-gt-r-ff8fb2251dfa4bb9979e7022c5a6666c
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+hyundai-kona.glb
+  "Hyundai Kona" by Mona x Supercars (sketchfab.com/Car2022)
+  https://sketchfab.com/3d-models/hyundai-kona-343a128d7284471b91e7c4575910722e
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+land-rover-defender.glb
+  "2021 Land Rover Defender 110" by David_Holiday (sketchfab.com/David_Holiday)
+  https://sketchfab.com/3d-models/2021-land-rover-defender-110-26f042fcf1594890a529bfb41f0fae0d
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+tesla-model-3.glb
+  "Tesla M3 model" by wintrez (sketchfab.com/wintrez)
+  https://sketchfab.com/3d-models/tesla-m3-model-3a602469d7874d1397efa67182198705
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+toyota-innova.glb
+  "2013 - 2015 Toyota Kijang Innova 2.5 V [KUN40R]" by untitled.vvti (sketchfab.com/iwak.rebus)
+  https://sketchfab.com/3d-models/2013-2015-toyota-kijang-innova-25-v-kun40r-43a8142b29d542de817e9f64f5ec1846
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+kia-k5.glb
+  "Kia optima k5" by dannzjs (sketchfab.com/dannzjs)
+  https://sketchfab.com/3d-models/kia-optima-k5-6fc788c08348419d92588f2f541c5b50
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+mahindra-scorpio.glb
+  "Mahindra Scorpio" by r34maxpro (sketchfab.com/unitygtt34)
+  https://sketchfab.com/3d-models/mahindra-scorpio-027c4f62a76e402c8540e3e7670b583e
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: textures resized and mesh compressed for the web.
+
+Car names and brands are shown only to identify the real cars in the quiz.
+They are trademarks of their owners; this game is not affiliated with them.
