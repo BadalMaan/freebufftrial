@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { gate } from './gate.mjs';
 
 // The Vite build (dist/) is the full platform: dashboard plus both canvas games,
 // because everything in public/ is copied into it. Fall back to public/ when no
@@ -36,8 +37,8 @@ function send(req, res, file) {
     const ext = path.extname(file).toLowerCase();
     const headers = {
       'Content-Type': types[ext] || 'application/octet-stream',
-      'Cache-Control': immutableDir.test(file) ? 'public, max-age=31536000, immutable'
-        : revalidate.has(ext) ? 'no-cache' : 'public, max-age=86400',
+      'Cache-Control': immutableDir.test(file) ? 'private, max-age=31536000, immutable'
+        : revalidate.has(ext) ? 'private, no-cache' : 'private, max-age=86400',
       'X-Content-Type-Options': 'nosniff'
     };
     const accepts = req.headers['accept-encoding'] || '';
@@ -61,7 +62,10 @@ function send(req, res, file) {
 }
 
 http.createServer((req, res) => {
-  const url = decodeURIComponent((req.url || '/').split('?')[0]);
+  let url;
+  try { url = decodeURIComponent((req.url || '/').split('?')[0]); } catch { res.writeHead(400).end(); return; }
+  // nothing is served until the site password has been entered on this device
+  if (gate(req, res, url)) return;
   const file = path.join(root, url === '/' ? home : url);
   if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
   fs.stat(file, (err, st) => {

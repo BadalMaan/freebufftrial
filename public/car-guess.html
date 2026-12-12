@@ -206,6 +206,64 @@
   .credits button{font-size:11px;font-weight:700;color:var(--muted);text-decoration:underline}
   .credits pre{display:none;text-align:left;white-space:pre-wrap;font:600 10px/1.45 Inter,system-ui,sans-serif;color:var(--muted);max-height:160px;overflow:auto;margin-top:8px;padding:10px;border-radius:12px;background:#f3f7fb}
   .credits.open pre{display:block}
+
+  /* ================= FULL-SCREEN CAR + SLIDE-OUT PLAYERS DRAWER ================= */
+  #app{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;overflow:hidden!important}
+  #side{position:fixed;top:14px;right:14px;bottom:14px;width:min(300px,86vw);z-index:15;order:0!important;
+    transform:translateX(calc(100% + 16px));transition:transform .28s cubic-bezier(.3,.9,.4,1);will-change:transform}
+  #side.open{transform:none}
+  #side .panel,#side .sidebtns{position:relative}
+  #side .brand,#side #playersPanel{box-shadow:0 18px 40px -12px rgba(20,60,110,.35),0 0 0 1px var(--line) inset}
+  #playersPanel{flex:1!important}
+  #players{flex-direction:column!important;flex-wrap:nowrap!important}
+  .pl{width:100%!important}
+  #drawerBtn{position:absolute;left:-46px;top:50%;width:38px;height:76px;margin-top:-38px;border-radius:16px 0 0 16px;
+    background:#ffffff;color:var(--blue);font-size:30px;font-weight:900;line-height:1;display:grid;place-items:center;
+    box-shadow:-4px 6px 18px rgba(20,60,110,.22)}
+  #side:not(.open) #drawerBtn{left:-52px}
+  #drawerBtn .dot{position:absolute;top:8px;right:6px;width:9px;height:9px;border-radius:50%;background:#f59e0b;display:none}
+  #drawerBtn.ask .dot{display:block}
+  #drawerBtn.ask{animation:askPulse 1s ease-in-out infinite}
+  @keyframes askPulse{50%{transform:translateX(-5px)}}
+  .whoChip{cursor:pointer}
+  .whoChip .av{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:13px;background:linear-gradient(150deg,var(--c1,#94a3b8),var(--c2,#64748b))}
+  .whoChip.none{color:var(--muted)}
+  .whoTitle{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--blue);text-transform:uppercase;margin-bottom:8px;display:none}
+  #side.asking .whoTitle{display:block}
+  #answers{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .ans:nth-child(4) .L{background:linear-gradient(150deg,#14b8a6,#0f766e);box-shadow:0 6px 14px -4px rgba(15,118,110,.6)}
+  .ans.enter:nth-child(4){animation-delay:.21s}
+  @media (max-width:760px){#answers{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+  @media (max-width:900px){#side .brand{display:flex}}
+  /* phone held sideways: the setup card and results card stay compact so Start is always on screen */
+  @media (orientation:landscape) and (max-height:560px){
+    .overlay{padding:8px;align-items:start}
+    .sheet{padding:14px 18px;border-radius:20px;margin:auto 0}
+    .sheet h2{font-size:24px}
+    .lbl{margin:10px 0 6px}
+    .count button{height:40px;font-size:20px}
+    .names{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    .nameRow{padding:4px 8px}.nameRow .av{width:28px;height:28px;font-size:15px}.nameRow input{font-size:13px;padding:4px 2px}
+    .sheet .go{margin-top:12px;padding:12px;font-size:16px}
+    .credits{margin-top:8px}
+    .podium{min-height:150px;margin:12px 0 4px}.pod .blk{font-size:20px}.pod.p1 .blk{height:80px}.pod.p2 .blk{height:60px}.pod.p3 .blk{height:44px}
+    .pod .av{width:44px;height:44px;font-size:22px}
+    .two{margin-top:10px}.two .btn{padding:11px}
+  }
+  /* full screen: the road fills the whole window, answers float over it */
+  #app{padding:0!important;gap:0!important}
+  #stageCol{position:fixed;inset:0;display:block}
+  #stage{position:absolute;inset:0;border-radius:0;box-shadow:none}
+  #answers{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;gap:10px!important}
+  .ans{box-shadow:0 8px 22px -8px rgba(15,50,90,.45),0 0 0 2px rgba(255,255,255,.9) inset}
+  #side{z-index:16}
+  @media (max-width:640px){
+    .hud.tr{top:58px;right:12px;flex-direction:column}
+    .iconbtn{width:38px;height:38px;font-size:16px}
+    #rotL,#rotR{display:none}
+    .hud.tl{flex-wrap:wrap;right:60px}
+    .chip{padding:7px 11px;font-size:12px}
+  }
 </style>
 </head>
 <body>
@@ -215,12 +273,15 @@
       <div class="hud tl">
         <div class="chip"><span class="k">CAR</span><span id="roundNo">1</span></div>
         <div class="chip"><span class="k">CHANCES</span><div class="tries"><span class="try" id="try1">🔑</span><span class="try" id="try2">🔑</span></div></div>
+        <button class="chip whoChip" id="whoChip" style="display:none"><span class="av" id="whoAv">👤</span><span id="whoName">Who?</span></button>
       </div>
       <div class="hud tr">
         <button class="iconbtn" id="rotL" title="Turn left">⟲</button>
         <button class="iconbtn on" id="spinBtn" title="Auto spin">🔄</button>
         <button class="iconbtn" id="rotR" title="Turn right">⟳</button>
         <button class="iconbtn" id="soundBtn" title="Sound">🔊</button>
+        <button class="iconbtn" id="nextBtn" title="Next car">⏭</button>
+        <button class="iconbtn" id="fsBtn" title="Full screen">⛶</button>
       </div>
       <div id="banner"><div class="t"></div><div class="s"></div></div>
       <div id="loader"><div class="box"><span id="loadTxt">Loading…</span><div class="bar"><i id="loadBar"></i></div></div></div>
@@ -229,11 +290,13 @@
   </section>
 
   <aside id="side">
+    <button id="drawerBtn" title="Players"><span id="drawerArrow">‹</span><span class="dot"></span></button>
     <div class="panel brand">
       <div class="logo">🏎️</div>
       <div><h1>Guess the Car</h1></div>
     </div>
     <div class="panel" id="playersPanel">
+      <div class="whoTitle">👆 Who answered?</div>
       <div class="ph"><h2>Players</h2></div>
       <div id="players"></div>
     </div>
@@ -400,6 +463,7 @@ const Sound = (() => {
     good() { if (!on) return; [523, 659, 784, 1046].forEach((f, i) => tone(f, i * .09, .35, 'triangle', .16)); },
     bad() { if (!on) return; tone(220, 0, .22, 'square', .07, 150); tone(160, .2, .3, 'square', .07, 110); },
     tick() { if (!on) return; tone(880, 0, .06, 'sine', .06); },
+    whoosh() { if (!on) return; tone(420, 0, .22, 'sine', .05, 140); },
     fanfare() { if (!on) return; [392, 523, 659, 784, 659, 784, 1046].forEach((f, i) => tone(f, i * .13, .4, 'triangle', .15)); },
     engine(dur = 1.6, out = false) {
       if (!on) return;
@@ -434,7 +498,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: !WEAK, powerPreference: 'h
 var forceRender = true; // set whenever the canvas is cleared (resize) so the next frame is always drawn
 // Pixels drawn per frame are capped (a big 4K panel would otherwise draw 8 million every frame);
 // the browser scales the picture up smoothly. "scale" drops further by itself if frames come too slowly.
-const QUALITY = { budget: WEAK ? 750000 : 1800000, scale: 1, min: .6 };
+const QUALITY = { budget: WEAK ? 560000 : 1600000, scale: 1, min: .6 };
 function pixelRatioFor(w, h) { return Math.min(window.devicePixelRatio || 1, Math.sqrt(QUALITY.budget / Math.max(1, w * h))) * QUALITY.scale; }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -727,27 +791,24 @@ function hideHint() {}
 
 const ease = { outCubic: t => 1 - Math.pow(1 - t, 3), inCubic: t => t * t * t, inOut: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, outBack: t => 1 + 2.2 * Math.pow(t - 1, 3) + 1.2 * Math.pow(t - 1, 2) };
 
-// cars come down the road from the horizon towards you, and leave by driving away into the distance
-const FACE_YOU = -Math.PI / 2, FACE_AWAY = Math.PI / 2, FAR = -48;
-function driveIn(obj) {
+// next car: the old one slides away to the left, the new one slides in from the right (cheap and smooth)
+const ENTER_YAW = Math.PI + .55; // front three-quarter view
+function slideWidth() {
+  const fit = Math.max(1, 2.75 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect) / 7.4);
+  return Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * view.dist * fit * camera.aspect + 3.4;
+}
+function slideIn(obj) {
   return new Promise(res => {
     carHolder.add(obj);
-    view.yaw = FACE_YOU; view.yawVel = 0; view.lastTouch = performance.now() - 1000;
-    obj.position.z = FAR;
-    driving = { obj, dir: 'in', t: 0, dur: 1.6, from: FAR, to: 0, res, last: FAR, yaw: FACE_YOU };
-    Sound.engine(1.6, false);
+    view.yaw = ENTER_YAW; view.yawVel = 0; view.lastTouch = performance.now() - 1800;
+    const w = slideWidth(); obj.position.x = w;
+    driving = { obj, t: 0, dur: .5, from: w, to: 0, out: false, res };
   });
 }
-function driveOut() {
+function slideOut() {
   if (!current) return Promise.resolve();
-  const obj = current.obj;
-  return new Promise(res => {
-    // first the car swings round to face down the road, then it pulls away
-    const TAU = Math.PI * 2, y0 = view.yaw, y1 = FACE_AWAY + Math.round((y0 - FACE_AWAY) / TAU) * TAU;
-    driving = { obj, dir: 'out', t: -Math.min(.45, .2 + Math.abs(y1 - y0) * .1), align: { y0, y1 }, dur: 1.0, from: 0, to: FAR * 1.4, res, last: 0, yaw: y1 };
-    driving.alignDur = -driving.t;
-    setTimeout(() => Sound.engine(1.0, true), driving.alignDur * 1000);
-  });
+  Sound.whoosh();
+  return new Promise(res => { driving = { obj: current.obj, t: 0, dur: .36, from: 0, to: -slideWidth(), out: true, res }; });
 }
 
 const clock = new THREE.Clock();
@@ -776,23 +837,11 @@ function tick() {
     const idle = now - view.lastTouch > 2600;
     if (view.autoSpin && idle && !driving) view.yawVel += (0.32 - view.yawVel) * Math.min(1, dt * 1.2);
   }
-  // while a car drives in/out, it travels in a straight line and the platform waits
+  // sliding to the next car
   if (driving) {
-    const d = driving;
-    if (d.t < 0) { // aligning before the exit
-      d.t = Math.min(0, d.t + dt);
-      view.yaw = d.align.y0 + (d.align.y1 - d.align.y0) * ease.inOut(1 + d.t / d.alignDur); view.yawVel = 0;
-    } else {
-      d.t += dt / d.dur; const k = Math.min(1, d.t);
-      const z = d.from + (d.to - d.from) * (d.dir === 'in' ? ease.outCubic(k) : ease.inCubic(k));
-      const travel = Math.abs(z - d.last); d.last = z;
-      d.obj.position.z = z; view.yaw = d.yaw; view.yawVel = 0;
-      const onIsland = THREE.MathUtils.smoothstep(Math.abs(z), 2.0, 5.0); // roll up onto / off the lawn island
-      carHolder.position.y = ISLAND.top * (1 - onIsland);
-      d.obj.userData.wheels.forEach(w => { w.rotation.x -= travel / d.obj.userData.wheelR; });
-      d.obj.position.y = Math.abs(Math.sin(k * Math.PI * 7)) * .012 * (1 - k);
-      if (k >= 1) { driving = null; if (d.dir === 'in') view.yawVel = 1.3; d.res(); } // arrive, then swing round to show its side
-    }
+    const d = driving; d.t += Math.min(raw, .1) / d.dur; const k = Math.min(1, d.t);
+    d.obj.position.x = d.from + (d.to - d.from) * (d.out ? ease.inCubic(k) : ease.outCubic(k));
+    if (k >= 1) { driving = null; d.res(); }
   }
   platform.rotation.y = view.yaw;
   if (current) current.obj.rotation.y = view.yaw;
@@ -812,7 +861,7 @@ function tick() {
   if (flash > 0) { flash = Math.max(0, flash - dt * 1.6); key.intensity = key.userData.base + flash * 2.5; }
   // only draw when something on screen changed, so a still car costs nothing
   const sig = [view.yaw.toFixed(4), view.tilt.toFixed(4), view.dist.toFixed(3), carHolder.position.y.toFixed(3), current ? current.obj.id : 0,
-    driving ? driving.obj.position.z.toFixed(3) : '', flash.toFixed(3), scene.environment && scene.environment.id, scene.background && scene.background.id, camera.aspect.toFixed(4), QUALITY.scale].join('|');
+    driving ? driving.obj.position.x.toFixed(3) : '', flash.toFixed(3), scene.environment && scene.environment.id, scene.background && scene.background.id, camera.aspect.toFixed(4), QUALITY.scale].join('|');
   if (sig !== lastSig || forceRender) { lastSig = sig; still = 0; forceRender = false; } else still++;
   if (still < 2) { renderer.render(scene, camera); adaptQuality(raw); } else { perf.acc = 0; perf.n = 0; }
   requestAnimationFrame(tick);
@@ -850,10 +899,44 @@ function renderSetup() {
     nr.appendChild(row);
   });
 }
-$('startBtn').onclick = () => { Sound.unlock(); startGame(); };
+// ---- full screen (the browser's own; works inside the dashboard too)
+const fsEl = document.documentElement;
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function goFull(want) {
+  try {
+    if (want && !fsOn()) (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl)?.catch?.(() => {});
+    else if (!want && fsOn()) (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {});
+  } catch (e) {}
+}
+if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('fsBtn').style.display = 'none';
+$('fsBtn').onclick = () => goFull(!fsOn());
+const fsSync = () => { $('fsBtn').classList.toggle('on', fsOn()); };
+document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+$('startBtn').onclick = () => { Sound.unlock(); goFull(true); startGame(); };
+
+// ---- players drawer (hidden until the arrow is tapped, so the car gets the whole screen)
+const side = $('side');
+function setDrawer(open, asking = false) {
+  side.classList.toggle('open', open); side.classList.toggle('asking', open && asking);
+  $('drawerArrow').textContent = open ? '›' : '‹';
+  if (!open) { state.pending = null; $('drawerBtn').classList.remove('ask'); }
+}
+$('drawerBtn').onclick = () => { Sound.tick(); setDrawer(!side.classList.contains('open')); };
+$('whoChip').onclick = () => { Sound.tick(); setDrawer(true); };
+stage.addEventListener('pointerdown', e => { if (side.classList.contains('open') && !e.target.closest('#side')) setDrawer(false); });
+function renderWho() {
+  const chip = $('whoChip'), multi = state.players.length > 1;
+  chip.style.display = multi && state.started ? '' : 'none';
+  const i = state.selected, st = PLAYER_STYLE[i];
+  chip.classList.toggle('none', !(i >= 0));
+  chip.style.setProperty('--c1', st ? st.c1 : ''); chip.style.setProperty('--c2', st ? st.c2 : '');
+  $('whoAv').textContent = st ? st.emoji : '👤';
+  $('whoName').textContent = i >= 0 ? state.players[i].name : 'Who?';
+}
 
 // ---- player list
 function renderPlayers() {
+  renderWho();
   const box = $('players'); box.innerHTML = '';
   const top = Math.max(...state.players.map(p => p.score));
   state.players.forEach((p, i) => {
@@ -866,7 +949,11 @@ function renderPlayers() {
     el.querySelector('.txt').textContent = p.name;
     el.onclick = e => {
       if (e.target.closest('.ed') || e.target.tagName === 'INPUT') return;
+      if (state.pending != null) { // an answer is waiting for its player
+        const k = state.pending; state.selected = i; setDrawer(false); renderPlayers(); answer(k); return;
+      }
       state.selected = state.selected === i && state.players.length > 1 ? -1 : i; Sound.tick(); renderPlayers();
+      if (state.selected >= 0) setTimeout(() => setDrawer(false), 280);
     };
     el.querySelector('.ed').onclick = e => { e.stopPropagation(); editName(el, i); };
     box.appendChild(el);
@@ -902,14 +989,14 @@ function nextFromDeck() {
 function makeOptions(car) {
   const pool = shuffle(DECOYS.filter(([n]) => n !== car.name));
   // prefer decoys from other brands so the badge is a fair clue
-  const picks = []; for (const d of pool) { if (picks.length === 2) break; if (d[1] !== car.brand || pool.length < 4) picks.push(d); }
+  const picks = []; for (const d of pool) { if (picks.length === 3) break; if (d[1] !== car.brand || pool.length < 4) picks.push(d); }
   return shuffle([[car.name, car.brand, true], ...picks.map(d => [d[0], d[1], false])]);
 }
 function renderOptions(enter = true) {
   const box = $('answers'); box.innerHTML = '';
   state.options.forEach(([name, brand, ok], i) => {
     const b = document.createElement('button'); b.className = 'ans' + (enter ? ' enter' : '');
-    b.innerHTML = `<span class="L">${'ABC'[i]}</span><span><div class="n"></div></span><span class="mark"></span>`;
+    b.innerHTML = `<span class="L">${'ABCD'[i]}</span><span><div class="n"></div></span><span class="mark"></span>`;
     b.querySelector('.n').textContent = name;
     b.onclick = () => answer(i, b);
     b.disabled = state.locked;
@@ -923,7 +1010,7 @@ async function newRound() {
   state.locked = true; [...document.querySelectorAll('.ans')].forEach(b => b.disabled = true);
   const car = nextFromDeck();
   const loadP = loadCar(car, f => { loadBar.style.width = (f * 100).toFixed(0) + '%'; });
-  await driveOut();
+  await slideOut();
   if (current) { carHolder.remove(current.obj); current = null; }
   let src;
   const slow = setTimeout(() => { loaderEl.classList.remove('gone'); }, 300);
@@ -941,7 +1028,7 @@ async function newRound() {
   try { renderer.compile(obj, camera, scene); } catch (e) {} // warm up its shaders so the first frame does not stutter
   current = { car, obj };
   renderOptions(true);
-  await driveIn(obj);
+  await slideIn(obj);
   state.locked = false; [...document.querySelectorAll('.ans')].forEach(b => { if (!b.classList.contains('wrong')) b.disabled = false; });
   setTimeout(preloadAhead, 800);
 }
@@ -956,9 +1043,12 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 function answer(i, btn) {
   if (state.locked) return;
   if (state.players.length > 1 && state.selected < 0) {
+    // ask who it was, then score that answer as soon as a player is tapped
+    state.pending = i; setDrawer(true, true);
     const pl = $('players'); pl.classList.remove('nudge'); void pl.offsetWidth; pl.classList.add('nudge');
-    toast('👈 First tap the player who is answering'); Sound.tick(); return;
+    Sound.tick(); return;
   }
+  btn = btn || document.querySelectorAll('.ans')[i];
   const who = state.players.length === 1 ? 0 : state.selected;
   const [name, , ok] = state.options[i];
   if (ok) {
@@ -990,12 +1080,13 @@ function answer(i, btn) {
 }
 
 function flyPoints(fromEl, who, pts) {
-  const r = fromEl.getBoundingClientRect(), target = $('players').children[who];
+  const r = fromEl.getBoundingClientRect();
+  const target = side.classList.contains('open') ? $('players').children[who] : (state.players.length > 1 ? $('whoChip') : $('roundNo'));
   const f = document.createElement('div'); f.className = 'fly'; f.textContent = '+' + pts;
   f.style.left = (r.left + r.width / 2 - 20) + 'px'; f.style.top = (r.top - 10) + 'px'; document.body.appendChild(f);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const t = target.getBoundingClientRect();
-    f.style.left = (t.right - 56) + 'px'; f.style.top = (t.top + 4) + 'px'; f.style.transform = 'scale(.6)'; f.style.opacity = '.2';
+    f.style.left = (side.classList.contains('open') ? t.right - 56 : t.left) + 'px'; f.style.top = (t.top + 4) + 'px'; f.style.transform = 'scale(.6)'; f.style.opacity = '.2';
   }));
   setTimeout(() => {
     f.remove(); state.players[who].score += pts; renderPlayers();
@@ -1005,9 +1096,10 @@ function flyPoints(fromEl, who, pts) {
 
 /* ---- confetti on a single overlay canvas */
 const fx = $('fx'), fxc = fx.getContext('2d'); let parts = [], fxRunning = false;
-function sizeFx() { const d = Math.min(devicePixelRatio || 1, 2); fx.width = innerWidth * d; fx.height = innerHeight * d; fxc.setTransform(d, 0, 0, d, 0, 0); }
+function sizeFx() { const d = WEAK ? 1 : Math.min(devicePixelRatio || 1, 1.5); fx.width = innerWidth * d; fx.height = innerHeight * d; fxc.setTransform(d, 0, 0, d, 0, 0); }
 addEventListener('resize', sizeFx); sizeFx();
 function confetti(x, y, n = 100, spread = 1) {
+  if (WEAK) n = Math.round(n * .4);
   const cols = ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#a855f7', '#06b6d4', '#facc15'];
   for (let i = 0; i < n; i++) {
     const a = rnd(-Math.PI, 0) * spread - (spread < 1 ? Math.PI / 2 * (1 - spread) : 0), v = rnd(5, 13);
@@ -1034,12 +1126,13 @@ function startGame() {
   state.selected = state.players.length === 1 ? 0 : -1;
   state.round = 0; state.started = true;
   $('setup').classList.add('hidden'); $('results').classList.add('hidden');
-  renderPlayers(); newRound();
+  setDrawer(false); renderPlayers(); newRound();
 }
 $('stopBtn').onclick = () => { if (state.started) showResults(); };
+$('nextBtn').onclick = () => $('skipBtn').onclick();
 $('skipBtn').onclick = () => { if (!state.locked) { banner('info', current.car.name, '', 1400); state.locked = true; setTimeout(newRound, 450); } };
 function showResults() {
-  state.locked = true;
+  state.locked = true; setDrawer(false);
   const ranked = state.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.score - a.score);
   const best = ranked[0].score, winners = ranked.filter(p => p.score === best);
   $('resTitle').textContent = best === 0 ? '🏁 Game over' : winners.length > 1 ? '🤝 It’s a tie!' : `🏆 ${winners[0].name} wins!`;

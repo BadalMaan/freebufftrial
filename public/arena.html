@@ -11,7 +11,6 @@
   <link rel="modulepreload" href="/vendor/three.module.js" crossorigin />
   <link rel="preload" as="image" href="/images/arena/terrace-bg.webp" fetchpriority="high" />
   <link rel="modulepreload" href="/arena-3d.js" />
-  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@500;600;700;800;900&family=Orbitron:wght@700;800;900&display=swap" rel="stylesheet" />
@@ -540,6 +539,56 @@
   @media(prefers-reduced-motion:reduce){
     #arenaScreen .power-slot-btn.selected-power{animation:none!important}
     #arenaScreen .power-slot-btn.rotating{animation:none!important}
+  }
+</style>
+  <link rel="stylesheet" href="/css/arena.tw.css" />
+<style id="phone-tablet-select-v1">
+  /* Phones and short screens: the champion picker scrolls instead of squeezing,
+     so every name box and fighter button stays reachable, and the big button
+     to start the fight stays pinned at the bottom. */
+  @media (max-width:767px), (max-height:560px){
+    #selectScreen{overflow-y:auto!important;overflow-x:hidden!important;justify-content:flex-start!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+    #selectScreen > *{flex-shrink:0!important}
+    #selectScreen main{flex:none!important;min-height:auto!important;height:auto!important}
+    #selectScreen main > div{min-height:auto!important;overflow:visible!important}
+    #selectScreen .p-preview{height:clamp(150px,30vh,250px)!important}
+    #selectScreen > footer{position:sticky;bottom:0;z-index:5;padding:8px 0 calc(6px + env(safe-area-inset-bottom))!important;background:linear-gradient(180deg,rgba(234,243,255,0),#eaf3ff 40%)}
+    #enterArenaBtn{width:min(100%,420px);padding-top:14px!important;padding-bottom:14px!important;font-size:14px!important}
+  }
+  /* phone held sideways: the two champions side by side */
+  @media (orientation:landscape) and (max-height:560px){
+    #selectScreen main{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    #selectScreen .p-preview{height:clamp(100px,30vh,170px)!important}
+    #selectScreen header{padding:4px 10px!important}
+    #selectScreen header .text-center > div:last-child{display:none}
+    #selectScreen > div.my-1\.5{margin:4px auto!important}
+    #selectScreen main{margin:4px auto!important;gap:8px!important}
+    #selectScreen main > div{padding:8px 10px!important}
+  }
+  /* the round label sits under the health bars as one small pill (it was pinned
+     to both the top and the bottom on smaller screens and stretched into a pillar) */
+  #arenaStatusPill{bottom:auto!important;height:auto!important}
+  /* the partner's power row exists only in 2 vs 2; in 1 vs 1 it must not take up room */
+  body:not(.mode-2v2) #arenaScreen #p1MateSlotsContainer,body:not(.mode-2v2) #arenaScreen #p2MateSlotsContainer{display:none!important}
+  /* phone held sideways: the power cards, ATTACK and the second player's cards
+     share one low row, so the fighters keep most of the screen */
+  @media (orientation:landscape) and (max-height:560px){
+    #arenaScreen footer{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)!important;padding:4px 6px!important;gap:6px!important;bottom:4px!important}
+    #arenaScreen #p1SlotsContainer,#arenaScreen #p2SlotsContainer,
+    #arenaScreen #p1MateSlotsContainer,#arenaScreen #p2MateSlotsContainer{height:44px!important;gap:4px!important}
+    #arenaScreen .power-slot-btn,#arenaScreen .power-slot-btn.has-art{height:44px!important;min-height:44px!important}
+    .power-inventory .power-card{height:40px!important}
+  }
+  /* narrow phones: the health bars get the room they need for the fighters' names */
+  @media (max-width:480px){
+    #arenaThemeBtn{display:none!important}
+    #arenaScreen header{gap:4px!important}
+    #arenaScreen header .hud-line{padding:0 8px!important;gap:4px!important}
+    #arenaScreen header .hud-line-name,#arenaScreen header .hud-line-pct{font-size:11px!important;letter-spacing:.02em!important}
+  }
+  /* tablets held upright: taller champions fill the tall cards */
+  @media (min-width:768px) and (orientation:portrait){
+    #selectScreen .p-preview{height:min(46vh,560px)!important}
   }
 </style>
 </head>

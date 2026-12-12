@@ -5,7 +5,10 @@ services:
     plan: free
     buildCommand: npm install --no-audit --no-fund && npm run build
     startCommand: node scripts/serve-public.mjs
-    healthCheckPath: /arena.html
+    healthCheckPath: /healthz
     envVars:
       - key: NODE_VERSION
         value: 22.17.1
+      # signs the "password entered" cookie; Render fills in a random value once
+      - key: SESSION_SECRET
+        generateValue: true

@@ -210,6 +210,8 @@ img {
   flex-direction: column;
   justify-content: center;
   gap: clamp(16px, 2.4vh, 26px);
+  width: 100%;
+  min-width: 0;
   max-width: 1040px;
   min-height: calc(100vh - 44px);
   margin: 0 auto;
@@ -2246,4 +2248,232 @@ img {
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--green-deep);
+}
+
+
+/* =====================================================================
+   PHONES AND TABLETS: one layout per device shape
+   ===================================================================== */
+.gp-nav-short,
+.gp-frame-title {
+  display: none;
+}
+
+/* tablets (and big phones held upright): the four sections in one compact row */
+@media (min-width: 601px) and (max-width: 1080px) {
+  .gp-sidebar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .gp-sidebar > * {
+    min-height: 88px;
+  }
+}
+
+/* phones held upright: an app-style tab bar along the bottom */
+@media (max-width: 600px) {
+  .gp-shell {
+    padding: 12px 12px calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .gp-sidebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    z-index: 40;
+    width: 100%;
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-radius: 22px 22px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -14px 34px -18px rgba(51, 38, 26, 0.55);
+  }
+
+  .gp-sidebar > * {
+    min-height: 66px;
+    padding: 8px 2px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .gp-brand-text,
+  .gp-nav-label {
+    display: none;
+  }
+
+  .gp-nav-short {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #fffdf6;
+  }
+
+  .gp-brand-icon,
+  .gp-nav-icon {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+
+  .gp-brand-icon svg,
+  .gp-nav-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .gp-sidebar > .is-active {
+    box-shadow: inset 0 4px 0 rgba(255, 250, 240, 0.95);
+    filter: brightness(1.08) saturate(1.1);
+  }
+
+  .gp-home {
+    padding: 18px 0 8px;
+  }
+}
+
+/* phones held sideways: a slim rail on the left keeps the full height for content */
+@media (max-width: 1080px) and (orientation: landscape) and (max-height: 560px) {
+  .gp-shell {
+    flex-direction: row;
+    padding: 10px 12px 10px max(10px, env(safe-area-inset-left));
+    gap: 12px;
+  }
+
+  .gp-sidebar {
+    position: sticky;
+    top: 10px;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    align-self: flex-start;
+    width: 86px;
+    flex: 0 0 86px;
+    height: calc(100dvh - 20px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 20px;
+    padding-bottom: 0;
+  }
+
+  .gp-sidebar > * {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 6px 4px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .gp-brand-text,
+  .gp-nav-label {
+    display: none;
+  }
+
+  .gp-nav-short {
+    display: block;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #fffdf6;
+  }
+
+  .gp-brand-icon,
+  .gp-nav-icon {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
+  .gp-brand-icon svg,
+  .gp-nav-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .gp-sidebar > .is-active {
+    box-shadow: inset 4px 0 0 rgba(255, 250, 240, 0.95);
+    filter: brightness(1.08) saturate(1.1);
+  }
+
+  .gp-home {
+    padding: 8px 0;
+  }
+}
+
+/* a game on a phone or tablet takes the whole screen */
+@media (max-width: 1080px), (max-height: 560px) {
+  .gp-shell.is-playing .gp-sidebar {
+    display: none;
+  }
+
+  .gp-shell.is-playing .gp-frame {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    height: auto;
+    gap: 0;
+    flex-direction: column;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--cream-light);
+  }
+
+  .gp-shell.is-playing .gp-frame-body {
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .gp-shell.is-playing .gp-frame-back {
+    flex: 0 0 42px;
+    align-self: stretch;
+    width: auto;
+    height: 42px;
+    margin: 0;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: 0 1px 0 var(--line);
+    font-weight: 800;
+  }
+
+  .gp-shell.is-playing .gp-frame-title {
+    display: block;
+    font-size: 0.95rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* sideways phone + game: the back button becomes a thin strip on the left */
+@media (orientation: landscape) and (max-height: 560px) {
+  .gp-shell.is-playing .gp-frame {
+    flex-direction: row;
+  }
+
+  .gp-shell.is-playing .gp-frame-back {
+    flex: 0 0 40px;
+    width: 40px;
+    height: auto;
+    padding: 0;
+    justify-content: center;
+    box-shadow: 1px 0 0 var(--line);
+  }
+
+  .gp-shell.is-playing .gp-frame-title {
+    display: none;
+  }
 }

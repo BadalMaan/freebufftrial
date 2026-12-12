@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Fill &amp; Learn · Colouring Fun</title>
+<title>Fill &amp; Learn · Punjabi Colours</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800;900&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800;900&family=Noto+Sans+Gurmukhi:wght@600;700&display=swap" rel="stylesheet"/>
 <style>
 :root{
   --ink:#2f2618; --ink-soft:#6d5c46; --muted:#9b8a73;
@@ -14,13 +14,15 @@
   --line:#e2d5bb; --gold:#c9922f;
   --shadow:0 26px 50px -30px #4a3822;
   --font:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --pa:'Noto Sans Gurmukhi','Manrope',system-ui,sans-serif;
   --spring:cubic-bezier(.22,.9,.26,1.1);
 }
 *{box-sizing:border-box}
 html,body{height:100%}
 body{
   margin:0;font-family:var(--font);color:var(--ink);overflow:hidden;
-  background:radial-gradient(120% 90% at 12% 0%, #fff9ec 0%, #f4e9d2 46%, #efe2c8 100%);
+  background:
+    radial-gradient(120% 90% at 12% 0%, #fff9ec 0%, #f4e9d2 46%, #efe2c8 100%);
 }
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .app{height:100dvh;display:flex;flex-direction:column;padding:12px 16px 10px;gap:10px}
@@ -61,7 +63,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .view[hidden]{display:none}
 
 /* home */
-.home{gap:12px;overflow:auto;padding:2px 2px 8px;justify-content:center}
+.home{gap:12px;overflow:auto;padding:2px 2px 8px;justify-content:flex-start}
+.home > :first-child{margin-top:auto}
+.home > :last-child{margin-bottom:auto}
 .intro{text-align:center;padding:6px 8px 0}
 .intro .eyebrow{font-size:9.5px;font-weight:900;letter-spacing:3px;color:#a08a68}
 .intro h1{margin:8px 0 6px;font-size:clamp(22px,2.6vw,32px);letter-spacing:-.8px;line-height:1.15;font-weight:900}
@@ -85,6 +89,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .card-art svg{width:100%;height:100%;display:block}
 .card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 4px 2px}
 .card-foot b{font-size:13px;letter-spacing:.3px}
+.card-foot .pa{font-family:var(--pa);font-size:12px;color:#8d7654;font-weight:700}
 .card-dots{display:flex;gap:3px;margin-top:5px}
 .card-dots i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 -1px 2px #00000024}
 .card-go{
@@ -99,7 +104,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .stage{
   position:relative;flex:1 1 auto;min-width:0;display:block;
   border-radius:26px;padding:10px;
-  background:radial-gradient(70% 60% at 50% 24%, #fffdf6 0%, #f8efdb 58%, #f2e5cb 100%);
+  background:
+    radial-gradient(70% 60% at 50% 24%, #fffdf6 0%, #f8efdb 58%, #f2e5cb 100%);
   border:1px solid #ecdec2;box-shadow:var(--shadow);overflow:hidden;
 }
 .stage:before{
@@ -112,12 +118,22 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .art{display:block;width:100%;height:100%;filter:drop-shadow(0 18px 22px #4a38221f)}
 .art .fills .part{fill:var(--paper);stroke:none;cursor:pointer;transition:fill .28s ease;transform-box:fill-box;transform-origin:center}
 .art .fills .part:hover{filter:brightness(.97)}
+.art .fills .part.match{animation:matchGlow 1.9s ease-in-out infinite}
+@keyframes matchGlow{0%,100%{filter:saturate(1) brightness(1)}50%{filter:saturate(1.15) brightness(1.06)}}
 .art .fills .part.just{animation:partPop .42s var(--spring)}
-@keyframes partPop{0%{transform:scale(1)}42%{transform:scale(1.03)}100%{transform:scale(1)}}
+@keyframes partPop{0%{transform:scale(1)}42%{transform:scale(1.045)}100%{transform:scale(1)}}
 .art .ink{pointer-events:none}
-.art .ink .part{fill:none;stroke:#33291c;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
-.art .det{pointer-events:none;fill:none;stroke:#33291c;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.art .ink .part{fill:none;stroke:#33291c;stroke-width:2.7;stroke-linejoin:round;stroke-linecap:round}
+.art .det{pointer-events:none;fill:none;stroke:#33291c;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.art .det .soft{stroke-width:2;opacity:.55}
+.art .nums{pointer-events:none}
+.art .num{opacity:1;transition:opacity .25s ease,transform .25s ease;transform-box:fill-box;transform-origin:center}
+.art .num.filled{opacity:0;transform:scale(.6)}
+/* the number is a soft hint, not a rule: light, small, out of the way */
+.art .num circle{fill:#fffdf5;stroke:#d6c7a8;stroke-width:1.1;opacity:.9}
+.art .num text{font-family:var(--font);font-size:12.5px;font-weight:900;fill:#93805f;text-anchor:middle;dominant-baseline:central;opacity:.96}
 .art .faces{pointer-events:none}
+.art .num.hot circle{stroke:#2f2618;stroke-width:2.2;fill:#fff}
 .art.complete .fills .part{transition:fill .3s ease}
 .art.complete{animation:artDone .9s var(--spring)}
 @keyframes artDone{0%{transform:scale(1)}30%{transform:scale(1.035)}60%{transform:scale(.995)}100%{transform:scale(1)}}
@@ -126,10 +142,16 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 /* the picture's name, floating on the paper */
 .picTag{
   position:absolute;left:14px;top:12px;z-index:3;display:flex;align-items:center;gap:8px;
-  padding:7px 15px;border-radius:99px;background:#fffdf6e6;border:1px solid #eadcc0;
+  padding:5px 11px 5px 13px;border-radius:99px;background:#fffdf6e6;border:1px solid #eadcc0;
   backdrop-filter:blur(4px);box-shadow:0 10px 20px -18px #4a3822;
 }
-.picTag b{font-size:13px;letter-spacing:.3px}
+.picTag b{font-size:12.5px;letter-spacing:.3px}
+.picTag span{font-family:var(--pa);font-size:12px;color:#8d7654;font-weight:700}
+.speaker{
+  width:28px;height:28px;border-radius:9px;display:grid;place-items:center;
+  background:#fff5e0;border:1px solid #ecd6a2;color:#a5761f;transition:.18s;
+}
+.speaker:hover{transform:translateY(-1px);background:#ffefd1}
 
 /* paint dock */
 .dock{
@@ -138,7 +160,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   box-shadow:var(--shadow);
 }
 .palette{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(6px,1.6vw,16px);max-width:840px;margin:0 auto;width:100%}
-.pan{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:2px 0;border-radius:16px;transition:.2s var(--spring)}
+.pan{position:relative;display:flex;flex-direction:column;align-items:center;gap:13px;padding:2px 0;border-radius:16px;transition:.2s var(--spring)}
 .panFace{
   position:relative;width:100%;max-width:86px;aspect-ratio:1;border-radius:50%;background:var(--c);
   box-shadow:inset 0 -6px 12px #0000002e,inset 0 4px 8px #ffffff47,0 10px 16px -10px #3a2a16;
@@ -148,10 +170,16 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   content:"";position:absolute;left:18%;top:12%;width:34%;height:24%;border-radius:50%;
   background:linear-gradient(150deg,#ffffffb5,#ffffff00);transform:rotate(-18deg);
 }
-.panEn{font-size:10.5px;font-weight:900;letter-spacing:.6px;color:#7c6547;line-height:1}
+.panPa{font-family:var(--pa);font-size:11px;font-weight:700;color:#8d7654;line-height:1}
+.panNum{
+  position:absolute;left:50%;transform:translateX(-50%);bottom:-6px;min-width:24px;height:24px;border-radius:99px;z-index:2;
+  display:grid;place-items:center;background:#fffdf6;border:1.5px solid #d8c6a4;
+  font-size:11px;font-weight:900;color:#5c4a30;box-shadow:0 4px 8px -4px #3a2a16;
+}
 .pan:hover .panFace{transform:translateY(-2px)}
 .pan.on{background:#fff6e2;box-shadow:inset 0 0 0 1.5px #e6cfa0}
 .pan.on .panFace{transform:translateY(-3px) scale(1.06);box-shadow:0 0 0 3px #fffdf8,0 0 0 5px var(--c),0 14px 22px -12px #3a2a16,inset 0 -6px 12px #0000002e}
+.pan.on .panNum{background:var(--c);color:#fff;border-color:#ffffffb0}
 
 .now{
   display:flex;align-items:center;gap:10px;border-radius:16px;padding:9px 12px;
@@ -159,6 +187,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 }
 .now i{width:26px;height:26px;border-radius:50%;background:var(--c,#ccc);box-shadow:inset 0 -3px 6px #00000033,0 0 0 2px #ffffffb0}
 .now b{font-size:12px;letter-spacing:.4px}
+.now small{display:block;font-family:var(--pa);font-size:11px;color:#8c7452;font-weight:700}
 .dockBar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .dockBtns{display:flex;gap:8px;margin-left:auto}
 .dockBtns .tool{padding:0 16px}
@@ -195,14 +224,53 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .doneCard.show{display:flex;opacity:1;transform:translateY(0);pointer-events:auto}
 .doneCard .eyebrow{font-size:8.5px;font-weight:900;letter-spacing:2.2px;color:#a08a68;display:block}
 .doneCard h2{margin:2px 0 0;font-size:20px;letter-spacing:-.4px;white-space:nowrap}
-.doneCard p{margin:0;font-size:12px;color:#7c6a52;white-space:nowrap;font-weight:800}
+.doneCard p{margin:0;font-size:11px;color:#7c6a52;white-space:nowrap}
+.doneCard .pa{font-family:var(--pa);font-size:15px;color:#8a6a2e;font-weight:700}
 .doneCard .starsRow{font-size:19px;letter-spacing:4px;color:#eab247;margin:0}
 .doneCard .row{display:flex;gap:8px;margin-left:auto}
 .doneCard .row .tool{flex:1;min-width:118px;height:40px}
 .confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:26px}
 .confetti i{position:absolute;top:-14px;width:8px;height:12px;border-radius:3px;animation:fall 1.9s linear forwards}
 @keyframes fall{0%{opacity:0;transform:translateY(-20px) rotate(0)}10%{opacity:1}100%{opacity:0;transform:translateY(560px) rotate(620deg)}}
+.spark{position:absolute;width:10px;height:10px;border-radius:50%;pointer-events:none;animation:sparkOut .7s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes sparkOut{0%{transform:translate(-50%,-50%) scale(.3);opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(0);opacity:0}}
 
+@media (max-width:1020px){
+  .panNum{min-width:23px;height:23px;font-size:11px}
+}
+@media (max-width:640px){
+  .brand b{font-size:12.5px;letter-spacing:1px}
+  .brand small{display:none}
+  .doneCard{flex-wrap:wrap;gap:10px;padding:10px 12px}
+  .doneCard h2{font-size:18px}
+  .doneCard .row{width:100%;margin-left:0}
+  .doneCard .row .tool{min-width:0}
+  .play{flex-direction:column}
+  .side{flex:0 0 auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;max-height:none;width:100%}
+  .stage{min-height:44%}
+  .sideHead{flex:1 1 100%}
+  .palette{grid-template-columns:repeat(7,1fr);flex:1 1 100%;gap:6px}
+  .panNum{right:auto}
+  .now{flex:1 1 auto}
+  .prog{flex:1 1 100%;margin-top:0}
+  .tools{flex:1 1 100%;grid-template-columns:repeat(3,1fr);margin-top:2px}
+  .tools .wide{grid-column:auto}
+  .stage{min-height:0}
+}
+@media (max-width:560px){
+  .stars{display:none}
+  .app{padding:10px 10px 8px}
+  .palette{grid-template-columns:repeat(7,1fr);gap:5px}
+  .panNum{min-width:16px;height:16px;font-size:9px}
+}
+@media (max-height:620px){
+  .bar{min-height:0}
+  .bar .brand small{display:none}
+  .tip{display:none}
+  .app{padding:8px}
+}
+
+/* one column everywhere: the drawing owns the top, the paint dock sits under it */
 @media (max-width:760px){
   .brand b{font-size:12.5px;letter-spacing:1px}
   .brand small{display:none}
@@ -217,18 +285,28 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   .stage{min-height:46%}
 }
 @media (max-width:560px){
-  .panEn{display:none}
-  .stars{display:none}
-  .app{padding:10px 10px 8px}
-  .palette{grid-template-columns:repeat(7,1fr);gap:5px}
-  .picTag{padding:4px 10px}
+  .panPa{display:none}
+  .panNum{bottom:-7px;min-width:20px;height:20px;font-size:10px}
+  .picTag{padding:3px 8px 3px 10px}
   .picTag b{font-size:11px}
+  .picTag span{display:none}
   .dock{padding:9px 9px 10px;border-radius:18px}
 }
-@media (max-height:620px){
-  .bar{display:none}
-  .tip{display:none}
-  .app{padding:8px}
+/* phone held sideways: the picture on the left, the paints in a column on the right */
+@media (orientation:landscape) and (max-height:560px){
+  .app{padding:6px 10px;gap:6px}
+  .play{flex-direction:row;gap:10px}
+  .stage{min-height:0}
+  .dock{flex:0 0 min(300px,38vw);overflow-y:auto;padding:8px 10px;gap:8px;border-radius:18px}
+  .palette{grid-template-columns:repeat(4,1fr);gap:6px 8px}
+  .panFace{max-width:46px}
+  .pan{gap:8px}
+  .panPa{display:none}
+  .panNum{min-width:18px;height:18px;font-size:9px;bottom:-5px}
+  .dockBar{gap:6px}
+  .prog{order:3;flex:1 1 100%;min-width:0}
+  .dockBtns{flex:1 1 100%;margin-left:0}
+  .dockBtns .tool{flex:1;padding:0 6px}
 }
 </style>
 </head>
@@ -240,7 +318,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
       <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <div>
         <b>FILL &amp; LEARN</b>
-        <small>COLOURING · AGES 3–7</small>
+        <small>SPEAKING · AGES 5–8</small>
       </div>
     </div>
     <div class="spacer"></div>
@@ -250,25 +328,29 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 
   <main class="view home" id="homeView">
     <div class="intro">
-      <div class="eyebrow">NEW PICTURES EVERY VISIT</div>
-      <h1>Pick a picture. <em>Paint it.</em></h1>
-      <p>Pick a colour. Then tap a part. Every part takes any colour you like.</p>
+      <div class="eyebrow">FUNNY FRIENDS · PUNJABI COLOURS</div>
+      <h1>Pick a picture. <em>Paint it.</em> Say the colours.</h1>
+      <p>Any colour on any part. The little numbers are only a friendly hint — number 2 likes pot 2, but every colour is welcome.</p>
     </div>
     <div class="grid" id="picGrid"></div>
   </main>
 
   <main class="view play" id="playView" hidden>
     <section class="stage" id="stage">
-      <div class="picTag"><b id="picTitle">Star</b></div>
+      <div class="picTag">
+        <b id="picTitle">Flower</b>
+        <span id="picPa">ਫੁੱਲ</span>
+        <button class="speaker" id="btnSpeak" aria-label="Say the picture word in Punjabi">🔈</button>
+      </div>
       <div class="paper" id="paper"></div>
       <div class="confetti" id="confetti"></div>
       <div class="doneCard" id="doneCard">
         <div class="starsRow" id="doneStars">★★★</div>
         <div>
           <span class="eyebrow">PICTURE COMPLETE</span>
-          <h2>Well done!</h2>
+          <h2>Shabaash!</h2>
         </div>
-        <p id="doneEn">Star</p>
+        <p><span class="pa" id="donePa">ਫੁੱਲ</span> · <span id="doneEn">Flower</span></p>
         <div class="row">
           <button class="tool primary" id="btnNextDone">NEXT PICTURE</button>
           <button class="tool" id="btnHomeDone">PICTURES</button>
@@ -280,7 +362,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
       <div class="dockBar">
         <div class="now" id="now">
           <i id="nowDot"></i>
-          <div><b id="nowEn">Red</b></div>
+          <div><b id="nowEn">Red</b><small id="nowPa">ਲਾਲ</small></div>
         </div>
         <div class="prog">
           <div class="progTop"><span>PAINTED</span><b><span id="progNum">0</span> / <span id="progTotal">0</span></b></div>
@@ -297,7 +379,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 
   <footer class="tip" id="tip">
     <span class="dot" id="tipDot"></span>
-    <span id="tipText">Pick a colour, then tap a part.</span>
+    <span id="tipText">Pick a colour, then tap any part.</span>
     <span class="spacer"></span>
     <span class="kbd" id="tipKbd">TAP A PART</span>
   </footer>
@@ -307,348 +389,240 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 (function(){
   'use strict';
 
-  /* ── seven paint pots, English names only ─────────────────────── */
+  /* ══════════════════════════════════════════════════════════════════
+     Seven paint pots. Every pot paints every part: the small number on
+     a part is only a friendly hint of the colour that suits it.
+     ══════════════════════════════════════════════════════════════════ */
   const COLOURS = [
-    { hex:'#e0533f', en:'Red'    },
-    { hex:'#f0892a', en:'Orange' },
-    { hex:'#f6c445', en:'Yellow' },
-    { hex:'#3f9d57', en:'Green'  },
-    { hex:'#3a7bd5', en:'Blue'   },
-    { hex:'#8a5cd1', en:'Purple' },
-    { hex:'#ef7fa6', en:'Pink'   }
+    { n:1, hex:'#e0533f', en:'Red',    pa:'ਲਾਲ',      roman:'Lal'     },
+    { n:2, hex:'#f0892a', en:'Orange', pa:'ਸੰਤਰੀ',    roman:'Santri'  },
+    { n:3, hex:'#f6c445', en:'Yellow', pa:'ਪੀਲਾ',     roman:'Peela'   },
+    { n:4, hex:'#3f9d57', en:'Green',  pa:'ਹਰਾ',      roman:'Hara'    },
+    { n:5, hex:'#3a7bd5', en:'Blue',   pa:'ਨੀਲਾ',     roman:'Neela'   },
+    { n:6, hex:'#8a5cd1', en:'Purple', pa:'ਜਾਮਨੀ',    roman:'Jamni'   },
+    { n:7, hex:'#ef7fa6', en:'Pink',   pa:'ਗੁਲਾਬੀ',   roman:'Gulabi'  }
+  ];
+  const byNum = n => COLOURS.find(c => c.n === n) || COLOURS[0];
+
+  /* ══════════════════════════════════════════════════════════════════
+     The sketches. Each part is a simple shape with a number and a
+     place for its label. Everything is drawn twice: colour below,
+     ink on top, so the line work always stays crisp.
+     ══════════════════════════════════════════════════════════════════ */
+  const PICS = [
+    {
+      id:'flower', en:'Flower', pa:'ਫੁੱਲ', roman:'Phull',
+      parts:[
+        { n:1, s:'rect', v:[128,282,144,32,8], lab:[200,298] },
+        { n:5, s:'path', d:'M140,314 L260,314 L246,376 Q244,384 236,384 L164,384 Q156,384 154,376 Z', lab:[200,350] },
+        { n:4, s:'path', d:'M192,284 C190,252 195,226 193,202 L207,202 C209,226 204,254 206,284 Z', lab:[200,238] },
+        { n:4, s:'path', d:'M194,266 C168,248 140,254 132,278 C158,292 188,284 194,266 Z', lab:[158,274] },
+        { n:4, s:'path', d:'M206,242 C232,224 260,230 268,254 C242,268 212,260 206,242 Z', lab:[244,250] },
+        { n:7, s:'ellipse', v:[200,88,32,46,0],    lab:[200,60] },
+        { n:6, s:'ellipse', v:[254,119,32,46,60],  lab:[280,102] },
+        { n:7, s:'ellipse', v:[254,181,32,46,120], lab:[280,198] },
+        { n:6, s:'ellipse', v:[200,212,32,46,180], lab:[200,240] },
+        { n:7, s:'ellipse', v:[146,181,32,46,240], lab:[120,198] },
+        { n:6, s:'ellipse', v:[146,119,32,46,300], lab:[120,102] },
+        { n:3, s:'circle', v:[200,150,34], lab:[200,150] },
+        { n:2, s:'circle', v:[334,86,30], lab:[334,86] }
+      ],
+      det:'M200,150 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0 M200,150 m-21,0 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 M334,86 m-42,0 h-12 M334,86 m42,0 h12 M334,86 m0,-42 v-12 M334,86 m0,42 v12 M334,86 m-30,-30 l-9,-9 M334,86 m30,-30 l9,-9 M334,86 m-30,30 l-9,9 M334,86 m30,30 l9,9'
+    },
+    {
+      id:'fish', en:'Fish', pa:'ਮੱਛੀ', roman:'Machhi',
+      parts:[
+        { n:5, s:'rect', v:[20,20,360,360,60], lab:[62,64] },
+        { n:3, s:'path', d:'M20,326 C110,306 190,320 260,312 C320,306 352,314 380,306 L380,360 Q380,380 360,380 L40,380 Q20,380 20,360 Z', lab:[74,360] },
+        { n:4, s:'path', d:'M70,332 C50,298 76,272 60,244 C51,226 64,208 70,194 L86,198 C76,218 92,240 80,264 C70,286 90,306 78,330 Z', lab:[70,268] },
+        { n:4, s:'path', d:'M330,330 C312,300 336,274 322,248 C314,230 326,214 332,202 L346,206 C338,224 350,244 340,266 C330,288 348,306 338,328 Z', lab:[336,270] },
+        { n:7, s:'path', d:'M102,196 L42,138 Q32,196 42,254 Z', lab:[66,196] },
+        { n:1, s:'ellipse', v:[198,196,104,74,0], lab:[150,156] },
+        { n:2, s:'path', d:'M174,128 Q208,74 248,124 Z', lab:[210,106] },
+        { n:6, s:'path', d:'M176,262 Q208,312 244,258 Z', lab:[210,292] },
+        { n:3, s:'path', d:'M184,208 Q214,186 234,210 Q212,232 184,208 Z', lab:[210,208] },
+        { n:5, s:'circle', v:[266,170,18], lab:[266,170] }
+      ],
+      det:'M266,170 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 M232,140 q22,56 2,112 M306,196 q12,7 22,1 M316,150 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 M334,116 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0'
+    },
+    {
+      id:'house', en:'House', pa:'ਘਰ', roman:'Ghar',
+      parts:[
+        { n:3, s:'circle', v:[318,82,36], lab:[318,82] },
+        { n:6, s:'rect', v:[248,96,32,70,4], lab:[264,120] },
+        { n:1, s:'path', d:'M52,186 L200,78 L348,186 Z', lab:[200,150] },
+        { n:7, s:'rect', v:[86,186,228,152,6], lab:[100,306] },
+        { n:2, s:'path', d:'M176,252 L224,252 L224,338 L176,338 Z M176,252 Q200,226 224,252', lab:[200,300] },
+        { n:5, s:'rect', v:[108,206,56,52,6], lab:[136,232] },
+        { n:5, s:'rect', v:[240,206,56,52,6], lab:[268,232] },
+        { n:4, s:'path', d:'M62,338 C62,308 92,296 112,312 C132,296 164,308 164,338 Z', lab:[112,326] },
+        { n:4, s:'path', d:'M296,338 C296,312 322,302 340,316 C358,302 384,312 384,338 Z', lab:[340,328] },
+        { n:6, s:'path', d:'M160,338 L240,338 L252,384 L148,384 Z', lab:[200,364] }
+      ],
+      det:'M318,82 m-54,0 M318,82 m-44,0 M318,82 m44,0 M318,82 m0,-54 M318,82 m0,44 M136,232 l56,0 M136,232 l0,52 M268,232 l56,0 M268,232 l0,52 M200,300 l0,38'
+    },
+    {
+      id:'cake', en:'Cake', pa:'ਕੇਕ', roman:'Cake',
+      parts:[
+        { n:4, s:'ellipse', v:[200,336,152,28,0], lab:[84,336] },
+        { n:2, s:'rect', v:[78,244,244,88,10], lab:[112,290] },
+        { n:7, s:'rect', v:[106,170,188,74,10], lab:[136,208] },
+        { n:1, s:'rect', v:[134,112,132,60,10], lab:[232,152] },
+        { n:6, s:'path', d:'M134,122 Q146,146 160,122 Q174,148 190,122 Q204,148 220,122 Q236,148 250,122 L250,112 Q250,104 240,104 L144,104 Q134,104 134,112 Z', lab:[162,126] },
+        { n:5, s:'rect', v:[158,74,13,32,3], lab:[164,92] },
+        { n:5, s:'rect', v:[194,68,13,38,3], lab:[200,88] },
+        { n:5, s:'rect', v:[230,74,13,32,3], lab:[236,92] },
+        { n:3, s:'path', d:'M164,72 C154,60 158,48 166,44 C176,50 176,62 164,72 Z', lab:[164,56] },
+        { n:3, s:'path', d:'M200,66 C190,54 194,40 202,36 C212,42 212,54 200,66 Z', lab:[200,48] },
+        { n:3, s:'path', d:'M236,72 C226,60 230,48 238,44 C248,50 248,62 236,72 Z', lab:[236,56] }
+      ],
+      det:'M106,196 q10,14 20,0 q10,14 20,0 q10,14 20,0 q10,14 20,0 q10,14 20,0 q10,14 20,0 q10,14 20,0 M78,258 q14,12 28,0 q14,12 28,0 q14,12 28,0 q14,12 28,0 q14,12 28,0 q14,12 28,0 q14,12 28,0 q14,12 28,0'
+    },
+    {
+      id:'car', en:'Car', pa:'ਕਾਰ', roman:'Car',
+      parts:[
+        { n:4, s:'rect', v:[16,312,368,58,26], lab:[52,344] },
+        { n:2, s:'path', d:'M62,294 L338,294 L338,306 Q338,314 328,314 L72,314 Q62,314 62,306 Z', lab:[200,304] },
+        { n:7, s:'path', d:'M42,280 Q42,246 80,242 L320,242 Q356,246 358,276 L358,286 Q358,296 344,296 L56,296 Q42,296 42,286 Z', lab:[214,272] },
+        { n:1, s:'path', d:'M126,242 L162,190 Q168,180 182,180 L246,180 Q260,180 268,190 L306,242 Z', lab:[298,214] },
+        { n:5, s:'path', d:'M172,236 L196,192 L214,192 L214,236 Z', lab:[196,216] },
+        { n:5, s:'path', d:'M228,236 L228,192 L244,192 L272,236 Z', lab:[248,216] },
+        { n:6, s:'circle', v:[124,292,40], lab:[124,320] },
+        { n:6, s:'circle', v:[292,292,40], lab:[292,320] },
+        { n:3, s:'circle', v:[350,262,10], lab:[350,262] }
+      ],
+      det:'M124,292 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0 M292,292 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0 M62,262 L104,262 M316,262 L356,262 M16,344 L384,344'
+    },
+    {
+      id:'butterfly', en:'Butterfly', pa:'ਤਿੱਤਲੀ', roman:'Tittli',
+      parts:[
+        { n:5, s:'ellipse', v:[200,214,22,76,0], lab:[200,240] },
+        { n:6, s:'circle', v:[200,128,22], lab:[200,128] },
+        { n:7, s:'path', d:'M192,152 C146,96 74,96 62,152 C52,200 118,226 192,198 Z', lab:[122,150] },
+        { n:6, s:'path', d:'M208,152 C254,96 326,96 338,152 C348,200 282,226 208,198 Z', lab:[278,150] },
+        { n:6, s:'path', d:'M192,222 C142,248 92,266 104,304 C116,338 168,324 196,276 Z', lab:[142,286] },
+        { n:7, s:'path', d:'M208,222 C258,248 308,266 296,304 C284,338 232,324 204,276 Z', lab:[258,286] },
+        { n:3, s:'circle', v:[124,150,17], lab:[124,150] },
+        { n:3, s:'circle', v:[276,150,17], lab:[276,150] },
+        { n:1, s:'circle', v:[136,282,13], lab:[136,282] },
+        { n:1, s:'circle', v:[264,282,13], lab:[264,282] },
+        { n:4, s:'path', d:'M62,362 C62,342 86,334 100,346 C114,334 140,342 140,362 Z', lab:[101,356] },
+        { n:4, s:'path', d:'M260,362 C260,342 284,334 298,346 C312,334 338,342 338,362 Z', lab:[299,356] },
+        { n:2, s:'circle', v:[176,96,8], lab:[176,96] },
+        { n:2, s:'circle', v:[224,96,8], lab:[224,96] }
+      ],
+      det:'M192,110 C176,90 162,80 150,74 M208,110 C224,90 238,80 250,74 M176,96 q-4,-10 -10,-14 M224,96 q4,-10 10,-14 M200,150 L200,290'
+    }
   ];
 
-  /* ── shape helpers ────────────────────────────────────────────── */
-  const R = (x,y,w,h,r) => ({ s:'rect', v:[x,y,w,h,r||0] });
-  const C = (x,y,r)      => ({ s:'circle', v:[x,y,r] });
-  const E = (x,y,rx,ry,rot) => ({ s:'ellipse', v:[x,y,rx,ry,rot||0] });
-  const P = d            => ({ s:'path', d:d });
-  function star(cx,cy,ro,ri,pts){
-    pts = pts || 5;
-    let d = '';
-    for (let i = 0; i < pts * 2; i++) {
-      const a = -Math.PI/2 + i * Math.PI / pts;
-      const r = i % 2 ? ri : ro;
-      d += (i ? ' L' : 'M') + (cx + Math.cos(a)*r).toFixed(1) + ',' + (cy + Math.sin(a)*r).toFixed(1);
-    }
-    return d + ' Z';
-  }
-
-  /* ── a friendly face, drawn as thin lines inside one part ─────── */
-  function face(x,y,s){
-    const ex = s * 0.3, er = Math.max(1.9, s * 0.13), w = Math.max(2, s * 0.09).toFixed(1);
-    const ey = y - s * 0.08;
-    return '<g stroke="#2b2418" fill="none" stroke-linecap="round">' +
-      '<circle cx="' + (x-ex) + '" cy="' + ey + '" r="' + er + '" fill="#2b2418" stroke="none"/>' +
-      '<circle cx="' + (x+ex) + '" cy="' + ey + '" r="' + er + '" fill="#2b2418" stroke="none"/>' +
-      '<path d="M' + (x - s*0.3) + ',' + (y + s*0.14) + ' Q' + x + ',' + (y + s*0.46) + ' ' + (x + s*0.3) + ',' + (y + s*0.14) + '" stroke-width="' + w + '"/>' +
+  /* ══════════════════════════════════════════════════════════════════
+     One friendly face on every sketch: two eyes, a smile and rosy
+     cheeks. It sits above the ink, so it shows on bare paper too.
+     ══════════════════════════════════════════════════════════════════ */
+  function faceMarkup(x, y, s, o) {
+    o = o || {};
+    const ex = (o.spread == null ? 0.3 : o.spread) * s;
+    const er = (o.eye == null ? 0.135 : o.eye) * s;
+    const w = Math.max(1.7, s * 0.085).toFixed(1);
+    const ey = y - s * 0.07;
+    const cheek = o.cheeks === false ? '' :
+      '<circle cx="' + (x - s * 0.47) + '" cy="' + (y + s * 0.22) + '" r="' + (s * 0.1) + '" fill="#ff9db1" opacity=".5" stroke="none"/>' +
+      '<circle cx="' + (x + s * 0.47) + '" cy="' + (y + s * 0.22) + '" r="' + (s * 0.1) + '" fill="#ff9db1" opacity=".5" stroke="none"/>';
+    return '<g stroke="#2b2418" stroke-linecap="round" fill="none">' +
+      '<circle cx="' + (x - ex) + '" cy="' + ey + '" r="' + er + '" fill="#2b2418" stroke="none"/>' +
+      '<circle cx="' + (x + ex) + '" cy="' + ey + '" r="' + er + '" fill="#2b2418" stroke="none"/>' +
+      '<path d="M' + (x - s * 0.29) + ',' + (y + s * 0.14) + ' Q' + x + ',' + (y + s * (o.smile || 0.5)) + ' ' + (x + s * 0.29) + ',' + (y + s * 0.14) + '" stroke-width="' + w + '"/>' +
+      cheek +
       '</g>';
   }
 
-  /* ══════════════════════════════════════════════════════════════
-     32 colouring pictures. No two lines cross: every shape is
-     either well apart from its neighbours or safely inside one.
-     ══════════════════════════════════════════════════════════════ */
-  const PICS = [
+  const FACES = {
+    /* the grinning flower pot */
+    flower: faceMarkup(200, 348, 34),
+    /* the fish keeps its own painted eye, so it only needs a big smile */
+    fish: '<g stroke="#2b2418" stroke-linecap="round" fill="none" stroke-width="3.4">' +
+          '<path d="M238,222 Q257,246 277,219"/></g>' +
+          '<circle cx="230" cy="206" r="9" fill="#ff9db1" opacity=".45"/>',
+    /* a smiling sun over the roof */
+    house: faceMarkup(318, 78, 30),
+    /* the middle layer of the cake */
+    cake: faceMarkup(200, 284, 42),
+    /* eyes in the two windows, a smile on the bonnet */
+    car: '<g stroke="#2b2418" stroke-linecap="round" fill="none">' +
+         '<circle cx="194" cy="214" r="5.6" fill="#2b2418" stroke="none"/>' +
+         '<circle cx="246" cy="214" r="5.6" fill="#2b2418" stroke="none"/>' +
+         '<path d="M206,268 Q220,281 234,268" stroke-width="3.4"/>' +
+         '<circle cx="180" cy="252" r="5" fill="#ff9db1" opacity=".45" stroke="none"/>' +
+         '<circle cx="258" cy="252" r="5" fill="#ff9db1" opacity=".45" stroke="none"/>' +
+         '</g>',
+    /* the butterfly's little head */
+    butterfly: faceMarkup(200, 125, 26)
+  };
 
-    /* ── superheroes ───────────────────────────────────────────── */
-    { id:'super-boy', en:'Super Boy', parts:[
-      P('M148,152 L104,292 L150,268 Z'), P('M252,152 L296,292 L250,268 Z'),
-      C(200,104,38), R(166,146,68,92,10),
-      R(130,154,30,78,12), R(240,154,30,78,12),
-      R(170,244,26,76,8), R(204,244,26,76,8),
-      R(158,326,36,18,8), R(206,326,36,18,8)
-    ], faces: face(200,104,38) },
+  /* ── tiny helpers ───────────────────────────────────────────────── */
+  const $ = id => document.getElementById(id);
+  const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
+  const STORE = 'gpa_fill_learn_v1';
 
-    { id:'super-girl', en:'Super Girl', parts:[
-      C(146,80,20), C(254,80,20),
-      P('M150,154 L112,286 L152,266 Z'), P('M250,154 L288,286 L248,266 Z'),
-      C(200,110,38), R(166,152,68,80,10),
-      P('M162,238 L238,238 L254,272 L146,272 Z'),
-      R(130,160,30,72,12), R(240,160,30,72,12),
-      R(172,278,24,52,8), R(204,278,24,52,8),
-      R(158,334,38,18,8), R(204,334,38,18,8)
-    ], faces: face(200,110,38) },
-
-    { id:'robot', en:'Robot', parts:[
-      C(200,42,14),
-      R(158,60,84,62,14),
-      R(148,130,104,96,16),
-      R(110,140,32,76,10), R(258,140,32,76,10),
-      R(168,234,26,66,6), R(206,234,26,66,6),
-      R(156,306,42,18,8), R(202,306,42,18,8)
-    ], det:'M176,88 h14 M210,88 h14 M182,108 h36' },
-
-    { id:'rocket', en:'Rocket', parts:[
-      P('M200,42 L238,116 L162,116 Z'),
-      R(162,122,76,164,10),
-      P('M158,236 L116,300 L158,300 Z'), P('M242,236 L284,300 L242,300 Z'),
-      P('M172,292 L200,352 L228,292 Z'),
-      C(92,120,14), C(310,190,12)
-    ], det:'M182,150 h36 M182,178 h36' },
-
-    { id:'shield', en:'Shield', parts:[
-      P('M200,54 L318,98 L318,214 Q318,300 200,352 Q82,300 82,214 L82,98 Z'),
-      C(66,110,12), C(336,110,12), C(66,290,10), C(336,290,10)
-    ], det:'M200,110 L236,150 L200,190 L164,150 Z' },
-
-    { id:'star', en:'Star', parts:[
-      P(star(200,196,118,50)),
-      P(star(64,84,24,11)), P(star(336,84,24,11)),
-      P(star(64,320,20,9)), P(star(336,320,20,9)),
-      C(200,44,10), C(200,352,10)
-    ] },
-
-    /* ── animals ───────────────────────────────────────────────── */
-    { id:'cat', en:'Cat', parts:[
-      P('M158,88 L146,34 L196,58 Z'), P('M242,88 L254,34 L204,58 Z'),
-      C(200,132,58),
-      E(200,262,86,62),
-      R(136,322,30,42,8), R(234,322,30,42,8),
-      P('M286,246 Q336,232 330,158 L306,164 Q312,216 268,232 Z')
-    ], faces: face(200,132,58), det:'M300,196 q14,8 24,2' },
-
-    { id:'dog', en:'Dog', parts:[
-      E(96,86,26,44,-25), E(304,86,26,44,25),
-      C(200,140,88),
-      E(200,262,56,32),
-      C(120,352,26), C(280,352,26)
-    ], faces: face(200,126,88), det:'M200,250 m-9,0 a9,7 0 1,0 18,0 a9,7 0 1,0 -18,0' },
-
-    { id:'fish', en:'Fish', parts:[
-      E(190,200,110,80),
-      P('M298,200 L374,148 L374,252 Z'),
-      P('M168,144 L198,128 L232,146 Z'),
-      P('M168,256 L198,272 L232,254 Z'),
-      C(70,90,14), C(46,130,10)
-    ], det:'M116,176 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 M240,200 q18,-14 36,0' },
-
-    { id:'butterfly', en:'Butterfly', parts:[
-      C(200,112,26), E(200,220,20,80),
-      E(118,150,56,50,-18), E(282,150,56,50,18),
-      E(130,256,48,42,18), E(270,256,48,42,18)
-    ], det:'M186,92 q-14,-20 -30,-26 M214,92 q14,-20 30,-26' },
-
-    { id:'bird', en:'Bird', parts:[
-      E(200,240,86,64),
-      C(200,120,48),
-      P('M246,106 L296,120 L246,136 Z'),
-      E(164,238,52,34,-16),
-      P('M114,240 L58,192 L72,276 Z'),
-      R(176,300,12,40,4), R(212,300,12,40,4),
-      R(158,338,44,12,6), R(200,338,44,12,6)
-    ], faces: face(200,120,48) },
-
-    { id:'elephant', en:'Elephant', parts:[
-      E(224,240,88,70),
-      C(80,190,50), E(84,180,26,32,0),
-      P('M48,248 Q40,300 66,326 Q90,342 100,318 Q74,302 84,252 Z'),
-      R(152,310,28,56,8), R(222,310,28,56,8), R(286,310,28,56,8)
-    ], faces: face(80,186,44) },
-
-    { id:'snail', en:'Snail', parts:[
-      C(240,188,84),
-      P('M96,286 L352,286 Q376,286 376,318 Q376,336 356,336 L112,336 Q92,336 92,318 Z'),
-      C(96,240,34)
-    ], det:'M196,196 a44,44 0 1,0 88,0 a44,44 0 1,0 -88,0 M240,196 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0 M96,206 l-16,-26 M78,222 l-26,-18' },
-
-    { id:'caterpillar', en:'Caterpillar', parts:[
-      C(70,268,34), C(142,264,34), C(214,268,34), C(286,264,34), C(356,268,32)
-    ], faces: face(70,268,30) },
-
-    /* ── things ────────────────────────────────────────────────── */
-    { id:'house', en:'House', parts:[
-      P('M200,74 L340,186 L60,186 Z'),
-      R(84,192,232,156,10),
-      R(176,270,50,74,6),
-      R(112,216,52,48,6), R(238,216,52,48,6)
-    ], det:'M138,216 v48 M112,240 h52 M264,216 v48 M238,240 h52' },
-
-    { id:'car', en:'Car', parts:[
-      R(48,252,304,66,18),
-      R(152,186,120,60,14),
-      R(166,198,40,34,8), R(218,198,40,34,8),
-      C(120,330,34), C(300,330,34)
-    ], det:'M104,270 h40 M64,290 h24' },
-
-    { id:'truck', en:'Truck', parts:[
-      R(232,176,124,92,10),
-      R(56,196,164,72,8),
-      R(252,192,84,44,8),
-      C(120,306,32), C(300,306,32)
-    ], det:'M64,214 h148 M64,236 h148 M64,258 h148' },
-
-    { id:'train', en:'Train', parts:[
-      R(96,196,180,84,10),
-      R(220,120,90,70,8),
-      R(120,140,36,52,6),
-      C(128,96,26),
-      C(136,304,26), C(216,304,26), C(300,304,26)
-    ], det:'M240,136 h50 M240,156 h50 M110,222 h140' },
-
-    { id:'boat', en:'Boat', parts:[
-      P('M56,268 L344,268 L300,340 L100,340 Z'),
-      R(196,120,10,142,3),
-      P('M214,140 L214,250 L318,250 Z'),
-      P('M186,140 L186,250 L86,250 Z')
-    ], det:'M78,300 h60 M200,300 h80' },
-
-    { id:'plane', en:'Paper Plane', parts:[
-      P('M64,296 L344,128 L206,300 Z'),
-      P('M206,300 L344,128 L302,336 Z'),
-      C(112,150,14), C(326,286,10)
-    ], det:'M120,290 q40,-16 80,0 q40,16 80,0' },
-
-    { id:'kite', en:'Kite', parts:[
-      P('M200,60 L320,196 L200,332 L80,196 Z'),
-      C(178,352,14), C(196,376,12), C(232,360,10)
-    ], det:'M200,60 L200,332 M80,196 L320,196' },
-
-    { id:'balloon', en:'Balloon', parts:[
-      E(200,160,80,96),
-      P('M186,258 L214,258 L200,282 Z'),
-      C(84,300,30), C(316,300,30)
-    ], det:'M200,282 q10,26 -2,44 M54,300 a30,30 0 0 1 60,0 M286,300 a30,30 0 0 1 60,0' },
-
-    { id:'ice-cream', en:'Ice Cream', parts:[
-      P('M160,196 L240,196 L200,340 Z'),
-      C(200,146,50),
-      C(200,76,22),
-      C(104,120,14), C(296,130,14)
-    ], det:'M174,214 L186,300 M226,214 L214,300' },
-
-    { id:'cupcake', en:'Cupcake', parts:[
-      P('M128,232 L272,232 L246,344 L154,344 Z'),
-      P('M120,232 Q120,158 200,158 Q280,158 280,232 Z'),
-      C(200,120,22)
-    ], det:'M152,250 v76 M180,250 v84 M208,250 v84 M236,250 v76' },
-
-    /* ── nature and fun ────────────────────────────────────────── */
-    { id:'sun', en:'Sun', parts:[
-      C(200,200,84),
-      C(312,200,18), C(256,297,18), C(144,297,18),
-      C(88,200,18), C(144,103,18), C(256,103,18)
-    ], faces: face(200,200,84) },
-
-    { id:'rainbow', en:'Rainbow', parts:[
-      P('M32,300 A168,168 0 0 1 368,300 L334,300 A134,134 0 0 0 66,300 Z'),
-      P('M74,300 A126,126 0 0 1 326,300 L292,300 A92,92 0 0 0 108,300 Z'),
-      P('M116,300 A84,84 0 0 1 284,300 L250,300 A50,50 0 0 0 150,300 Z'),
-      P('M158,300 A42,42 0 0 1 242,300 Z'),
-      C(58,308,30), C(342,308,30)
-    ] },
-
-    { id:'tree', en:'Tree', parts:[
-      R(184,246,32,104,8),
-      P('M200,74 C130,74 96,140 118,192 C132,226 168,244 200,244 C232,244 268,226 282,192 C304,140 270,74 200,74 Z'),
-      C(160,160,20), C(240,180,18)
-    ], det:'M120,300 h160' },
-
-    { id:'flower', en:'Flower', parts:[
-      C(200,120,32),
-      C(270,120,28), C(235,181,28), C(165,181,28),
-      C(130,120,28), C(165,59,28), C(235,59,28),
-      R(192,224,16,54,6),
-      E(158,250,32,18,-20), E(242,250,32,18,20),
-      R(126,296,148,86,12)
-    ] },
-
-    { id:'moon', en:'Moon and Stars', parts:[
-      P('M200,96 A100,100 0 1 0 200,296 A78,78 0 1 1 200,96 Z'),
-      P(star(320,90,32,15)), P(star(62,250,26,12)), P(star(322,262,22,10))
-    ] },
-
-    { id:'apple', en:'Apple', parts:[
-      P('M200,116 C120,116 96,180 106,240 C116,300 160,340 200,340 C240,340 284,300 294,240 C304,180 280,116 200,116 Z'),
-      R(196,64,12,52,6),
-      E(256,104,40,18,-25),
-      C(158,190,22)
-    ], det:'M200,150 q-6,26 0,52' },
-
-    { id:'crown', en:'Crown', parts:[
-      P('M96,304 L96,140 L152,196 L200,120 L248,196 L304,140 L304,304 Z'),
-      R(110,250,180,40,6),
-      C(200,170,20), C(146,214,14), C(254,214,14)
-    ] },
-
-    { id:'drum', en:'Drum', parts:[
-      R(96,170,208,150,16),
-      R(96,170,208,30,14),
-      P('M58,112 L116,152 L108,164 L50,124 Z'),
-      P('M342,112 L284,152 L292,164 L350,124 Z'),
-      C(54,116,16), C(346,116,16)
-    ], det:'M120,208 L120,296 M160,208 L160,296 M200,208 L200,296 M240,208 L240,296 M280,208 L280,296' }
-
-  ];
-
-  /* ── random order, and a random next picture ─────────────────── */
-  function shuffled(n){
-    const a = [];
-    for (let i = 0; i < n; i++) a.push(i);
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const t = a[i]; a[i] = a[j]; a[j] = t;
-    }
-    return a;
-  }
-  let order = shuffled(PICS.length);
-  let queue = [];
-
-  function nextIndex(){
-    if (!queue.length) queue = shuffled(PICS.length);
-    let i = queue.pop();
-    while (i === state.picIndex && PICS.length > 1) {
-      if (!queue.length) queue = shuffled(PICS.length);
-      i = queue.pop();
-    }
-    return i;
-  }
-
-  /* ── render one sketch ───────────────────────────────────────── */
-  function shapeEl(p, cls, extra){
-    const base = 'class="' + cls + '" data-i="' + p.i + '"' + (extra || '');
+  function shapeEl(p, cls, extra) {
+    const base = 'class="' + cls + '" data-i="' + p.i + '" data-n="' + p.n + '"' + (extra || '');
     if (p.s === 'circle') return '<circle ' + base + ' cx="' + p.v[0] + '" cy="' + p.v[1] + '" r="' + p.v[2] + '"/>';
-    if (p.s === 'ellipse'){
+    if (p.s === 'ellipse') {
       const rot = p.v[4] ? ' transform="rotate(' + p.v[4] + ' ' + p.v[0] + ' ' + p.v[1] + ')"' : '';
       return '<ellipse ' + base + ' cx="' + p.v[0] + '" cy="' + p.v[1] + '" rx="' + p.v[2] + '" ry="' + p.v[3] + '"' + rot + '/>';
     }
-    if (p.s === 'rect') return '<rect ' + base + ' x="' + p.v[0] + '" y="' + p.v[1] + '" width="' + p.v[2] + '" height="' + p.v[3] + '" rx="' + p.v[4] + '"/>';
+    if (p.s === 'rect') {
+      return '<rect ' + base + ' x="' + p.v[0] + '" y="' + p.v[1] + '" width="' + p.v[2] + '" height="' + p.v[3] + '" rx="' + (p.v[4] || 0) + '"/>';
+    }
     return '<path ' + base + ' d="' + p.d + '"/>';
   }
 
-  function artMarkup(pic, opts){
+  function artMarkup(pic, opts) {
     opts = opts || {};
     const parts = pic.parts.map((p, i) => (p.i = i, p));
     const fills = parts.map(p => shapeEl(p, 'part')).join('');
     const ink = parts.map(p => shapeEl(p, 'part')).join('');
-    return '<svg class="art' + (opts.cls ? ' ' + opts.cls : '') + '" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" aria-label="' + pic.en + ' colouring picture">' +
-      '<g class="fills">' + fills + '</g>' +
-      '<g class="ink">' + ink + '</g>' +
-      (pic.det ? '<g class="det">' + pic.det.split(' M').map((seg, i) => '<path d="' + (i ? 'M' : '') + seg + '"/>').join('') + '</g>' : '') +
-      (pic.faces ? '<g class="faces">' + pic.faces + '</g>' : '') +
-      '<g class="fx"></g>' +
-    '</svg>';
+    const nums = opts.hideNums ? '' : parts.map(p =>
+      '<g class="num" data-i="' + p.i + '"><circle cx="' + p.lab[0] + '" cy="' + p.lab[1] + '" r="13.5"/>' +
+      '<text x="' + p.lab[0] + '" y="' + p.lab[1] + '">' + p.n + '</text></g>'
+    ).join('');
+    return '' +
+      '<svg class="art' + (opts.cls ? ' ' + opts.cls : '') + '" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" aria-label="' + pic.en + ' colouring picture">' +
+        '<defs>' +
+          '<filter id="wob' + (opts.k || '') + '" x="-12%" y="-12%" width="124%" height="124%">' +
+            '<feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="2" seed="9" result="n"/>' +
+            '<feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>' +
+          '</filter>' +
+        '</defs>' +
+        '<g class="fills">' + fills + '</g>' +
+        '<g class="ink" filter="url(#wob' + (opts.k || '') + ')">' + ink + '</g>' +
+        (pic.det ? '<g class="det">' + pic.det.split(' M').map((seg, i) => '<path d="' + (i ? 'M' : '') + seg + '"/>').join('') + '</g>' : '') +
+        (FACES[pic.id] ? '<g class="faces">' + FACES[pic.id] + '</g>' : '') +
+        '<g class="nums">' + nums + '</g>' +
+        '<g class="fx"></g>' +
+      '</svg>';
   }
 
-  /* ── state ───────────────────────────────────────────────────── */
-  const state = { picIndex:-1, pic:null, sel:0, filled:{}, history:[], stars:{}, sound:true, done:false };
-  const $ = id => document.getElementById(id);
-  const STORE = 'gpa_fill_learn_v2';
+  /* ── state ─────────────────────────────────────────────────────── */
+  const state = {
+    picIndex: -1, pic: null, sel: 1, filled: {}, history: [], mistakes: 0,
+    stars: {}, sound: true, done: false
+  };
 
-  function load(){
+  function load() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORE) || '{}');
       state.stars = raw.stars || {};
       state.sound = raw.sound !== false;
     } catch (e) {}
   }
-  function save(){
+  function save() {
     try { localStorage.setItem(STORE, JSON.stringify({ stars: state.stars, sound: state.sound })); } catch (e) {}
   }
 
-  /* ── sound: tiny synth, no files ─────────────────────────────── */
+  /* ── sound: tiny synth, no files ───────────────────────────────── */
   let ac = null;
-  function tone(freq, when, dur, type, vol){
+  function tone(freq, when, dur, type, vol) {
     if (!state.sound) return;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -666,128 +640,169 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   }
   const sfx = {
     paint: () => { tone(520, 0, 0.16, 'triangle', 0.12); tone(780, 0.05, 0.18, 'sine', 0.08); },
-    done:  () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.32, 'triangle', 0.14)); },
-    tap:   () => { tone(660, 0, 0.08, 'sine', 0.07); }
+    wrong: () => { tone(180, 0, 0.16, 'sawtooth', 0.08); tone(140, 0.07, 0.2, 'sine', 0.07); },
+    done: () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.32, 'triangle', 0.14)); },
+    tap: () => { tone(660, 0, 0.08, 'sine', 0.07); }
   };
 
-  /* ── home ────────────────────────────────────────────────────── */
-  function renderHome(){
+  /* ── speech ───────────────────────────────────────────────────── */
+  let paVoice = null, voicesReady = false;
+  function pickVoice() {
+    if (!('speechSynthesis' in window)) return;
+    const list = speechSynthesis.getVoices() || [];
+    paVoice = list.find(v => /^pa/i.test(v.lang)) || list.find(v => /hi|ur/i.test(v.lang)) || null;
+    voicesReady = true;
+  }
+  if ('speechSynthesis' in window) {
+    pickVoice();
+    speechSynthesis.onvoiceschanged = pickVoice;
+  }
+  function speak(pa, roman) {
+    if (!state.sound || !('speechSynthesis' in window)) return;
+    try {
+      if (!voicesReady) pickVoice();
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(paVoice ? pa : roman);
+      if (paVoice) { u.voice = paVoice; u.lang = paVoice.lang; }
+      else { u.lang = 'en-IN'; }
+      u.rate = 0.86; u.pitch = 1.02;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  /* ── home ──────────────────────────────────────────────────────── */
+  function renderHome() {
     const grid = $('picGrid');
-    grid.innerHTML = order.map(i => {
-      const pic = PICS[i];
+    grid.innerHTML = PICS.map((pic, i) => {
       const dots = COLOURS.map(c => '<i style="background:' + c.hex + '"></i>').join('');
+      const preview = artMarkup(pic, { hideNums: true, cls: 'preview', k: 'p' + i });
       return '<button class="card" data-pic="' + i + '">' +
-        '<span class="card-art">' + artMarkup(pic, { cls:'preview' }) + '</span>' +
-        '<span class="card-foot"><span><b>' + pic.en + '</b><span class="card-dots">' + dots + '</span></span></span>' +
+        '<span class="card-art">' + preview + '</span>' +
+        '<span class="card-foot"><span><b>' + pic.en + '</b><span class="card-dots">' + dots + '</span></span>' +
+        '<span class="pa">' + pic.pa + '</span></span>' +
         '<span class="card-go">▶</span>' +
       '</button>';
     }).join('');
-    grid.querySelectorAll('.card').forEach(card => {
-      const pic = PICS[Number(card.dataset.pic)];
+    // a light preview fill so the cards look painted, not blank
+    grid.querySelectorAll('.card').forEach((card, i) => {
+      const pic = PICS[i];
+      const globalIdx = i;
       card.querySelectorAll('.fills .part').forEach((el, k) => {
-        if (k % 3) el.style.fill = COLOURS[(k * 3 + card.dataset.pic * 2) % COLOURS.length].hex;
+        if ((k * 7 + globalIdx * 3) % 5 > 1) el.style.fill = byNum(+el.dataset.n).hex;
       });
       card.onclick = () => openPic(Number(card.dataset.pic));
     });
   }
 
-  /* ── palette ─────────────────────────────────────────────────── */
-  function renderPalette(){
-    $('palette').innerHTML = COLOURS.map((c, i) =>
-      '<button class="pan' + (i === state.sel ? ' on' : '') + '" data-i="' + i + '" style="--c:' + c.hex + '" aria-label="Colour ' + c.en + '">' +
-        '<span class="panFace"></span><span class="panEn">' + c.en + '</span>' +
+  /* ── palette ───────────────────────────────────────────────────── */
+  function renderPalette() {
+    $('palette').innerHTML = COLOURS.map(c =>
+      '<button class="pan' + (c.n === state.sel ? ' on' : '') + '" data-n="' + c.n + '" style="--c:' + c.hex + '" aria-label="Colour ' + c.en + ', ' + c.pa + '">' +
+        '<span class="panFace"><span class="panNum">' + c.n + '</span></span>' +
+        '<span class="panPa">' + c.pa + '</span>' +
       '</button>'
     ).join('');
     $('palette').querySelectorAll('.pan').forEach(btn => {
-      btn.onclick = () => selectColour(Number(btn.dataset.i));
+      btn.onclick = () => selectColour(Number(btn.dataset.n));
     });
     paintNow();
   }
 
-  function paintNow(){
-    const c = COLOURS[state.sel];
+  function paintNow() {
+    const c = byNum(state.sel);
     $('nowDot').style.background = c.hex;
-    $('nowEn').textContent = c.en;
+    $('nowEn').textContent = c.en + ' · ' + c.roman;
+    $('nowPa').textContent = c.pa;
     $('now').style.setProperty('--c', c.hex);
     $('tipDot').style.background = c.hex;
+    document.documentElement.style.setProperty('--sel', c.hex);
   }
 
-  function selectColour(i){
-    state.sel = i;
-    const c = COLOURS[i];
-    $('palette').querySelectorAll('.pan').forEach(b => b.classList.toggle('on', Number(b.dataset.i) === i));
+  function selectColour(n) {
+    state.sel = n;
+    const c = byNum(n);
+    $('palette').querySelectorAll('.pan').forEach(b => b.classList.toggle('on', Number(b.dataset.n) === n));
     paintNow();
     sfx.tap();
-    $('tipText').innerHTML = '<b>' + c.en + '</b> — tap any part to paint it.';
+    $('tipText').innerHTML = '<b>' + c.en + ' · ' + c.pa + '</b> — tap any part to paint it.';
     $('tipKbd').textContent = 'TAP A PART';
   }
 
-  /* ── open a picture ──────────────────────────────────────────── */
-  function openPic(i){
+  /* ── open a picture ────────────────────────────────────────────── */
+  function openPic(i) {
     state.picIndex = i;
     state.pic = PICS[i];
     state.filled = {};
     state.history = [];
+    state.mistakes = 0;
     state.done = false;
-    state.sel = 0;
+    state.sel = 1;
     $('homeView').hidden = true;
     $('playView').hidden = false;
     $('btnHome').hidden = false;
     $('picTitle').textContent = state.pic.en;
+    $('picPa').textContent = state.pic.pa;
     $('doneCard').classList.remove('show');
     $('stage').classList.remove('is-done');
     $('confetti').innerHTML = '';
-    $('paper').innerHTML = artMarkup(state.pic);
+    $('paper').innerHTML = artMarkup(state.pic, { k: 'm' });
     $('progTotal').textContent = state.pic.parts.length;
     renderPalette();
     updateProgress();
-    selectColour(0);
+    selectColour(1);
     bindArt();
     updateUndo();
+    $('btnNext').disabled = false;
   }
 
-  function bindArt(){
+  function bindArt() {
     const svg = $('paper').querySelector('.art');
     if (!svg) return;
     svg.querySelectorAll('.fills .part').forEach(el => {
       el.setAttribute('tabindex', '0');
       el.setAttribute('role', 'button');
-      el.setAttribute('aria-label', 'Part ' + (+el.dataset.i + 1));
+      const p = state.pic.parts[+el.dataset.i];
+      el.setAttribute('aria-label', 'Part ' + (p.i + 1) + ', hint colour ' + p.n);
       el.addEventListener('click', ev => tryFill(el, ev));
       el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tryFill(el, ev); } });
     });
   }
 
-  function tryFill(el, ev){
+  /* any pot paints any part: the small number is only a hint */
+  function tryFill(el, ev) {
     if (state.done) return;
     const idx = +el.dataset.i;
     if (state.filled[idx]) { sfx.tap(); return; }
     fill(idx, el, ev);
   }
 
-  function fill(idx, el, ev){
+  function fill(idx, el, ev) {
     state.filled[idx] = true;
     state.history.push(idx);
-    const c = COLOURS[state.sel];
+    const c = byNum(state.sel);
     el.style.fill = c.hex;
     el.classList.add('just');
     setTimeout(() => el.classList.remove('just'), 460);
+    const badge = $('paper').querySelector('.num[data-i="' + idx + '"]');
+    if (badge) badge.classList.add('filled');
+
     ripple(el, ev, c.hex);
     sfx.paint();
     updateProgress();
     updateUndo();
-    const left = state.pic.parts.length - Object.keys(state.filled).length;
-    $('tipText').innerHTML = 'Nice! <b>' + c.en + '</b>' + (left ? ' · <b>' + left + '</b> parts left.' : ' · picture complete!');
+    const left = state.pic.parts.filter(p => !state.filled[p.i]).length;
+    $('tipText').innerHTML = 'Nice! <b>' + c.en + '</b> = <b>' + c.pa + '</b>' + (left ? ' · <b>' + left + '</b> parts left.' : ' · picture complete!');
     $('tipKbd').textContent = left ? 'KEEP GOING' : 'DONE';
     if (!left) setTimeout(complete, 420);
   }
 
-  function updateUndo(){
+  function updateUndo() {
     const btn = $('btnUndo');
     if (btn) btn.disabled = state.done || !state.history.length;
   }
 
-  function undo(){
+  /* take the last colour back off the paper */
+  function undo() {
     if (state.done || !state.history.length) return;
     const idx = state.history.pop();
     delete state.filled[idx];
@@ -797,16 +812,18 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
       el.classList.add('just');
       setTimeout(() => el.classList.remove('just'), 460);
     }
+    const badge = $('paper').querySelector('.num[data-i="' + idx + '"]');
+    if (badge) badge.classList.remove('filled');
     updateProgress();
     updateUndo();
     sfx.tap();
-    $('tipText').textContent = 'Colour taken back. Tap a part to paint it again.';
+    $('tipText').innerHTML = 'Colour taken back. Tap a part to paint it again.';
     $('tipKbd').textContent = 'TAP A PART';
   }
 
-  function ripple(el, ev, hex){
+  function ripple(el, ev, hex) {
     const svg = $('paper').querySelector('.art');
-    const fx = svg && svg.querySelector('.fx');
+    const fx = svg.querySelector('.fx');
     if (!fx) return;
     let x = 200, y = 200;
     try {
@@ -820,7 +837,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
     c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 6);
     c.setAttribute('fill', hex); c.setAttribute('opacity', '.55');
     fx.appendChild(c);
-    c.animate([{ r: 6, opacity: 0.55 }, { r: 54, opacity: 0 }], { duration: 520, easing: 'ease-out' }).onfinish = () => c.remove();
+    c.animate([{ r: 6, opacity: 0.55 }, { r: 54, opacity: 0 }], { duration: 520, easing: 'ease-out' })
+      .onfinish = () => c.remove();
     for (let i = 0; i < 6; i++) {
       const s = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       const a = Math.random() * Math.PI * 2, d = 26 + Math.random() * 40;
@@ -834,40 +852,43 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
     }
   }
 
-  function updateProgress(){
+  function updateProgress() {
     const total = state.pic ? state.pic.parts.length : 0;
     const done = Object.keys(state.filled).length;
     $('progNum').textContent = done;
     $('progBar').style.width = total ? (done / total * 100) + '%' : '0%';
   }
 
-  /* ── completion ──────────────────────────────────────────────── */
-  function complete(){
+  /* ── completion ────────────────────────────────────────────────── */
+  function complete() {
     if (state.done) return;
     state.done = true;
     const art = $('paper').querySelector('.art');
     if (art) art.classList.add('complete');
     sfx.done();
     confettiBurst();
-    const score = 3;
+    const score = state.mistakes <= 1 ? 3 : state.mistakes <= 4 ? 2 : 1;
     const prev = state.stars[state.pic.id] || 0;
     if (score > prev) { state.stars[state.pic.id] = score; save(); }
     $('starCount').textContent = Object.values(state.stars).reduce((a, b) => a + b, 0);
-    $('doneStars').textContent = '★★★';
+    $('doneStars').textContent = '★★★'.slice(0, score) + '☆☆☆'.slice(0, 3 - score);
+    $('donePa').textContent = state.pic.pa;
     $('doneEn').textContent = state.pic.en;
     $('stage').classList.add('is-done');
     $('doneCard').classList.add('show');
     updateUndo();
-    $('tipText').innerHTML = 'Picture complete! <b>' + state.pic.en + '</b> is done.';
-    $('tipKbd').textContent = 'WELL DONE';
+    $('tipText').innerHTML = 'Picture complete! Say it with me: <b>' + state.pic.pa + '</b> (' + state.pic.roman + ').';
+    $('tipKbd').textContent = 'SHABAASH';
+    setTimeout(() => speak(state.pic.pa, state.pic.roman), 600);
   }
 
-  function confettiBurst(){
+  function confettiBurst() {
     const host = $('confetti');
     host.innerHTML = '';
     for (let i = 0; i < 46; i++) {
       const s = document.createElement('i');
-      s.style.background = COLOURS[i % COLOURS.length].hex;
+      const c = COLOURS[i % COLOURS.length].hex;
+      s.style.background = c;
       s.style.left = (Math.random() * 100) + '%';
       s.style.animationDelay = (Math.random() * 0.5).toFixed(2) + 's';
       s.style.animationDuration = (1.5 + Math.random() * 0.9).toFixed(2) + 's';
@@ -876,8 +897,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
     }
   }
 
-  /* ── navigation ──────────────────────────────────────────────── */
-  function goHome(){
+  /* ── navigation ────────────────────────────────────────────────── */
+  function goHome() {
     $('playView').hidden = true;
     $('homeView').hidden = false;
     $('btnHome').hidden = true;
@@ -889,11 +910,12 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
     $('tipKbd').textContent = 'TAP A PICTURE';
   }
 
-  function nextPic(){
-    openPic(nextIndex());
+  function nextPic() {
+    const n = (state.picIndex + 1) % PICS.length;
+    openPic(n);
   }
 
-  function resetPic(){
+  function resetPic() {
     if (!state.pic) return;
     const keep = state.picIndex;
     openPic(keep);
@@ -901,7 +923,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
     $('tipKbd').textContent = 'TAP A PART';
   }
 
-  /* ── wire up ─────────────────────────────────────────────────── */
+  /* ── wire up ───────────────────────────────────────────────────── */
   load();
   $('starCount').textContent = Object.values(state.stars).reduce((a, b) => a + b, 0);
   $('btnSound').classList.toggle('is-on', state.sound);
@@ -921,11 +943,15 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   $('btnNextDone').onclick = nextPic;
   $('btnReset').onclick = resetPic;
   $('btnUndo').onclick = undo;
+  $('btnSpeak').onclick = () => {
+    const c = byNum(state.sel);
+    speak(c.pa, c.roman);
+  };
 
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') goHome();
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
-    if (/^[1-7]$/.test(e.key)) selectColour(Number(e.key) - 1);
+    if (/^[1-7]$/.test(e.key)) selectColour(Number(e.key));
   });
 
   if (window.parent !== window) {

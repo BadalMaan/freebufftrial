@@ -808,6 +808,7 @@ export default function App() {
       <div className="gp-frame" ref={frameRef}>
         <button className="gp-frame-back" aria-label="Back" onClick={() => go(returnTo)}>
           <ArrowLeft size={20} />
+          <span className="gp-frame-title">{game.title}</span>
         </button>
         <div className="gp-frame-body">
           <iframe src={game.src} title={game.title} allow="autoplay; fullscreen" />
@@ -1059,7 +1060,7 @@ export default function App() {
   }
 
   return (
-    <div className="gp-shell">
+    <div className={`gp-shell${game ? ' is-playing' : ''}`}>
       <aside className="gp-sidebar">
         <button className={`gp-brand ${page === 'dashboard' ? 'is-active' : ''}`} onClick={() => go('dashboard')}>
           <span className="gp-brand-icon">
@@ -1069,6 +1070,7 @@ export default function App() {
             <b>Global Playground</b>
             <small>Global Punjabi Classes</small>
           </span>
+          <span className="gp-nav-short">Home</span>
         </button>
         <button
           className={`gp-nav gp-nav--games ${page === 'games' ? 'is-active' : ''}`}
@@ -1078,6 +1080,7 @@ export default function App() {
             <Gamepad2 size={30} />
           </span>
           <span className="gp-nav-label">Games</span>
+          <span className="gp-nav-short">Games</span>
         </button>
         <button
           className={`gp-nav gp-nav--learn ${
@@ -1089,6 +1092,7 @@ export default function App() {
             <BookOpen size={30} />
           </span>
           <span className="gp-nav-label">Education Games</span>
+          <span className="gp-nav-short">Learn</span>
         </button>
         <button
           className={`gp-nav gp-nav--board ${page === 'leaderboard' ? 'is-active' : ''}`}
@@ -1098,6 +1102,7 @@ export default function App() {
             <Trophy size={30} />
           </span>
           <span className="gp-nav-label">Leaderboard</span>
+          <span className="gp-nav-short">Ranks</span>
         </button>
       </aside>
       <main className="gp-main">{content}</main>

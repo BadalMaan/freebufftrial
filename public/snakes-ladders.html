@@ -593,6 +593,17 @@
     .j-right, .j-wrong { padding: 16px 8px; font-size: 15px; }
     .dice-area { padding: 8px 0; }
   }
+  /* phone held sideways: the board fills the left, the turn panel sits on the right */
+  @media (orientation: landscape) and (max-height: 560px) {
+    #play { flex-direction: row; overflow: hidden; padding: 0 10px 6px; gap: 10px; }
+    .board-wrap { flex: 1 1 auto; container-type: size; }
+    .board-shell { width: min(100cqw, calc(100cqh * 1.42)); height: min(100cqh, calc(100cqw / 1.42)); max-height: none; aspect-ratio: auto; margin: 0; transform: none; }
+    .side { flex: 0 0 min(250px, 32vw); width: min(250px, 32vw); display: flex; flex-direction: column; gap: 8px; overflow-y: auto; align-self: stretch; }
+    .turn-card { display: block; }
+    .turn-head, .dice-area, .roll-btn, .side-note { grid-column: auto; grid-row: auto; }
+    .dice-area { padding: 4px 0; }
+    .topbar { padding: 6px 12px 4px; }
+  }
 </style>
 </head>
 <body>
