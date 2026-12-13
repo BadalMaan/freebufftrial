@@ -71,6 +71,18 @@
   #banner.show{opacity:1;transform:translate(-50%,0) scale(1)}
   #banner.good{background:linear-gradient(135deg,#22c55e,#15803d)}#banner.bad{background:linear-gradient(135deg,#fb7185,#be123c)}#banner.info{background:linear-gradient(135deg,#3b82f6,#1d4ed8)}
   #banner .t{font:800 30px/1.05 'Baloo 2',system-ui,sans-serif}#banner .s{font-size:14px;font-weight:700;margin-top:4px}
+  .tag.who{pointer-events:none;flex-direction:row;gap:0}
+  .tag.who .num{width:34px;height:34px;font-size:20px;background:linear-gradient(150deg,var(--c1,#3b82f6),var(--c2,#1d4ed8));box-shadow:0 0 0 3px #fff,0 6px 14px rgba(15,34,54,.3);position:relative;z-index:1}
+  .tag.who .sub{margin-left:-10px;padding:6px 10px 6px 16px;font-size:12px;text-transform:none;letter-spacing:0;background:rgba(15,34,54,.82)}
+  #bang{position:absolute;z-index:6;left:0;top:0;pointer-events:none;opacity:0;font:800 44px/1 'Baloo 2',system-ui,sans-serif;color:#ffe14d;letter-spacing:.02em;
+    -webkit-text-stroke:3px #c2181f;text-shadow:0 4px 0 #7a0d12,0 0 24px rgba(255,170,40,.9);transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(.4);white-space:nowrap}
+  #bang.on{animation:bang .75s cubic-bezier(.2,1.4,.4,1) forwards}
+  @keyframes bang{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(.3)}18%{opacity:1;transform:translate(-50%,-90%) rotate(var(--r,0deg)) scale(1.25)}70%{opacity:1;transform:translate(-50%,-110%) rotate(var(--r,0deg)) scale(1)}100%{opacity:0;transform:translate(-50%,-140%) rotate(var(--r,0deg)) scale(.9)}}
+  #zoomBox{position:absolute;z-index:5;left:max(12px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:none;flex-direction:column;align-items:center;gap:6px;padding:8px 6px;border-radius:22px;background:rgba(255,255,255,.92);box-shadow:0 6px 18px rgba(20,60,110,.22)}
+  #zoomBox.show{display:flex}
+  #zoomBox button{width:44px;height:44px;border-radius:50%;font:800 24px/1 'Baloo 2',system-ui,sans-serif;color:#fff;background:linear-gradient(150deg,#2f80ff,#1257c9);box-shadow:0 4px 10px rgba(18,87,201,.4)}
+  #zoomBox button:active{transform:scale(.92)}
+  #zoomBox span{font:800 9px/1 Inter,sans-serif;letter-spacing:.12em;color:#64748b}
   #flash{position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(circle at var(--x,50%) var(--y,50%),rgba(255,240,200,.85),rgba(255,200,120,0) 30%);opacity:0;transition:opacity .25s}
   #flash.on{opacity:1;transition:none}
   #fade{position:absolute;inset:0;z-index:7;background:#f4f8fc;opacity:0;pointer-events:none;transition:opacity .28s}
@@ -173,6 +185,8 @@
 <div id="stage">
   <div id="labels"></div>
   <div id="flash"></div>
+  <div id="bang"></div>
+  <div id="zoomBox"><button id="zoomIn" title="Zoom in">＋</button><span>ZOOM</span><button id="zoomOut" title="Zoom out">－</button></div>
   <div class="hud tl">
     <div class="chip"><span class="k">ROUND</span><span id="roundNo">1</span></div>
     <div class="chip" id="phaseChip"><span class="av" id="phaseAv">🙈</span><span id="phaseTxt">Hiding</span></div>
@@ -273,6 +287,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createHeroRig, setHeroMode, updateHeroRig } from './maze-heroes.js';
 
 const $ = id => document.getElementById(id);
 const PLAYER_STYLE = [
@@ -287,7 +302,7 @@ const OBJ = {
   fridge: { name: 'Fridge', emoji: '🧊' }, counter: { name: 'Kitchen counter', emoji: '🍳' }, desk: { name: 'Desk', emoji: '💻' },
   bunkbed: { name: 'Bunk bed', emoji: '🛏️' }, toybox: { name: 'Toy box', emoji: '🧸' },
 };
-const HOUSES = 5, SPOTS = 5, BULLETS = 2;
+const SPOTS = 5, BULLETS = 2;
 
 /* ============================ SOUND (synthesised) ============================ */
 const Sound = (() => {
@@ -585,181 +600,117 @@ T.wallpaper = (c1, c2, kind) => kind === 'tiles' ? tex(512, 512, (x, w, h) => {
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(60,40,20,.22)'); g.addColorStop(.2, 'rgba(60,40,20,0)'); g.addColorStop(.8, 'rgba(60,40,20,0)'); g.addColorStop(1, 'rgba(50,30,15,.3)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
 }) : _wallpaper(c1, c2, kind);
 
-/* ============================ THE STREET: five different modern houses in a row ============================ */
-const HW = 3.7, HOUSE_GAP = 4.15, WALL_Z = 2.3, HOUSE_D = 6;
-const HOUSE_TOP = [6.95, 7.4, 7.2, 7.05, 7.0];
-const housePos = i => ({ x: (i - 2) * HOUSE_GAP, z: 0, ry: 0 });
+/* ============================ THE STREET: simple little houses, one for each player (5 at most) ============================ */
+let HOUSES = 5;
+let HOUSE_GAP = 7.2;
+const HW = 3.5, HOUSE_D = 3.4, WALL_H = 2.65, ROOF_RISE = 1.45, HOUSE_Z = -6.2, ROAD_Z = 2.4;
+const HOUSE_FRONT = HOUSE_Z + HOUSE_D / 2;
+const housePos = i => ({ x: (i - (HOUSES - 1) / 2) * HOUSE_GAP, z: HOUSE_Z, ry: 0 });
+const doorPos = i => new THREE.Vector3(housePos(i).x, 0, HOUSE_FRONT + .45);
+const HOUSE_STYLE = [
+  { wall: '#fff1d2', roof: '#e8553f', door: '#9a5528', num: '#e8553f' },
+  { wall: '#d8ebff', roof: '#2f6fd6', door: '#365f9e', num: '#2f6fd6' },
+  { wall: '#ffe1ec', roof: '#a04fd0', door: '#8a3f6e', num: '#a04fd0' },
+  { wall: '#dcf6e4', roof: '#2e9e5b', door: '#7a4a24', num: '#2e9e5b' },
+  { wall: '#fff5b5', roof: '#ee8a12', door: '#8a5530', num: '#ee8a12' },
+];
 const street = new THREE.Group(); scene.add(street);
-const houseHits = [], houseAnchors = [];
-function cFrame(xl, xr, yb, yt, R, t, depth, drop) { // a thick rounded "C" (or a canopy with one rounded corner when drop is set)
-  const s = new THREE.Shape();
-  s.moveTo(xr, yt); s.lineTo(xl + R, yt); s.absarc(xl + R, yt - R, R, Math.PI / 2, Math.PI, false);
-  if (drop == null) { s.lineTo(xl, yb + R); s.absarc(xl + R, yb + R, R, Math.PI, Math.PI * 1.5, false); s.lineTo(xr, yb); s.lineTo(xr, yb + t); s.lineTo(xl + R, yb + t); s.absarc(xl + R, yb + R, R - t, Math.PI * 1.5, Math.PI, true); }
-  else { s.lineTo(xl, drop); s.lineTo(xl + t, drop); }
-  s.lineTo(xl + t, yt - R); s.absarc(xl + R, yt - R, R - t, Math.PI, Math.PI / 2, true); s.lineTo(xr, yt - t); s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: WEAK ? 6 : 12 });
+const houseHits = [], houseAnchors = [], houseDoors = [];
+T.houseNum = (n, c) => tex(128, 128, (x, w, h) => {
+  x.fillStyle = '#ffffff'; x.beginPath(); x.arc(w / 2, h / 2, 62, 0, 7); x.fill();
+  x.fillStyle = c; x.beginPath(); x.arc(w / 2, h / 2, 52, 0, 7); x.fill();
+  x.fillStyle = '#fff'; x.font = '800 76px "Baloo 2",system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), w / 2, h / 2 + 5);
+}, false);
+T.road = () => tex(256, 256, (x, w, h) => { x.fillStyle = '#d9cbb0'; x.fillRect(0, 0, w, h); speckle(x, w, h, 6000, .08, 2); speckle(x, w, h, 300, .06, 6); });
+function clearStreet() {
+  for (const c of [...street.children]) { street.remove(c); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  houseHits.length = 0; houseAnchors.length = 0; houseDoors.length = 0;
 }
 function buildStreet() {
+  clearStreet(); HOUSE_GAP = HOUSES >= 5 ? 6.3 : HOUSES === 4 ? 6.9 : 7.2;
   const kit = new Kit();
   const M = {
-    white: lam({ map: T.plaster('#f4f2ed') }), marble: lam({ map: T.marble() }), ashlar: lam({ map: T.ashlar() }), stack: lam({ map: T.stack() }), tiles: lam({ map: T.bigTiles() }),
-    navy: lam({ color: 0x1f3c68 }), wood: lam({ map: T.slats('#a5622f') }), alu: lam({ color: 0x24282e }), cream: lam({ color: 0xf6efe0 }),
-    glass: lam({ color: 0xd6eef8, transparent: true, opacity: .3, depthWrite: false }),
-    lit: [0, 1, 2].map(k => basic({ map: T.lit(k), toneMapped: false })), arch: basic({ map: T.arch(), transparent: true, alphaTest: .5, toneMapped: false }),
-    bulb: basic({ color: 0xfff3cf, toneMapped: false }),
-    glow: basic({ map: T.glow(), transparent: true, opacity: .6, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
-    wash: basic({ map: T.wash(), transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
-    door: lam({ map: T.door('#6b3a1e') }), doorL: lam({ map: T.door('#8a5530') }), gold: lam({ color: 0xd4a537 }),
-    iron: lam({ map: T.iron(), transparent: true, alphaTest: .5, side: THREE.DoubleSide }), rail: lam({ map: T.railIron(), transparent: true, alphaTest: .5, side: THREE.DoubleSide }),
-    gateWood: lam({ map: T.hslats('#9c5a2a', true) }), gateNavy: lam({ map: T.hslats('#22406e') }), gateBars: lam({ map: T.vbars('#2d4b7a') }),
-    pot: lam({ color: 0x8b9ba6 }), potW: lam({ color: 0xf1efe9 }), leaf: lam({ map: T.leaf('#3f8f3a') }), leaf2: lam({ map: T.leaf('#2c7430') }), leaf3: lam({ map: T.leaf('#5aa144') }),
-    trunk: lam({ map: T.wood('#6b4a2e', 2) }), concrete: lam({ map: T.concrete() }), pavers: lam({ map: T.pavers() }), lawn: lam({ map: T.grass() }),
-    flowers: [lam({ color: 0x9b6ce0 }), lam({ color: 0xe86aa8 }), lam({ color: 0xffffff }), lam({ color: 0x7d8de8 }), lam({ color: 0xc77ddb })],
+    white: lam({ color: 0xffffff }), trim: lam({ color: 0xfaf7f0 }), stone: lam({ color: 0xcfc6b8 }), step: lam({ color: 0xb9b0a3 }),
+    lit: basic({ map: T.lit(0), toneMapped: false }), lit2: basic({ map: T.lit(1), toneMapped: false }),
+    knob: lam({ color: 0xd4a537 }), brick: lam({ map: T.brick('#b5523b') }), box: lam({ color: 0x8a5a33 }),
+    leaf: lam({ map: T.leaf('#3f8f3a') }), leaf2: lam({ map: T.leaf('#2c7430') }), leaf3: lam({ map: T.leaf('#5aa144') }),
+    trunk: lam({ map: T.wood('#6b4a2e', 2) }), road: lam({ map: T.road() }), curb: lam({ color: 0xf1ece2 }),
+    flowers: [lam({ color: 0xff5d8f }), lam({ color: 0xffd23f }), lam({ color: 0xffffff }), lam({ color: 0x9b6ce0 }), lam({ color: 0xff8a3d })],
   };
-  // ---- ground: lawn, paver road, pavement, yards
-  const grass = T.grass(); grass.repeat.set(36, 20);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 90), lam({ map: grass })); ground.rotation.x = -Math.PI / 2; ground.position.z = 5; street.add(ground);
-  kit.add(scaleUV(new THREE.PlaneGeometry(140, 3.9), 35, 1.95), M.pavers, 0, .02, 5.75, -Math.PI / 2);
-  kit.add(scaleUV(new THREE.PlaneGeometry(140, 1.25), 70, .6), M.concrete, 0, .05, 3.15, -Math.PI / 2);
-  kit.box(140, .14, .14, M.concrete, 0, .07, 3.78);
-  kit.box(140, .1, .12, M.concrete, 0, .05, 7.72);
-  kit.add(scaleUV(new THREE.PlaneGeometry(26, WALL_Z), 13, 1.2), M.concrete, 0, .03, WALL_Z / 2, -Math.PI / 2);
-  const hills = new THREE.Mesh(new THREE.PlaneGeometry(170, 28), basic({ map: T.hills(), transparent: true, toneMapped: false, depthWrite: false }));
-  hills.position.set(0, 9, -45); street.add(hills);
+  // ---- ground: a wide lawn, a sandy lane in front and stepping stones to every door
+  const grass = T.grass(); grass.repeat.set(40, 24);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 110), lam({ map: grass })); ground.rotation.x = -Math.PI / 2; ground.position.z = -10; street.add(ground);
+  kit.add(scaleUV(new THREE.PlaneGeometry(160, 3.4), 40, 1), M.road, 0, .02, ROAD_Z, -Math.PI / 2);
+  kit.box(160, .1, .18, M.curb, 0, .05, ROAD_Z - 1.75); kit.box(160, .1, .18, M.curb, 0, .05, ROAD_Z + 1.75);
+  const hills = new THREE.Mesh(new THREE.PlaneGeometry(220, 34), basic({ map: T.hills(), transparent: true, toneMapped: false, depthWrite: false }));
+  hills.position.set(0, 10, -60); street.add(hills);
 
-  // ---- shared little builders
-  const win = (x, y, z, w, h, k = 0, mull = 1) => { kit.box(w + .12, h + .12, .08, M.alu, x, y, z + .04); kit.add(new THREE.PlaneGeometry(w, h), M.lit[k], x, y, z + .085); for (let m = 1; m <= mull; m++) kit.box(.05, h, .03, M.alu, x - w / 2 + m * w / (mull + 1), y, z + .1); };
-  const sconce = (x, y, z) => { kit.box(.1, .28, .08, M.alu, x, y, z + .04); kit.box(.06, .14, .02, M.bulb, x, y, z + .09); kit.add(new THREE.PlaneGeometry(.7, .7), M.glow, x, y, z + .1); kit.add(new THREE.PlaneGeometry(.5, 1.0), M.wash, x, y + .62, z + .095); kit.add(new THREE.PlaneGeometry(.5, 1.0), M.wash, x, y - .62, z + .095, 0, 0, Math.PI); };
-  const downlight = (x, y, z, wallZ) => { kit.add(new THREE.CircleGeometry(.055, 10), M.bulb, x, y - .005, z, Math.PI / 2); if (wallZ != null) kit.add(new THREE.PlaneGeometry(.75, 1.5), M.wash, x, y - .75, wallZ + .02); };
-  const plant = (x, y, z, s = 1, potMat = M.pot) => { kit.add(new THREE.CylinderGeometry(.17 * s, .12 * s, .34 * s, 10), potMat, x, y + .17 * s, z); kit.add(new THREE.IcosahedronGeometry(.27 * s, 1), M.leaf, x, y + .5 * s, z, 0, 0, 0, 1, 1.2, 1); kit.add(new THREE.ConeGeometry(.2 * s, .62 * s, 7), M.leaf2, x, y + .82 * s, z); };
-  const glassBalcony = (x, y, zf, w, d, slabMat = M.white) => { kit.box(w, .2, d, slabMat, x, y - .1, zf - d / 2); kit.add(new THREE.BoxGeometry(w - .04, .95, .025), M.glass, x, y + .5, zf - .04); kit.box(w, .04, .05, M.alu, x, y + .99, zf - .04); plant(x - w / 2 + .32, y, zf - .32); plant(x + w / 2 - .32, y, zf - .32); };
-  const body = (h, mat) => kit.box(HW, h, HOUSE_D, mat, 0, h / 2, -HOUSE_D / 2, { tile: 1.6 });
-  const band = (y, mat = M.white, w = HW, x = 0) => kit.box(w, .24, .28, mat, x, y, .14);
+  const bush = (x, z, s = 1, flowers = true) => {
+    kit.add(new THREE.IcosahedronGeometry(.42 * s, 1), M.leaf2, x, .32 * s, z, 0, 0, 0, 1.25, .85, 1);
+    kit.add(new THREE.IcosahedronGeometry(.3 * s, 1), M.leaf3, x + .3 * s, .3 * s, z + .1);
+    if (flowers) for (let f = 0; f < 7; f++) kit.add(new THREE.IcosahedronGeometry(.075 * s, 0), M.flowers[f % 5], x + rnd(-.45, .45) * s, rnd(.42, .62) * s, z + rnd(-.25, .3) * s);
+  };
+  const tree = (x, z, s = 1, lm = M.leaf) => {
+    kit.add(new THREE.CylinderGeometry(.16 * s, .24 * s, 2.6 * s, 7), M.trunk, x, 1.3 * s, z);
+    kit.add(new THREE.IcosahedronGeometry(1.25 * s, 1), lm, x, 3.1 * s, z);
+    kit.add(new THREE.IcosahedronGeometry(.9 * s, 1), lm, x + .7 * s, 2.7 * s, z + .2 * s);
+    kit.add(new THREE.IcosahedronGeometry(.85 * s, 1), lm, x - .6 * s, 2.8 * s, z - .2 * s);
+  };
 
   for (let i = 0; i < HOUSES; i++) {
-    const p = housePos(i); kit.push(p.x, 0, 0);
-    kit.box(HW + .06, .16, .3, M.alu, 0, .08, .05);
-    if (i === 0) { // modern white with a curved "C" frame, navy top band and wood slats
-      body(6.3, M.white);
-      kit.box(.78, 6.6, .26, M.wood, 1.46, 3.3, .13, { tile: 1.2 });
-      kit.box(3.0, .72, .34, M.navy, -.38, 6.58, .1);
-      kit.add(cFrame(-1.85, 1.07, 3.0, 6.18, 1.15, .24, 1.05), M.white, 0, 0, 0);
-      win(-.3, 4.55, 0, 2.0, 2.1, 0, 2); glassBalcony(-.12, 3.24, 1.02, 2.15, 1.0, M.white);
-      for (const dx of [-.75, .55]) downlight(dx, 5.94, .55, 0);
-      band(3.0, M.white, 2.92, -.39);
-      kit.box(1.25, 2.85, .1, M.marble, -1.2, 1.58, .05);
-      win(.42, 1.75, .05, 1.35, 2.05, 1, 1);
-      sconce(-.35, 2.15, .02); sconce(1.22, 2.15, .27);
-    } else if (i === 1) { // gable with a navy A-frame, wood cladding and a tall glass front
-      const RISE = 2.75, base = 4.45, peak = base + RISE;
-      body(base, M.white); kit.add(triGeo(HW, RISE, 1.6), M.white, 0, base, 0); kit.add(triGeo(HW, RISE, 1.6), M.white, 0, base, -HOUSE_D, 0, Math.PI);
-      const th = Math.atan2(RISE, HW / 2), L = Math.hypot(HW / 2 + .25, RISE + .3);
-      for (const sg of [-1, 1]) {
-        kit.box(L, .34, .6, M.navy, sg * HW / 4, base + RISE / 2 + .06, .12, { rz: -sg * th });
-        kit.box(L, .12, HOUSE_D + .3, M.navy, sg * (HW / 4 + .05), base + RISE / 2 + .04, -HOUSE_D / 2, { rz: -sg * th });
-        kit.box(.3, base, .6, M.navy, sg * (HW / 2 - .15), base / 2, .12);
-      }
-      const iw = HW - .6;
-      kit.box(iw, 1.5, .06, M.wood, 0, 3.72, .03, { tile: 1.2 }); kit.add(triGeo(iw, RISE * iw / HW, 1.2), M.wood, 0, base, .065);
-      const gw = 2.1, gh = RISE * gw / HW;
-      kit.box(gw + .1, 1.1, .06, M.alu, 0, 3.95, .1); kit.add(new THREE.PlaneGeometry(gw, 1.0), M.lit[0], 0, 3.95, .135);
-      kit.add(triGeo(gw, gh, gw), M.lit[0], 0, base, .1);
-      const sa = Math.atan2(gh, gw / 2), sl = Math.hypot(gw / 2, gh);
-      for (const sg of [-1, 1]) { kit.box(sl, .07, .05, M.alu, sg * gw / 4, base + gh / 2, .13, { rz: -sg * sa }); kit.box(.05, 1.0 + gh / 2, .04, M.alu, sg * gw / 4, 3.45 + (1.0 + gh / 2) / 2, .15); }
-      kit.box(.05, 1.0 + gh, .04, M.alu, 0, 3.45 + (1.0 + gh) / 2, .15); kit.box(gw, .05, .04, M.alu, 0, base, .15);
-      glassBalcony(0, 3.22, .95, HW - .6, .95, M.white);
-      band(3.0, M.white, HW - .6);
-      kit.box(.62, 2.8, .1, M.stack, -1.2, 1.55, .05, { tile: .9 });
-      win(-.15, 1.75, .05, 1.2, 2.05, 2, 1);
-      kit.box(.92, 2.24, .08, M.alu, .98, 1.27, .04); kit.add(new THREE.PlaneGeometry(.8, 2.12), M.doorL, .98, 1.22, .085); kit.box(.03, .3, .04, M.gold, 1.28, 1.25, .11);
-      sconce(-.7, 2.2, .1); sconce(.42, 2.2, .02);
-    } else if (i === 2) { // classic cream stone with an arched window and an iron balcony
-      body(6.35, M.ashlar);
-      kit.box(2.3, 6.35, .3, M.ashlar, 0, 3.175, .15, { tile: 1.6 });
-      kit.box(HW + .3, .24, .55, M.cream, 0, 6.42, .1); kit.box(HW + .16, .14, .45, M.cream, 0, 6.24, .08);
-      kit.box(2.7, .62, .4, M.cream, 0, 6.85, .12); kit.box(2.9, .12, .5, M.cream, 0, 7.2, .12);
-      for (const px of [-1.18, 1.18]) kit.box(.22, 6.0, .14, M.cream, px, 3.1, .34);
-      for (const px of [-1.75, 1.75]) kit.box(.16, 6.0, .1, M.cream, px, 3.1, .05);
-      kit.add(new THREE.PlaneGeometry(1.5, 2.25), M.arch, 0, 4.72, .32);
-      kit.add(new THREE.RingGeometry(.75, .92, 22, 1, 0, Math.PI), M.cream, 0, 5.1, .33);
-      for (const px of [-.835, .835]) kit.box(.17, 1.5, .06, M.cream, px, 4.35, .33);
-      kit.box(2.5, .22, .85, M.cream, 0, 3.12, .72); kit.box(2.6, .1, .95, M.cream, 0, 3.0, .74);
-      kit.add(new THREE.PlaneGeometry(2.4, .85), M.rail, 0, 3.66, 1.12);
-      for (const sg of [-1, 1]) kit.add(new THREE.PlaneGeometry(.8, .85), M.rail, sg * 1.2, 3.66, .72, 0, Math.PI / 2);
-      kit.box(2.45, .06, .06, M.alu, 0, 4.1, 1.12);
-      plant(-.95, 3.23, .85); plant(.95, 3.23, .85);
-      for (const px of [-1.47, 1.47]) { win(px, 4.6, .0, .42, .9, 1, 0); win(px, 1.9, .0, .42, .9, 2, 0); }
-      kit.box(1.65, 2.6, .1, M.cream, 0, 1.3, .32); kit.add(new THREE.PlaneGeometry(1.36, 2.36), M.door, 0, 1.25, .375);
-      kit.box(.025, 2.3, .02, M.alu, 0, 1.25, .385); for (const sg of [-1, 1]) kit.box(.03, .42, .04, M.gold, sg * .09, 1.25, .4);
-      for (const sg of [-1, 1]) sconce(sg * .95, 1.95, .3);
-      band(3.0, M.cream, HW + .05);
-    } else if (i === 3) { // modern with a curved navy canopy, a stacked stone column and a round window
-      body(6.3, M.white);
-      kit.box(1.55, .75, .3, M.white, 1.07, 6.65, .0);
-      kit.box(.5, 7.05, .24, M.stack, .6, 3.52, .12, { tile: 1 });
-      kit.add(cFrame(-1.85, .35, 0, 6.2, .75, .26, 1.1, 5.0), M.navy, 0, 0, 0);
-      win(-.75, 4.45, 0, 1.75, 2.0, 1, 2); glassBalcony(-.75, 3.22, 1.0, 2.15, 1.0, M.white);
-      for (const dx of [-1.2, -.3]) downlight(dx, 5.94, .55, 0);
-      kit.add(new THREE.CircleGeometry(.42, 24), M.lit[0], 1.35, 5.15, .04); kit.add(new THREE.RingGeometry(.42, .56, 24), M.navy, 1.35, 5.15, .05);
-      kit.box(.05, .84, .03, M.alu, 1.35, 5.15, .06); kit.box(.84, .05, .03, M.alu, 1.35, 5.15, .06);
-      win(1.35, 3.85, 0, .55, .8, 2, 0);
-      band(3.0, M.white, 2.2, -.75);
-      win(-.7, 1.75, .02, 1.8, 2.05, 2, 2);
-      kit.box(.92, 2.24, .08, M.alu, 1.35, 1.27, .04); kit.add(new THREE.PlaneGeometry(.8, 2.12), M.doorL, 1.35, 1.22, .085); kit.box(.03, .3, .04, M.gold, 1.65, 1.25, .11);
-      sconce(.25, 2.15, .02); sconce(1.82, 2.2, .02);
-    } else { // box style: grey tile block and a deep navy frame around the balcony
-      body(6.25, M.white);
-      kit.box(1.75, 1.2, .14, M.tiles, -.95, 6.4, .07, { tile: 1 });
-      kit.box(HW, .5, .3, M.white, 0, 7.0 - .25, -.1);
-      const fx0 = -1.15, fx1 = 1.85, fw = fx1 - fx0, cx = (fx0 + fx1) / 2;
-      kit.box(fw, .3, 1.05, M.navy, cx, 6.08, .52); kit.box(fw, .3, 1.05, M.navy, cx, 3.05, .52);
-      kit.box(.3, 3.3, 1.05, M.navy, fx0 + .15, 4.55, .52); kit.box(.3, 3.3, 1.05, M.navy, fx1 - .15, 4.55, .52);
-      kit.box(.8, 2.7, .1, M.wood, -.55, 4.55, .05, { tile: 1.2 });
-      win(.85, 4.5, 0, 1.45, 2.1, 0, 1);
-      glassBalcony(cx, 3.22, 1.0, fw - .6, .9, M.navy);
-      for (const dx of [-.4, .9]) downlight(dx, 5.92, .6, 0);
-      win(-1.5, 4.6, 0, .35, 1.4, 1, 0);
-      kit.box(1.2, 2.75, .1, M.tiles, 1.2, 1.5, .05, { tile: 1 });
-      win(-.6, 1.75, .02, 1.55, 2.05, 1, 1);
-      sconce(.42, 2.15, .02); sconce(1.2, 2.25, .1);
+    const p = housePos(i), st = HOUSE_STYLE[i];
+    const wall = lam({ map: T.plaster(st.wall) }), roof = lam({ map: T.roof(st.roof) }), doorMat = lam({ map: T.door(st.door) });
+    const trimC = lam({ color: new THREE.Color(st.roof).lerp(new THREE.Color('#ffffff'), .25) });
+    kit.push(p.x, 0, p.z);
+    // body, a white skirting and a front step
+    kit.box(HW, WALL_H, HOUSE_D, wall, 0, WALL_H / 2, 0, { tile: 1.6 });
+    kit.box(HW + .08, .22, HOUSE_D + .08, M.stone, 0, .11, 0);
+    // gable roof (ridge runs front to back so the triangle faces the street)
+    const th = Math.atan2(ROOF_RISE, HW / 2), L = Math.hypot(HW / 2 + .32, ROOF_RISE + .24);
+    kit.add(triGeo(HW, ROOF_RISE, 1.6), wall, 0, WALL_H, HOUSE_D / 2);
+    kit.add(triGeo(HW, ROOF_RISE, 1.6), wall, 0, WALL_H, -HOUSE_D / 2, 0, Math.PI);
+    for (const sg of [-1, 1]) {
+      const nx = sg * Math.sin(th) * .09, ny = Math.cos(th) * .09;
+      kit.box(L, .14, HOUSE_D + .5, roof, sg * HW / 4 + nx, WALL_H + ROOF_RISE / 2 + ny, 0, { rz: -sg * th, tile: 1.2 });
+      kit.box(L, .1, .1, trimC, sg * HW / 4 + nx * 1.6, WALL_H + ROOF_RISE / 2 + ny * 1.6, HOUSE_D / 2 + .26, { rz: -sg * th });
     }
-    // ---- front boundary: gate between two white pillars (pillars are shared with the neighbours)
-    const gateMat = [M.gateNavy, M.gateWood, M.iron, M.gateBars, M.gateWood][i];
-    kit.box(.3, 1.5, .4, M.white, -1.66, .75, WALL_Z); kit.box(.3, 1.5, .4, M.white, 1.66, .75, WALL_Z);
-    if (i === 2) { kit.add(new THREE.PlaneGeometry(3.0, 1.42), M.iron, 0, .79, WALL_Z); }
-    else { kit.box(3.02, 1.42, .06, gateMat, 0, .79, WALL_Z, { tile: 1.5 }); }
-    kit.box(.05, 1.42, .1, M.alu, 0, .79, WALL_Z); for (const sg of [-1, 1]) kit.box(.04, .26, .06, M.alu, sg * .1, .85, WALL_Z + .06);
-    kit.add(new THREE.PlaneGeometry(.34, .25), lam({ map: T.plate(i + 1) }), -1.66, 1.2, WALL_Z + .205);
-    // topiary inside the yard, peeking over the wall
-    for (const sg of [-1, 1]) { kit.add(new THREE.ConeGeometry(.32, 1.5, 8), M.leaf2, sg * 1.4, .95, WALL_Z - .45); kit.add(new THREE.IcosahedronGeometry(.3, 1), M.leaf, sg * 1.4, .3, WALL_Z - .45); }
+    kit.box(.2, .2, HOUSE_D + .55, trimC, 0, WALL_H + ROOF_RISE + .1, 0, { rz: Math.PI / 4 });
+    // chimney
+    kit.box(.42, 1.2, .42, M.brick, HW * .27, WALL_H + ROOF_RISE * .75, -.5, { tile: .6 }); kit.box(.52, .1, .52, M.step, HW * .27, WALL_H + ROOF_RISE * .75 + .62, -.5);
+    // round number badge in the gable
+    kit.add(new THREE.CircleGeometry(.42, 28), basic({ map: T.houseNum(i + 1, st.num), transparent: true, toneMapped: false }), 0, WALL_H + .55, HOUSE_D / 2 + .02);
+    // windows with white frames, a cross and a little flower box
+    for (const sx of [-1.08, 1.08]) {
+      kit.box(.92, .92, .08, M.trim, sx, 1.55, HOUSE_D / 2 + .02); kit.add(new THREE.PlaneGeometry(.76, .76), sx < 0 ? M.lit : M.lit2, sx, 1.55, HOUSE_D / 2 + .065);
+      kit.box(.05, .76, .03, M.trim, sx, 1.55, HOUSE_D / 2 + .08); kit.box(.76, .05, .03, M.trim, sx, 1.55, HOUSE_D / 2 + .08);
+      kit.box(.9, .16, .22, M.box, sx, 1.0, HOUSE_D / 2 + .12);
+      for (let f = 0; f < 6; f++) kit.add(new THREE.IcosahedronGeometry(.08, 0), M.flowers[(f + i) % 5], sx - .34 + f * .136, 1.14, HOUSE_D / 2 + .14);
+    }
+    // door frame, little canopy and step
+    kit.box(1.1, 1.95, .08, M.trim, 0, .97, HOUSE_D / 2 + .02);
+    kit.box(1.35, .1, .5, trimC, 0, 2.05, HOUSE_D / 2 + .25);
+    kit.box(1.3, .14, .5, M.step, 0, .07, HOUSE_D / 2 + .3);
+    // stepping stones down to the lane
+    const pathLen = ROAD_Z - 1.75 - (p.z + HOUSE_D / 2 + .55);
+    for (let s = 0; s < 6; s++) { const z = HOUSE_D / 2 + .75 + (s + .5) * pathLen / 6; kit.add(new THREE.CylinderGeometry(.34, .36, .06, 12), M.stone, (s % 2 ? .12 : -.12), .03, z, 0, 0, 0, 1.2, 1, .9); }
+    bush(-1.35, HOUSE_D / 2 + .55, .9); bush(1.35, HOUSE_D / 2 + .55, .9);
     kit.pop();
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(HW + .4, HOUSE_TOP[i] + .3, 3.2), basic({ visible: false }));
-    hit.position.set(p.x, (HOUSE_TOP[i] + .3) / 2, 1.0); hit.userData.house = i; street.add(hit); houseHits.push(hit);
-    houseAnchors.push(new THREE.Vector3(p.x, HOUSE_TOP[i] + .6, .4));
+    // the door swings open, so it is its own mesh on a hinge
+    const hinge = new THREE.Group(); hinge.position.set(p.x - .45, 0, p.z + HOUSE_D / 2 + .07);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.84, .06), doorMat); door.position.set(.45, .92 + .02, 0); hinge.add(door);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(.05, 10, 8), M.knob); knob.position.set(.78, .95, .05); hinge.add(knob);
+    street.add(hinge); houseDoors.push(hinge);
+    const top = WALL_H + ROOF_RISE + .3;
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(HW + .5, top, HOUSE_D + 1.2), basic({ visible: false }));
+    hit.position.set(p.x, top / 2, p.z + .4); hit.userData.house = i; street.add(hit); houseHits.push(hit);
+    houseAnchors.push(new THREE.Vector3(p.x, top + .75, p.z));
   }
-  // pillars between the houses (with a lamp) and flower beds in front of them
-  for (let k = 0; k <= HOUSES; k++) {
-    const x = (k - 2.5) * HOUSE_GAP;
-    kit.box(.55, 1.78, .55, M.white, x, .89, WALL_Z); kit.box(.65, .1, .65, M.cream, x, 1.83, WALL_Z);
-    sconce(x, 1.32, WALL_Z + .275);
-    kit.box(.95, .1, .6, M.lawn, x, .06, WALL_Z + .62);
-    kit.add(new THREE.IcosahedronGeometry(.28, 1), M.leaf3, x - .25, .3, WALL_Z + .6); kit.add(new THREE.IcosahedronGeometry(.24, 1), M.leaf, x + .28, .27, WALL_Z + .62);
-    for (let f = 0; f < 10; f++) kit.add(new THREE.IcosahedronGeometry(.06, 0), M.flowers[f % 5], x + rnd(-.42, .42), rnd(.16, .34), WALL_Z + .62 + rnd(-.22, .22));
-  }
-  // walls and hedges past the last houses
-  for (const sg of [-1, 1]) { kit.box(10, 1.3, .3, M.white, sg * (2.5 * HOUSE_GAP + 5.3), .65, WALL_Z); kit.box(10, 1.2, .9, M.leaf2, sg * (2.5 * HOUSE_GAP + 5.3), 1.7, WALL_Z - .4); }
-  // trees: a row behind the houses, two big ones at the corners, and flowering bushes in front
-  for (let i = 0; i < 9; i++) { const tx = (i - 4) * 2.6 + rnd(-.5, .5), tz = rnd(-9, -7); const lm = [M.leaf, M.leaf2, M.leaf3][i % 3];
-    kit.add(new THREE.CylinderGeometry(.18, .26, 5, 7), M.trunk, tx, 2.5, tz); kit.add(new THREE.IcosahedronGeometry(rnd(1.8, 2.4), 1), lm, tx, 7.3 + rnd(-.6, .6), tz); kit.add(new THREE.IcosahedronGeometry(1.4, 1), lm, tx + 1.1, 6.4, tz + .3); }
-  for (let i = 0; i < 18; i++) { const tx = rnd(-34, 34), tz = rnd(-20, -12); kit.add(new THREE.CylinderGeometry(.14, .2, 2.4, 6), M.trunk, tx, 1.2, tz); kit.add(new THREE.IcosahedronGeometry(rnd(1.2, 1.9), 1), i % 2 ? M.leaf : M.leaf3, tx, 3.2, tz); }
-  for (const sg of [-1, 1]) {
-    const tx = sg * 12.6, tz = 4.6;
-    kit.add(new THREE.CylinderGeometry(.28, .42, 7, 8), M.trunk, tx, 3.5, tz, 0, 0, -sg * .08);
-    for (let c = 0; c < 7; c++) kit.add(new THREE.IcosahedronGeometry(rnd(1.3, 1.9), 1), c % 2 ? M.leaf3 : M.leaf, tx - sg * rnd(0, 2.4), rnd(6.4, 8.6), tz + rnd(-1.4, 1.2));
-    const bx = sg * 10.6, bz = 9.4;
-    for (let c = 0; c < 5; c++) kit.add(new THREE.IcosahedronGeometry(rnd(.6, .85), 1), M.leaf2, bx + rnd(-1.2, 1.2), .5, bz + rnd(-.6, .6));
-    for (let f = 0; f < 26; f++) kit.add(new THREE.IcosahedronGeometry(rnd(.16, .24), 1), M.flowers[[0, 1, 3, 4][f % 4]], bx + rnd(-1.5, 1.5), rnd(.8, 1.2), bz + rnd(-.4, .9));
-  }
+  // open lawn between the houses: only low flower beds, trees stay behind and at the ends
+  for (let k = 0; k < HOUSES - 1; k++) { const x = (k + .5 - (HOUSES - 1) / 2) * HOUSE_GAP; bush(x, HOUSE_Z + 1.2, .8); }
+  const span = (HOUSES - 1) / 2 * HOUSE_GAP + HW;
+  for (let i = 0; i < HOUSES + 3; i++) { const tx = -span - 2 + i * (2 * span + 4) / (HOUSES + 2) + rnd(-.6, .6); tree(tx, HOUSE_Z - 5.5 - rnd(0, 1.5), rnd(1.05, 1.3), [M.leaf, M.leaf2, M.leaf3][i % 3]); }
+  for (const sg of [-1, 1]) { tree(sg * (span + 3.5), HOUSE_Z + .5, 1.35, M.leaf); tree(sg * (span + 6.5), HOUSE_Z - 2, 1.2, M.leaf3); bush(sg * (span + 2.2), ROAD_Z - 2.6, 1.1); }
+  for (let i = 0; i < 16; i++) { const tx = rnd(-50, 50), tz = rnd(-30, -18); tree(tx, tz, rnd(1.1, 1.6), i % 2 ? M.leaf : M.leaf2); }
   street.add(kit.build());
 }
 const skyTex = T.sky();
@@ -932,7 +883,8 @@ function buildRoom(h) {
   };
   const kit = new Kit();
   const wallMat = lam({ map: T.wallpaper(...s.paper) }), trim = lam({ color: 0xf7f3ea });
-  for (let w = 0; w < 4; w++) { const p = slotPos({ w, t: 0 }, 0); kit.add(scaleUV(new THREE.PlaneGeometry(2 * R, ROOMH), 4, 1), wallMat, p.x, ROOMH / 2, p.z, 0, p.ry); kit.box(2 * R, .14, .03, trim, p.x + Math.sin(p.ry) * .015, .07, p.z + Math.cos(p.ry) * .015, { ry: p.ry }); kit.box(2 * R, .08, .05, trim, p.x + Math.sin(p.ry) * .02, ROOMH - .04, p.z + Math.cos(p.ry) * .02, { ry: p.ry }); }
+  const wk = [0, 1, 2, 3].map(() => new Kit()); // each wall is its own piece so the one behind the camera can step aside
+  for (let w = 0; w < 4; w++) { const p = slotPos({ w, t: 0 }, 0), kw = wk[w]; kw.add(scaleUV(new THREE.PlaneGeometry(2 * R, ROOMH), 4, 1), wallMat, p.x, ROOMH / 2, p.z, 0, p.ry); kw.box(2 * R, .14, .03, trim, p.x + Math.sin(p.ry) * .015, .07, p.z + Math.cos(p.ry) * .015, { ry: p.ry }); kw.box(2 * R, .08, .05, trim, p.x + Math.sin(p.ry) * .02, ROOMH - .04, p.z + Math.cos(p.ry) * .02, { ry: p.ry }); }
   const fk = s.floor[0];
   const floorTex = fk === 'checker' ? T.checker(s.floor[1], s.floor[2]) : fk === 'carpet' ? T.carpet(s.floor[1]) : T.floor(s.floor[1]);
   const fr = fk === 'checker' ? 1.75 : fk === 'carpet' ? 4 : 2.2;
@@ -946,15 +898,16 @@ function buildRoom(h) {
     kit.add(new THREE.SphereGeometry(.1, 12, 8), bulb, 0, ROOMH - .58, 0);
   } else { kit.add(new THREE.CylinderGeometry(.35, .2, .2, 16), lam({ color: 0xf4efe4 }), 0, ROOMH - .2, 0); kit.add(new THREE.SphereGeometry(.16, 12, 8), bulb, 0, ROOMH - .34, 0); }
   layout.free.forEach((slot, i) => {
-    const p = slotPos(slot, 0); kit.push(p.x, 0, p.z, p.ry);
+    const p = slotPos(slot, 0), kit = wk[slot.w]; kit.push(p.x, 0, p.z, p.ry);
     if (i === 0) { kit.box(1.06, 2.14, .08, trim, 0, 1.07, .02); kit.add(new THREE.PlaneGeometry(.9, 2.02), lam({ map: T.door(h === 1 || h === 4 ? '#f2ede4' : s.wood) }), 0, 1.01, .065); kit.add(new THREE.SphereGeometry(.035, 8, 6), mats.gold, .34, 1.0, .09); }
     else if (i === 1) { kit.box(.9, .7, .05, mats.woodDark, 0, 1.65, .03); kit.add(new THREE.PlaneGeometry(.76, .56), lam({ map: T.painting(h * 3 + i) }), 0, 1.65, .06); }
     else { kit.add(new THREE.CylinderGeometry(.22, .17, .45, 12), lam({ color: 0xb8643a }), 0, .23, .45); for (let l = 0; l < 6; l++) kit.add(new THREE.IcosahedronGeometry(.24, 0), lam({ color: l % 2 ? 0x3f8a3a : 0x2f6f2e }), Math.cos(l) * .16, .62 + l * .07, .45 + Math.sin(l) * .16); kit.box(.7, .55, .04, mats.woodDark, 0, 1.75, .03); kit.add(new THREE.PlaneGeometry(.58, .43), lam({ map: T.painting(h * 3 + i + 7) }), 0, 1.75, .055); }
     kit.pop();
   });
   const cur = layout.objs.find(o => o.type === 'curtains');
-  { const p = slotPos(cur.slot, 0); kit.push(p.x, 0, p.z, p.ry); kit.box(1.62, 1.62, .08, trim, 0, 1.5, .02); kit.add(new THREE.PlaneGeometry(1.46, 1.46), basic({ map: T.view(), toneMapped: false }), 0, 1.5, .065); kit.box(.05, 1.46, .03, trim, 0, 1.5, .08); kit.box(1.46, .05, .03, trim, 0, 1.5, .08); kit.box(1.75, .06, .2, trim, 0, .69, .1); kit.pop(); }
+  { const p = slotPos(cur.slot, 0), kit = wk[cur.slot.w]; kit.push(p.x, 0, p.z, p.ry); kit.box(1.62, 1.62, .08, trim, 0, 1.5, .02); kit.add(new THREE.PlaneGeometry(1.46, 1.46), basic({ map: T.view(), toneMapped: false }), 0, 1.5, .065); kit.box(.05, 1.46, .03, trim, 0, 1.5, .08); kit.box(1.46, .05, .03, trim, 0, 1.5, .08); kit.box(1.75, .06, .2, trim, 0, .69, .1); kit.pop(); }
   g.add(kit.build());
+  const walls = wk.map((k, w) => { const grp = k.build(), p = slotPos({ w, t: 0 }, 0); g.add(grp); return { grp, n: new THREE.Vector3(Math.sin(p.ry), 0, Math.cos(p.ry)) }; });
   const shadowTex = T.rectShadow(.5);
   const objects = layout.objs.map((o, i) => {
     const obj = buildObject(o.type, s, mats);
@@ -965,48 +918,156 @@ function buildRoom(h) {
     obj.userData.hit.userData.obj = i;
     return { ...o, obj, index: i, label: new THREE.Vector3(p.x, Math.min(obj.userData.top + .3, 1.95), p.z) };
   });
-  const room = { group: g, objects, splats: [] };
+  const room = { group: g, objects, splats: [], walls };
   rooms.set(h, room); return room;
 }
 
-/* ============================ HIDERS: a little figure that peeks out ============================ */
-const figures = new Map();
-function figureFor(pid) {
-  if (figures.has(pid)) return figures.get(pid);
-  const st = PLAYER_STYLE[pid], body = lam({ color: new THREE.Color(st.c1) }), dark = lam({ color: new THREE.Color(st.c2) });
-  const k = new Kit();
-  k.add(new THREE.CapsuleGeometry(.2, .42, 4, 10), body, 0, .52, 0);
-  k.add(new THREE.CapsuleGeometry(.065, .32, 3, 8), body, -.26, .62, 0, 0, 0, .35); k.add(new THREE.CapsuleGeometry(.065, .32, 3, 8), body, .26, .62, 0, 0, 0, -.35);
-  k.add(new THREE.CapsuleGeometry(.075, .18, 3, 8), dark, -.09, .12, 0); k.add(new THREE.CapsuleGeometry(.075, .18, 3, 8), dark, .09, .12, 0);
-  const f = k.build();
-  const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.emoji(st.emoji), toneMapped: false }));
-  head.scale.set(.62, .62, .62); head.position.y = 1.08; f.add(head);
-  figures.set(pid, f); return f;
+/* ============================ CHARACTERS: one hero per player, the seeker carries a blaster ============================ */
+const RIG_KIND = ['pirate', 'astronaut', 'princess', 'zombie', 'robot', 'pirate'];
+const STREET_H = 1.45, ROOM_H = 1.3;
+const rigs = new Map();
+function makeGun() {
+  const g = new THREE.Group(), std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .45, metalness: .2, ...o });
+  const body = std('#ff7a1a'), dark = std('#23272f', { metalness: .5, roughness: .35 }), tank = std('#2fb7ff', { emissive: new THREE.Color('#0b6fb0'), emissiveIntensity: .5 });
+  // held in the right hand, the barrel points down the arm (local -Y)
+  const add = (geo, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.x = rx; g.add(me); return me; };
+  add(new THREE.BoxGeometry(.11, .34, .13), body, 0, -.14, .02);
+  add(new THREE.CylinderGeometry(.034, .04, .22, 12), dark, 0, -.4, .02);
+  add(new THREE.TorusGeometry(.045, .014, 6, 14), dark, 0, -.5, .02, Math.PI / 2);
+  add(new THREE.CylinderGeometry(.045, .045, .14, 12), tank, 0, -.15, .11, 0);
+  add(new THREE.BoxGeometry(.07, .08, .16), dark, 0, .02, -.06);
+  const tip = new THREE.Object3D(); tip.position.set(0, -.53, .02); g.add(tip);
+  g.position.set(0, -.3, .04); g.scale.setScalar(1.6); g.userData.tip = tip;
+  return g;
+}
+function rigFor(pid) {
+  if (rigs.has(pid)) return rigs.get(pid);
+  const rig = createHeroRig(RIG_KIND[pid] || 'pirate', 1.42);
+  rig.root.userData.pid = pid;
+  // a coloured ring under the feet in the player's colour
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.34, .46, 28), basic({ color: new THREE.Color(PLAYER_STYLE[pid].c1), transparent: true, opacity: .85, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = .02; rig.root.add(ring);
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(.36, 20), basic({ color: 0x000000, transparent: true, opacity: .22, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .012; rig.root.add(sh);
+  const gun = makeGun(); gun.visible = false; rig.armR.add(gun);
+  Object.assign(rig, { pid, gun, path: null, aim: 0, aimT: 0, pose: '', yawT: null, ring });
+  rigs.set(pid, rig); return rig;
+}
+function setRigSize(rig, h) { rig.swing.scale.setScalar(h / 1.42); rig.ring.scale.setScalar(h / 1.42); }
+function placeRig(rig, x, z, yaw = 0, parent = scene) {
+  if (rig.root.parent !== parent) parent.add(rig.root);
+  rig.root.visible = true; rig.root.position.set(x, 0, z); rig.root.rotation.y = yaw; rig.root.scale.setScalar(1);
+  rig.path = null; rig.yawT = null; setHeroMode(rig, 'idle');
+}
+function hideRig(rig) { if (rig.root.parent) rig.root.parent.remove(rig.root); rig.path = null; rig.pose = ''; }
+function hideAllRigs() { rigs.forEach(hideRig); }
+// walk through a list of points; resolves on arrival
+function walkTo(rig, pts, speed = 6) {
+  return new Promise(res => { rig.path = { pts: pts.map(p => new THREE.Vector3(p.x, 0, p.z)), speed, res }; setHeroMode(rig, 'run'); });
+}
+const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+function turnRig(rig, yaw, dt, rate = 12) { let d = yaw - rig.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); rig.root.rotation.y += d * Math.min(1, dt * rate); }
+function stepRigs(dt) {
+  let any = false;
+  rigs.forEach(rig => {
+    if (!rig.root.parent || !rig.root.visible) return; any = true;
+    if (rig.path) {
+      const pos = rig.root.position, tgt = rig.path.pts[0], d = tgt.clone().sub(pos); d.y = 0;
+      const len = d.length(), step = rig.path.speed * dt;
+      if (len > .001) turnRig(rig, Math.atan2(d.x, d.z), dt, 16);
+      if (len <= step) { pos.copy(tgt); rig.path.pts.shift(); if (!rig.path.pts.length) { const r = rig.path.res; rig.path = null; setHeroMode(rig, 'idle'); r && r(); } }
+      else pos.addScaledVector(d, step / len);
+    } else if (rig.yawT != null) turnRig(rig, rig.yawT, dt, 14);
+    updateHeroRig(rig, dt);
+    // poses layered on top of the walk/idle animation
+    rig.aim += ((rig.aimT || 0) - rig.aim) * Math.min(1, dt * 16);
+    if (rig.pose === 'cover') { // counting with both hands over the eyes
+      rig.armL.rotation.set(-2.55, 0, .5); rig.armR.rotation.set(-2.55, 0, -.5); rig.head.rotation.x = .18;
+    } else if (rig.gun.visible) {
+      const a = rig.aim, run = rig.blend;
+      rig.armR.rotation.x = THREE.MathUtils.lerp(rig.armR.rotation.x * run + (-.55) * (1 - run), -1.52, a);
+      rig.armR.rotation.z = THREE.MathUtils.lerp(rig.armR.rotation.z, .04, a);
+      rig.armL.rotation.x = THREE.MathUtils.lerp(rig.armL.rotation.x, -1.3, a); rig.armL.rotation.z = THREE.MathUtils.lerp(rig.armL.rotation.z, .55, a);
+    }
+  });
+  return any;
+}
+
+/* ---- shooting effects: muzzle flash, a bright tracer, sparks and a comic "DISHOOM!" ---- */
+const fxList = [];
+const flashMat = () => new THREE.SpriteMaterial({ map: T.glow(), color: 0xffe08a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+const flashTex = T.glow();
+function fx(obj, dur, fn) { scene.add(obj); fxList.push({ obj, t: 0, dur, fn }); dirty = true; }
+function stepFx(dt) {
+  for (let i = fxList.length - 1; i >= 0; i--) { const f = fxList[i]; f.t += dt / f.dur; f.fn(Math.min(1, f.t), f.obj); if (f.t >= 1) { scene.remove(f.obj); f.obj.traverse(o => { o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }); fxList.splice(i, 1); } }
+  return fxList.length > 0;
+}
+function gunTip(rig) { rig.root.updateMatrixWorld(true); return rig.gun.userData.tip.getWorldPosition(new THREE.Vector3()); }
+function shotFx(from, to) {
+  const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, color: 0xffd36a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  fl.position.copy(from); fx(fl, .14, (k, o) => { o.scale.setScalar(.9 * (1 - k) + .2); o.material.opacity = 1 - k; });
+  const dir = to.clone().sub(from), len = dir.length();
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, 1, 6, 1, true), basic({ color: 0xfff1a8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  fx(beam, .16, (k, o) => { const a = Math.min(1, k * 3), b = Math.max(0, k * 2 - .4); const s = len * (a - b); o.scale.set(1, Math.max(.001, s), 1); o.position.copy(from).addScaledVector(dir, (a + b) / 2); o.material.opacity = 1 - k * .6; });
+  for (let s = 0; s < 10; s++) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, color: [0xffc34d, 0xff6a3d, 0xfff3b0][s % 3], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    const v = new THREE.Vector3(rnd(-1, 1), rnd(-.2, 1.2), rnd(-1, 1)).normalize().multiplyScalar(rnd(1.2, 2.6));
+    fx(sp, rnd(.3, .5), (k, o) => { o.position.copy(to).addScaledVector(v, k * .5); o.position.y -= k * k * .4; o.scale.setScalar(.22 * (1 - k) + .04); o.material.opacity = 1 - k; });
+  }
+  const ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  ring.position.copy(to); fx(ring, .3, (k, o) => { o.scale.setScalar(.3 + k * 1.1); o.material.opacity = (1 - k) * .9; });
+  // comic word at the hit point
+  tmpV.copy(to).project(camera);
+  const b = $('bang'), words = ['DISHOOM!', 'DHISHUM!', 'BANG!', 'DISHOOM!'];
+  b.textContent = words[(Math.random() * words.length) | 0];
+  b.style.left = ((tmpV.x * .5 + .5) * innerWidth) + 'px'; b.style.top = ((-tmpV.y * .5 + .5) * innerHeight) + 'px';
+  b.style.setProperty('--r', rnd(-14, 14).toFixed(1) + 'deg');
+  b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+  const fl2 = $('flash'); const sp2 = tmpV.clone(); fl2.style.setProperty('--x', ((sp2.x * .5 + .5) * 100) + '%'); fl2.style.setProperty('--y', ((-sp2.y * .5 + .5) * 100) + '%'); fl2.classList.add('on'); setTimeout(() => fl2.classList.remove('on'), 60);
 }
 
 /* ============================ VIEW, CAMERA AND INPUT ============================ */
-const view = { mode: 'street', house: -1, yaw: 0, pitch: -.06, yawVel: 0, pitchT: -.06, panX: 0, panVel: 0, maxPan: 0, kick: 0 };
+const view = { mode: 'street', house: -1, yaw: 0, pitch: 0, yawVel: 0, panX: 0, panVel: 0, maxPan: 0, kick: 0, zoom: .55, zoomT: .55 };
 const tweens = [];
 function tween(dur, fn, done) { tweens.push({ t: 0, dur, fn, done }); dirty = true; }
 const ease = { out: t => 1 - Math.pow(1 - t, 3), inOut: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, back: t => 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2) };
 let streetCamOverride = null;
+const streetCam = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+function streetFrame() {
+  // all houses fit on wide screens; on narrow screens the street pans left and right
+  const vfov = camera.aspect < 1 ? 52 : 40; camera.fov = vfov;
+  const half = Math.tan(THREE.MathUtils.degToRad(vfov / 2));
+  const span = (HOUSES - 1) / 2 * HOUSE_GAP + HW / 2 + 1.4;
+  const camZ0 = ROAD_Z + 6;
+  const fitDist = span / (half * camera.aspect) + HOUSE_Z;
+  const camZ = THREE.MathUtils.clamp(fitDist, camZ0 + 4, camZ0 + (camera.aspect < 1 ? 20 : 30));
+  const dist = camZ - HOUSE_Z;
+  view.maxPan = Math.max(0, span - dist * half * camera.aspect);
+  view.panX = THREE.MathUtils.clamp(view.panX, -view.maxPan, view.maxPan);
+  const ht = 3.6 + (camZ - camZ0) * .32;
+  streetCam.pos.set(view.panX, ht, camZ); streetCam.look.set(view.panX, 1.3, HOUSE_Z + 3.4);
+}
+const camF = new THREE.Vector3(), camLook = new THREE.Vector3();
+function roomCam(out, look, zoom = view.zoom, yaw = view.yaw) {
+  const d = 2.1 + zoom * 3.9, ht = 2.15 + zoom * 2.85, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  // over the right shoulder, so the seeker's blaster stays in view
+  const sh = .55 * (1 - zoom * .6), rx = -fz, rz = fx;
+  out.set(-fx * d + rx * sh, ht, -fz * d + rz * sh);
+  const lk = 1.5 + zoom * .4;
+  look.set(fx * lk + rx * sh, THREE.MathUtils.clamp(.85 - zoom * .45 + view.pitch, -.6, 2.4), fz * lk + rz * sh);
+}
 function placeCamera() {
   if (view.mode === 'street') {
-    // fit all five houses on wide screens; on narrow screens the street pans left and right
-    const vfov = camera.aspect < 1 ? 50 : 34; camera.fov = vfov;
-    const half = Math.tan(THREE.MathUtils.degToRad(vfov / 2));
-    const span = 11.7, fitDist = span / (half * camera.aspect);
-    const short = innerHeight < 520 && camera.aspect > 1, needV = short ? 8.0 : 5.4;
-    const dist = THREE.MathUtils.clamp(Math.max(fitDist, needV / half), 11.5, 30);
-    view.maxPan = Math.max(0, span - dist * half * camera.aspect);
-    view.panX = THREE.MathUtils.clamp(view.panX, -view.maxPan, view.maxPan);
+    streetFrame();
     if (streetCamOverride) { camera.position.copy(streetCamOverride.pos); camera.lookAt(streetCamOverride.look); }
-    else { camera.position.set(view.panX, 2.5, dist); camera.lookAt(view.panX, innerHeight < 520 && camera.aspect > 1 ? 4.1 : 3.75, 0); }
+    else { camera.position.copy(streetCam.pos); camera.lookAt(streetCam.look); }
   } else {
-    const hfov = camera.aspect < 1 ? 78 : 88;
-    camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(hfov / 2)) / camera.aspect)), 52, 96);
-    camera.position.set(0, 1.5, 0);
-    camera.rotation.set(view.pitch + view.kick, view.yaw, 0);
+    camera.fov = camera.aspect < 1 ? 70 : 56;
+    roomCam(camera.position, camLook); camera.lookAt(camLook);
+    if (view.kick) camera.rotateX(view.kick);
+    // the wall behind the camera steps aside so the room reads like a doll's house
+    const room = rooms.get(view.house);
+    if (room) { camF.set(-Math.sin(view.yaw), 0, -Math.cos(view.yaw)); room.walls.forEach(w => { w.grp.visible = w.n.dot(camF) < .45; }); }
   }
   camera.updateProjectionMatrix();
 }
@@ -1016,22 +1077,26 @@ function resize() {
   camera.aspect = w / Math.max(1, h); placeCamera(); dirty = true;
 }
 addEventListener('resize', resize);
+function setZoom(z) { view.zoomT = THREE.MathUtils.clamp(z, 0, 1); dirty = true; }
 
-let drag = null;
+let drag = null; const pointers = new Map(); let pinch = null;
 canvas.addEventListener('pointerdown', e => {
   if (side.classList.contains('open')) { setDrawer(false); return; }
-  canvas.setPointerCapture(e.pointerId);
+  canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: view.zoomT }; drag = null; return; }
   drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), id: e.pointerId, moved: 0 };
   view.yawVel = 0; view.panVel = 0;
 });
 canvas.addEventListener('pointermove', e => {
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size >= 2) { const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (view.mode === 'room') setZoom(pinch.z - (d - pinch.d) / 260); return; }
   if (!drag || e.pointerId !== drag.id) return;
   const now = performance.now(), dx = e.clientX - drag.x, dy = e.clientY - drag.y, dt = Math.max(1, now - drag.t);
   drag.moved += Math.abs(dx) + Math.abs(dy);
   if (view.mode === 'room') {
     const k = 3.2 / canvas.clientWidth;
     view.yaw += dx * k; view.yawVel = view.yawVel * .4 + (dx * k / dt * 1000) * .6;
-    view.pitch = THREE.MathUtils.clamp(view.pitch + dy * .003, -.42, .3);
+    view.pitch = THREE.MathUtils.clamp(view.pitch - dy * .006, -1, 1.2);
   } else if (view.maxPan > 0) {
     const k = (view.maxPan * 2.4) / canvas.clientWidth;
     view.panX = THREE.MathUtils.clamp(view.panX - dx * k, -view.maxPan, view.maxPan); view.panVel = -dx * k / dt * 1000 * .6;
@@ -1039,21 +1104,32 @@ canvas.addEventListener('pointermove', e => {
   drag.x = e.clientX; drag.y = e.clientY; drag.t = now; dirty = true;
 });
 const endDrag = e => {
+  pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null;
   if (!drag || e.pointerId !== drag.id) return;
   const tap = drag.moved < 10 && performance.now() - drag.t < 600;
   const d = drag; drag = null;
   if (tap) onTap(d.sx, d.sy);
 };
-canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', () => { drag = null; });
+canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); pinch = null; drag = null; });
+canvas.addEventListener('wheel', e => { if (view.mode !== 'room') return; e.preventDefault(); setZoom(view.zoomT + Math.sign(e.deltaY) * .09); }, { passive: false });
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-function pick(x, y, targets) {
+function pick(x, y, targets, recursive = false) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
-  return ray.intersectObjects(targets, false)[0] || null;
+  return ray.intersectObjects(targets, recursive)[0] || null;
 }
+const shownChain = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
 function onTap(x, y) {
   if (busy) return;
-  if (view.mode === 'street') { const h = pick(x, y, houseHits); if (h) chooseHouse(h.object.userData.house); }
-  else { const room = rooms.get(view.house); const h = pick(x, y, room.objects.map(o => o.obj.userData.hit)); if (h) chooseObject(h.object.userData.obj, h); }
+  if (view.mode === 'street') { const h = pick(x, y, houseHits); if (h) chooseHouse(h.object.userData.house); return; }
+  const room = rooms.get(view.house);
+  const h = pick(x, y, room.objects.map(o => o.obj.userData.hit));
+  if (h) { chooseObject(h.object.userData.obj, h); return; }
+  // the seeker may fire anywhere: a free shot that only marks the wall
+  if (state.phase === 'seek') {
+    ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(room.group, true).find(i => i.object.isMesh && shownChain(i.object) && i.object.material.visible !== false && !i.object.material.isShaderMaterial && !i.object.material.transparent);
+    if (hit) freeShot(hit);
+  }
 }
 
 /* ---- labels over houses and objects (plain HTML: sharp and tappable) ---- */
@@ -1062,6 +1138,7 @@ function setLabels(list) {
   labelsEl.innerHTML = ''; labels = list.map(l => {
     const el = document.createElement('button'); el.className = 'tag ' + (l.cls || '');
     el.innerHTML = `<span class="num">${l.text}</span>${l.sub ? `<span class="sub">${l.sub}</span>` : ''}`;
+    if (l.c1) { el.style.setProperty('--c1', l.c1); el.style.setProperty('--c2', l.c2); }
     el.onclick = e => { e.stopPropagation(); if (!busy) l.onTap && l.onTap(); };
     labelsEl.appendChild(el); return { ...l, el };
   });
@@ -1071,10 +1148,10 @@ const tmpV = new THREE.Vector3();
 function updateLabels() {
   const w = innerWidth, h = innerHeight;
   for (const l of labels) {
-    tmpV.copy(l.pos).project(camera);
-    const behind = tmpV.z > 1 || (view.mode === 'room' && camDirDot(l.pos) < 0);
+    tmpV.copy(l.posFn ? l.posFn() : l.pos).project(camera);
+    const behind = tmpV.z > 1 || (view.mode === 'room' && camDirDot(l.posFn ? l.posFn() : l.pos) < 0);
     if (behind) { l.el.style.transform = 'translate(-9999px,0)'; continue; }
-    const sy = (-tmpV.y * .5 + .5) * h, minY = view.mode === 'room' ? (w < 700 ? 175 : 140) : 0;
+    const sy = (-tmpV.y * .5 + .5) * h, minY = view.mode === 'room' && !l.who ? (w < 700 ? 175 : 140) : 0;
     l.el.style.transform = `translate(${(tmpV.x * .5 + .5) * w}px,${Math.max(minY, sy)}px) translate(-50%,-50%)`;
   }
 }
@@ -1099,6 +1176,10 @@ function tick() {
     if (Math.abs(view.panVel) > .01) { view.panX = THREE.MathUtils.clamp(view.panX + view.panVel * dt, -view.maxPan, view.maxPan); view.panVel *= Math.pow(.04, dt); moving = true; }
   }
   if (view.kick > .0005) { view.kick *= Math.pow(.004, dt); moving = true; } else view.kick = 0;
+  if (Math.abs(view.zoomT - view.zoom) > .001) { view.zoom += (view.zoomT - view.zoom) * Math.min(1, dt * 10); moving = true; }
+  if (stepRigs(dt)) moving = true;
+  if (stepFx(dt)) moving = true;
+  if (view.mode === 'room' && actor && !actor.path && actor.aimLock == null) actor.yawT = view.yaw + Math.PI;
   if (moving || dirty) {
     placeCamera(); renderer.render(scene, camera); updateLabels(); dirty = false; adaptQuality(raw);
   } else { perf.acc = 0; perf.n = 0; }
@@ -1165,14 +1246,18 @@ function renderChips() {
 /* ---- round flow ---- */
 function startGame() {
   state.players.forEach((p, i) => { p.name = p.name.trim() || defaultName(i); p.score = 0; });
-  state.round = 0; state.seeker = 0; state.started = true; newRound(true);
+  state.round = 0; state.seeker = 0; state.started = true;
+  const nh = Math.min(5, state.players.length); if (nh !== HOUSES) { HOUSES = nh; buildStreet(); }
+  newRound(true);
 }
 function newRound(first) {
   if (!first) state.seeker = (state.seeker + 1) % state.players.length;
   state.round++; state.phase = 'roles'; state.spots.clear(); state.visited.clear(); state.found.clear(); state.shot.clear();
   state.taken = Array.from({ length: HOUSES }, () => Array(SPOTS).fill(-1));
+  state.houseBullets = Array(HOUSES).fill(BULLETS);
   rooms.forEach(r => { r.splats.forEach(s => s.parent && s.parent.remove(s)); r.splats = []; r.objects.forEach(o => { [...o.obj.children].forEach(c => c.userData.fig && o.obj.remove(c)); }); });
   if (view.mode !== 'street') goStreet(true);
+  hideAllRigs(); actor = null; streetCastList = []; houseDoors.forEach(d => { d.rotation.y = 0; });
   setBar([], []); prompt(''); $('bullets').classList.remove('show'); setLabels([]);
   renderRoles(); renderPlayers(); show('roles'); setDrawer(false);
 }
@@ -1199,23 +1284,50 @@ function passToHider() {
 }
 
 /* ---- street ---- */
+let actor = null; // the hero of the player whose turn it is
+function streetCast(fromHouse = -1) {
+  hideAllRigs(); actor = null;
+  const cast = [];
+  if (state.phase === 'hide') {
+    const hid = state.hiders[state.hideIdx], sk = rigFor(state.seeker);
+    placeRig(sk, 2.2, ROAD_Z + .55, 0); setRigSize(sk, STREET_H); sk.gun.visible = false; sk.pose = 'cover';
+    actor = rigFor(hid); placeRig(actor, -1.6, ROAD_Z, Math.PI); setRigSize(actor, STREET_H); actor.gun.visible = false; actor.pose = '';
+    cast.push({ rig: sk, sub: `${P(state.seeker).name} · eyes shut 🙈`, pid: state.seeker }, { rig: actor, sub: `${P(hid).name} · hiding`, pid: hid });
+  } else if (state.phase === 'seek') {
+    actor = rigFor(state.seeker); placeRig(actor, 0, ROAD_Z, Math.PI); setRigSize(actor, STREET_H); actor.gun.visible = true; actor.pose = ''; actor.aimT = 0;
+    cast.push({ rig: actor, sub: `${P(state.seeker).name} · seeker`, pid: state.seeker });
+  }
+  if (actor && fromHouse >= 0) { // step back out of the house we just left
+    const d = doorPos(fromHouse), home = actor.root.position.clone();
+    actor.root.position.set(d.x, 0, d.z + .2); actor.root.rotation.y = 0;
+    walkTo(actor, [{ x: housePos(fromHouse).x, z: ROAD_Z - 1 }, { x: home.x, z: home.z }], 9).then(() => { if (actor && view.mode === 'street') actor.yawT = Math.PI; });
+  }
+  return cast;
+}
+let streetCastList = [];
 function streetLabels() {
-  setLabels(houseAnchors.map((pos, i) => {
+  const list = houseAnchors.map((pos, i) => {
     let cls = 'house', sub = '';
     if (state.phase === 'hide') { const full = state.taken[i].every(v => v >= 0); if (full) { cls += ' off'; sub = 'Full'; } }
     if (state.phase === 'seek' && state.visited.has(i)) { const f = [...state.found].filter(pid => state.spots.get(pid).house === i).length; cls += f ? ' found' : ' off'; sub = f ? `Found ${f}` : 'Checked'; }
     if (state.sel === i) cls += ' sel';
     return { pos, text: i + 1, sub, cls, onTap: () => chooseHouse(i) };
-  }));
+  });
+  for (const c of streetCastList) { const v = new THREE.Vector3(); list.push({ who: true, posFn: () => v.copy(c.rig.root.position).setY(STREET_H + .55), text: ST(c.pid).emoji, sub: c.sub, cls: 'who', c1: ST(c.pid).c1, c2: ST(c.pid).c2 }); }
+  setLabels(list);
 }
-function goStreet(instant) {
+function goStreet(instant, fromHouse = -1) {
   const enter = () => {
     view.mode = 'street'; view.house = -1; scene.background = skyTex; street.visible = true;
     rooms.forEach(r => { r.group.visible = false; }); lightsFor('street'); streetCamOverride = null; state.sel = null;
-    $('bullets').classList.remove('show'); placeCamera(); dirty = true;
-    const more = view.maxPan > 0 ? ' · swipe ↔ to see all 5' : '';
-    if (state.phase === 'hide') { prompt(`🏠 ${P(state.hiders[state.hideIdx]).name}, pick a house to hide in${more}`); }
-    else if (state.phase === 'seek') { prompt(`🔍 ${P(state.seeker).name}, pick a house to search${more}`); }
+    houseDoors.forEach(d => { d.rotation.y = 0; });
+    $('bullets').classList.remove('show'); $('zoomBox').classList.remove('show');
+    streetCastList = streetCast(fromHouse);
+    if (fromHouse >= 0) view.panX = THREE.MathUtils.clamp(housePos(fromHouse).x, -view.maxPan, view.maxPan);
+    placeCamera(); dirty = true;
+    const more = view.maxPan > 0 ? ' · swipe ↔ to see all' : '';
+    if (state.phase === 'hide') { prompt(`🏠 ${P(state.hiders[state.hideIdx]).name}, tap a house to run inside${more}`); }
+    else if (state.phase === 'seek') { prompt(`🔫 ${P(state.seeker).name}, tap a house to search it${more}`); }
     streetLabels(); houseBar();
   };
   if (instant) enter(); else fade(enter);
@@ -1227,50 +1339,65 @@ function houseBar() {
     if (state.phase === 'seek') { dis = state.visited.has(i); if (dis && [...state.found].some(pid => state.spots.get(pid).house === i)) cls = 'found'; }
     return { n: i + 1, t: 'House', dis, cls, sel: state.sel === i, on: () => chooseHouse(i) };
   });
-  const acts = [];
-  if (state.sel != null) acts.push({ t: state.phase === 'seek' ? `Enter House ${state.sel + 1} · 2 bullets 🚪` : `Go inside House ${state.sel + 1} 🚪`, cls: state.phase === 'seek' ? 'blue' : '', on: () => enterHouse(state.sel) });
-  setBar(picks, acts);
+  setBar(picks, []);
 }
 function chooseHouse(i) {
-  if (view.mode !== 'street' || busy) return;
+  if (view.mode !== 'street' || busy || !actor) return;
+  if (state.phase !== 'hide' && state.phase !== 'seek') return;
   if (state.phase === 'hide' && state.taken[i].every(v => v >= 0)) { toast('That house is full — pick another'); return; }
   if (state.phase === 'seek' && state.visited.has(i)) { toast('You already searched that house'); return; }
-  if (state.phase !== 'hide' && state.phase !== 'seek') return;
-  Sound.tick(); state.sel = i;
-  // bring the chosen house into view on narrow screens
-  const tx = THREE.MathUtils.clamp(housePos(i).x, -view.maxPan, view.maxPan), fx = view.panX;
-  if (Math.abs(tx - fx) > .1) tween(.35, k => { view.panX = fx + (tx - fx) * ease.out(k); });
-  streetLabels(); houseBar();
+  enterHouse(i);
 }
 function enterHouse(h) {
-  if (busy) return; busy = true; Sound.door();
-  const p = housePos(h), from = camera.position.clone(), look0 = new THREE.Vector3(view.panX, 3.75, 0);
-  const door = new THREE.Vector3(p.x, 1.5, WALL_Z + 1.6);
-  streetCamOverride = { pos: from.clone(), look: look0.clone() };
-  tween(.5, k => { const e = ease.inOut(k); streetCamOverride.pos.lerpVectors(from, door, e); streetCamOverride.look.lerpVectors(look0, new THREE.Vector3(door.x, 1.2, -2), e); }, () => {
-    fade(() => {
-      const room = buildRoom(h);
-      if (!room.group.parent) scene.add(room.group);
-      street.visible = false; rooms.forEach(r => { r.group.visible = r === room; });
-      scene.background = new THREE.Color(0xf1ebe0); lightsFor('room');
-      view.mode = 'room'; view.house = h; view.pitch = -.2; view.yawVel = 0;
-      const first = room.objects[0]; view.yaw = Math.atan2(-first.obj.position.x, -first.obj.position.z) + .5;
-      state.sel = null; streetCamOverride = null;
-      if (state.phase === 'seek') { state.bullets = BULLETS; state.shot = new Set(); $('bullets').classList.add('show'); updateBullets(); prompt(`👀 House ${h + 1} · ${ROOMS[h].name} — drag to look around, pick a spot to shoot`); }
-      else prompt(`🙈 House ${h + 1} · ${ROOMS[h].name} — pick a spot to hide`);
-      updateGlow(); roomLabels(); objectBar();
-      placeCamera(); dirty = true;
-      // a slow look round the room on arrival
-      const y0 = view.yaw; tween(1.2, k => { view.yaw = y0 - .5 * ease.out(k); });
-    }).then(() => { busy = false; });
+  if (busy) return; busy = true; Sound.tick();
+  state.sel = h; streetLabels(); houseBar(); prompt('');
+  const rig = actor, d = doorPos(h), p = housePos(h), pos = rig.root.position;
+  const pts = [{ x: p.x, z: ROAD_Z - 1 }, { x: d.x, z: d.z + .1 }];
+  const dist = Math.hypot(pts[0].x - pos.x, pts[0].z - pos.z) + Math.hypot(pts[1].x - pts[0].x, pts[1].z - pts[0].z);
+  const speed = Math.max(7.5, dist / 1.35), dur = dist / speed;
+  // the camera glides toward the chosen door while the hero runs there
+  streetFrame();
+  const fromPos = camera.position.clone(), fromLook = streetCam.look.clone();
+  const toPos = new THREE.Vector3(d.x, 3.1, d.z + 6.4), toLook = new THREE.Vector3(d.x, 1.25, d.z - 1);
+  streetCamOverride = { pos: fromPos.clone(), look: fromLook.clone() };
+  tween(dur + .25, k => { const e = ease.inOut(k); streetCamOverride.pos.lerpVectors(fromPos, toPos, e); streetCamOverride.look.lerpVectors(fromLook, toLook, e); });
+  const door = houseDoors[h];
+  setTimeout(() => { Sound.door(); tween(.35, k => { door.rotation.y = -1.7 * ease.out(k); }); }, Math.max(0, dur * 1000 - 380));
+  walkTo(rig, pts, speed).then(() => {
+    tween(.25, k => { rig.root.position.z = d.z + .1 - k * 1.1; rig.root.scale.setScalar(1 - k * .15); });
+    setTimeout(() => fade(() => enterRoom(h)).then(() => { busy = false; }), 200);
   });
+}
+function enterRoom(h) {
+  const room = buildRoom(h);
+  if (!room.group.parent) scene.add(room.group);
+  street.visible = false; rooms.forEach(r => { r.group.visible = r === room; });
+  scene.background = new THREE.Color(0xf1ebe0); lightsFor('room');
+  view.mode = 'room'; view.house = h; view.pitch = 0; view.yawVel = 0;
+  const first = room.objects[0]; view.yaw = Math.atan2(-first.obj.position.x, -first.obj.position.z) + .5;
+  hideAllRigs(); streetCastList = [];
+  if (actor) { const seek = state.phase === 'seek'; placeRig(actor, 0, 0, view.yaw + Math.PI); setRigSize(actor, ROOM_H); actor.gun.visible = seek; actor.pose = ''; actor.aimT = seek ? .25 : 0; actor.aimLock = null; }
+  // hiders already caught in this house stand beside their spot
+  state.found.forEach(pid => { const sp = state.spots.get(pid); if (sp.house === h) standFound(pid, room.objects[sp.obj], false); });
+  state.sel = null; streetCamOverride = null;
+  $('zoomBox').classList.add('show');
+  if (state.phase === 'seek') { state.bullets = state.houseBullets[h]; $('bullets').classList.add('show'); updateBullets(); prompt(`🔫 House ${h + 1} · ${ROOMS[h].name} — tap a spot to shoot! Drag to look, ＋/－ to zoom`); }
+  else prompt(`🙈 House ${h + 1} · ${ROOMS[h].name} — tap a spot to hide. Drag to look, ＋/－ to zoom`);
+  updateGlow(); roomLabels(); objectBar();
+  placeCamera(); dirty = true;
+  const y0 = view.yaw; tween(1.2, k => { view.yaw = y0 - .5 * ease.out(k); });
+}
+function leaveHouse() {
+  if (busy || view.mode !== 'room') return;
+  Sound.tick(); const h = view.house;
+  goStreet(false, h);
 }
 
 /* ---- inside a house ---- */
 function objState(i) {
   const h = view.house;
   if (state.phase === 'hide') return state.taken[h][i] >= 0 ? 'taken' : 'free';
-  if (state.phase === 'seek') { if (state.shot.has(i)) { const pid = state.taken[h][i]; return pid >= 0 ? 'found' : 'miss'; } return 'free'; }
+  if (state.phase === 'seek') { if (state.shot.has(h * 10 + i)) { const pid = state.taken[h][i]; return pid >= 0 ? 'found' : 'miss'; } return 'free'; }
   return 'free';
 }
 function roomLabels() {
@@ -1295,47 +1422,54 @@ function updateGlow() {
 function objectBar() {
   const room = rooms.get(view.house);
   const picks = room.objects.map((o, i) => { const s = objState(i); return { n: i + 1, t: `${OBJ[o.type].emoji} ${OBJ[o.type].name}`, dis: s !== 'free', cls: s === 'found' ? 'found' : '', sel: state.sel === i, on: () => chooseObject(i) }; });
-  const acts = [];
-  if (state.phase === 'hide') {
-    acts.push({ t: '← Street', cls: 'ghost', on: () => { if (!busy) { Sound.tick(); goStreet(); } } });
-    if (state.sel != null) acts.push({ t: `Hide behind the ${OBJ[room.objects[state.sel].type].name.toLowerCase()} ✓`, on: confirmHide });
-  } else if (state.phase === 'seek' && state.sel != null && state.bullets > 0) {
-    acts.push({ t: `🎯 Shoot ${state.sel + 1} · ${OBJ[room.objects[state.sel].type].name}`, cls: 'shoot', on: () => shoot(state.sel) });
-  }
-  setBar(picks, acts);
+  setBar(picks, [{ t: '🏠 Back to street', cls: 'ghost', on: leaveHouse }]);
 }
 function chooseObject(i, hit) {
   if (view.mode !== 'room' || busy) return;
   const s = objState(i);
-  if (state.phase === 'hide' && s === 'taken') { toast('Someone is already hiding there — pick another spot'); return; }
-  if (state.phase === 'seek' && s !== 'free') { toast('You already shot there'); return; }
-  if (state.phase === 'seek' && state.bullets <= 0) return;
-  Sound.tick(); state.sel = i; state.aim = hit ? { point: hit.point.clone() } : null;
-  // turn to face the chosen object
-  const o = rooms.get(view.house).objects[i].obj, target = Math.atan2(-o.position.x, -o.position.z);
-  let d = target - view.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const y0 = view.yaw;
-  const p0 = view.pitch, pT = -.22;
-  tween(.45, k => { const e = ease.out(k); view.yaw = y0 + d * e; view.pitch = p0 + (pT - p0) * e; });
-  updateGlow(); roomLabels(); objectBar();
+  if (state.phase === 'hide') { if (s === 'taken') { toast('Someone is already hiding there — pick another spot'); return; } hideAt(i); }
+  else if (state.phase === 'seek') {
+    if (s !== 'free') { toast('You already shot there'); return; }
+    if (state.bullets <= 0) return;
+    shoot(i, hit);
+  }
 }
-function confirmHide() {
-  if (busy || state.sel == null) return; busy = true;
-  const pid = state.hiders[state.hideIdx], h = view.house, i = state.sel;
-  state.taken[h][i] = pid; state.spots.set(pid, { house: h, obj: i });
-  Sound.hide();
-  const o = rooms.get(h).objects[i];
-  const f = figureFor(pid); const sz = o.obj.userData.size;
-  const out = new THREE.Vector3(sz.x / 2 + .45, 0, sz.z / 2 + .35), inn = new THREE.Vector3(0, 0, -sz.z / 2 + .1);
-  f.position.copy(out); f.scale.setScalar(1); o.obj.add(f);
-  banner('good', 'Hidden! 🤫', `${P(pid).name} is behind the ${OBJ[o.type].name}`, 1300);
-  tween(.7, k => { const e = ease.inOut(k); f.position.lerpVectors(out, inn, e); f.scale.setScalar(1 - .35 * e); }, () => {
-    o.obj.remove(f); state.sel = null;
-    setTimeout(() => {
-      busy = false; state.hideIdx++;
-      if (state.hideIdx < state.hiders.length) { goStreet(true); passToHider(); }
-      else startSeeking();
-    }, 450);
+const spotOut = o => { const sz = o.obj.userData.size; return o.obj.localToWorld(new THREE.Vector3(sz.x / 2 + .42, 0, sz.z / 2 + .42)).setY(0); };
+const spotIn = o => { const sz = o.obj.userData.size; return o.obj.localToWorld(new THREE.Vector3(0, 0, -sz.z / 2 + .12)).setY(0); };
+function lookToward(p, dur = .45) { // swing the camera round so the spot is in view
+  const target = Math.atan2(-p.x, -p.z); let d = target - view.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const y0 = view.yaw;
+  tween(dur, k => { view.yaw = y0 + d * ease.out(k); });
+}
+function hideAt(i) {
+  busy = true;
+  const pid = state.hiders[state.hideIdx], h = view.house, room = rooms.get(h), o = room.objects[i];
+  state.taken[h][i] = pid; state.spots.set(pid, { house: h, obj: i }); state.sel = i;
+  updateGlow(); roomLabels(); objectBar(); Sound.tick();
+  const rig = actor; actor = null;
+  const out = spotOut(o), inn = spotIn(o);
+  lookToward(o.obj.position, .6);
+  walkTo(rig, [out], 5.2).then(() => {
+    Sound.hide(); banner('good', 'Hidden! 🤫', `${P(pid).name} is behind the ${OBJ[o.type].name}`, 1300);
+    rig.yawT = yawTo(out, inn);
+    setHeroMode(rig, 'run');
+    tween(.75, k => { const e = ease.inOut(k); rig.root.position.lerpVectors(out, inn, e); rig.root.scale.setScalar(1 - .55 * e); }, () => {
+      hideRig(rig); state.sel = null; updateGlow();
+      setTimeout(() => {
+        busy = false; state.hideIdx++;
+        if (state.hideIdx < state.hiders.length) { goStreet(true); passToHider(); }
+        else startSeeking();
+      }, 500);
+    });
   });
+}
+function standFound(pid, o, pop) {
+  const rig = rigFor(pid), out = spotOut(o), inn = spotIn(o);
+  placeRig(rig, out.x, out.z, Math.atan2(-out.x, -out.z)); setRigSize(rig, ROOM_H); rig.gun.visible = false; rig.pose = ''; rig.aimT = 0;
+  if (pop) {
+    rig.root.position.copy(inn); rig.root.scale.setScalar(.45); setHeroMode(rig, 'hit');
+    tween(.7, k => { const e = Math.min(1, ease.back(k)); rig.root.position.lerpVectors(inn, out, e); rig.root.position.y = Math.sin(k * Math.PI) * .35; rig.root.scale.setScalar(.45 + .55 * e); },
+      () => { rig.root.position.y = 0; setHeroMode(rig, 'cheer'); setTimeout(() => setHeroMode(rig, 'idle'), 1400); });
+  }
 }
 
 /* ---- seeking ---- */
@@ -1345,47 +1479,65 @@ function startSeeking() {
 }
 function updateBullets() { $('b1').classList.toggle('used', state.bullets < 2); $('b2').classList.toggle('used', state.bullets < 1); }
 const splatTex = ['#ff3b6b', '#ffb703', '#3a86ff', '#8338ec', '#06d6a0'].map(c => T.splat(c));
-function shoot(i) {
+function splatAt(room, sh) {
+  const sp = new THREE.Mesh(new THREE.PlaneGeometry(.32, .32), basic({ map: splatTex[(Math.random() * 5) | 0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+  const n = sh.face.normal.clone().transformDirection(sh.object.matrixWorld); sp.position.copy(sh.point).addScaledVector(n, .012); sp.lookAt(sh.point.clone().add(n)); sp.rotateZ(Math.random() * 6); sp.scale.setScalar(.2);
+  (sh.object.parent && sh.object.parent !== room.group ? sh.object.parent : room.group).attach(sp); room.splats.push(sp); tween(.18, k => sp.scale.setScalar(.2 + .8 * ease.back(k)));
+}
+// turn, raise the blaster and fire at a point; resolves just after the shot
+function fireAt(pt) {
+  const rig = actor; if (!rig) return Promise.resolve();
+  rig.aimLock = 1; rig.yawT = yawTo(rig.root.position, pt); rig.aimT = 1;
+  return new Promise(res => setTimeout(() => {
+    rig.root.rotation.y = rig.yawT;
+    shotFx(gunTip(rig), pt); Sound.shot(); view.kick = .045;
+    rig.armR.rotation.x -= .4;
+    setTimeout(() => { if (rig.aimLock) { rig.aimLock = null; rig.aimT = .25; } }, 900);
+    res();
+  }, 170));
+}
+let freeBusy = false;
+function freeShot(hit) {
+  if (busy || freeBusy || !actor) return; freeBusy = true;
+  const room = rooms.get(view.house);
+  fireAt(hit.point.clone()).then(() => { splatAt(room, hit); setTimeout(() => { freeBusy = false; }, 250); });
+}
+function shoot(i, hit) {
   if (busy || state.bullets <= 0) return; busy = true;
   const room = rooms.get(view.house), o = room.objects[i], h = view.house;
-  state.bullets--; state.shot.add(i); updateBullets(); Sound.shot();
-  view.kick = .09; const fl = $('flash'); fl.style.setProperty('--x', '50%'); fl.style.setProperty('--y', '45%'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60);
-  // paint splat where the shot landed, and the object jolts
-  const hits = ray.intersectObjects(o.obj.children.filter(c => c.isMesh && c.material.visible !== false && !c.material.isShaderMaterial && c.geometry.type !== 'PlaneGeometry'), false);
-  let pt; if (state.aim) pt = state.aim.point; else { const c = new THREE.Box3().setFromObject(o.obj.userData.hit).getCenter(new THREE.Vector3()); pt = c; }
-  ray.set(camera.position, pt.clone().sub(camera.position).normalize());
-  const sh = ray.intersectObjects(o.obj.children.filter(c => c.isMesh && !c.material.isShaderMaterial && c.material.visible !== false), false)[0];
-  if (sh) { const sp = new THREE.Mesh(new THREE.PlaneGeometry(.32, .32), basic({ map: splatTex[(Math.random() * 5) | 0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
-    const n = sh.face.normal.clone().transformDirection(sh.object.matrixWorld); sp.position.copy(sh.point).addScaledVector(n, .012); sp.lookAt(sh.point.clone().add(n)); sp.rotateZ(Math.random() * 6); sp.scale.setScalar(.2);
-    room.group.add(sp); room.splats.push(sp); tween(.18, k => sp.scale.setScalar(.2 + .8 * ease.back(k))); }
-  const r0 = o.obj.rotation.y; tween(.45, k => { o.obj.rotation.y = r0 + Math.sin(k * Math.PI * 5) * .03 * (1 - k); }, () => { o.obj.rotation.y = r0; });
-  const pid = state.taken[h][i];
-  setTimeout(() => {
-    state.sel = null;
-    if (pid >= 0) {
-      state.found.add(pid); P(state.seeker).score++; renderPlayers(); Sound.good();
-      const f = figureFor(pid), sz = o.obj.userData.size; f.userData.fig = true;
-      const inn = new THREE.Vector3(0, 0, -sz.z / 2 + .1), out = new THREE.Vector3(sz.x / 2 + .45, 0, sz.z / 2 + .35);
-      f.position.copy(inn); f.scale.setScalar(.5); o.obj.add(f);
-      tween(.7, k => { const e = ease.back(k); f.position.lerpVectors(inn, out, Math.min(1, e)); f.scale.setScalar(.5 + .32 * Math.min(1, e)); f.position.y = Math.sin(k * Math.PI) * .25; });
-      banner('good', `Found ${P(pid).name}! 🎉`, `+1 point for ${P(state.seeker).name}`, 1900);
-    } else { Sound.bad(); banner('bad', 'Nobody there! 💨', state.bullets ? '1 bullet left in this house' : 'No bullets left in this house', 1600); }
-    updateGlow(); roomLabels(); objectBar(); renderChips();
-    const allFound = state.found.size >= state.hiders.length;
-    if (allFound) { setTimeout(() => { busy = false; endRound(); }, 2100); return; }
-    if (state.bullets <= 0) {
-      state.visited.add(h);
-      setTimeout(() => {
-        busy = false;
-        if (state.visited.size >= HOUSES) endRound(); else goStreet();
-      }, 1900);
-      return;
-    }
-    busy = false;
-  }, 380);
+  state.bullets--; state.houseBullets[h] = state.bullets; state.shot.add(h * 10 + i); state.sel = i; updateBullets();
+  let pt; if (hit) pt = hit.point.clone(); else pt = new THREE.Box3().setFromObject(o.obj.userData.hit).getCenter(new THREE.Vector3());
+  fireAt(pt).then(() => {
+    // paint splat where the shot landed, and the object jolts
+    ray.set(camera.position, pt.clone().sub(camera.position).normalize());
+    const sh = ray.intersectObjects(o.obj.children.filter(c => c.isMesh && !c.material.isShaderMaterial && c.material.visible !== false), false)[0];
+    if (sh) splatAt(room, sh);
+    const r0 = o.obj.rotation.y; tween(.45, k => { o.obj.rotation.y = r0 + Math.sin(k * Math.PI * 5) * .03 * (1 - k); }, () => { o.obj.rotation.y = r0; });
+    const pid = state.taken[h][i];
+    setTimeout(() => {
+      state.sel = null;
+      if (pid >= 0) {
+        state.found.add(pid); P(state.seeker).score++; renderPlayers(); Sound.good();
+        standFound(pid, o, true);
+        banner('good', `Found ${P(pid).name}! 🎉`, `+1 point for ${P(state.seeker).name}`, 1900);
+      } else { Sound.bad(); banner('bad', 'Nobody there! 💨', state.bullets ? '1 bullet left in this house' : 'No bullets left in this house', 1600); }
+      updateGlow(); roomLabels(); objectBar(); renderChips();
+      const allFound = state.found.size >= state.hiders.length;
+      if (allFound) { setTimeout(() => { busy = false; endRound(); }, 2100); return; }
+      if (state.bullets <= 0) {
+        state.visited.add(h);
+        setTimeout(() => {
+          busy = false;
+          if (state.visited.size >= HOUSES) endRound(); else goStreet(false, h);
+        }, 1900);
+        return;
+      }
+      busy = false;
+    }, 380);
+  });
 }
 function endRound() {
-  state.phase = 'roundEnd'; $('bullets').classList.remove('show'); setBar([], []); prompt(''); renderPlayers();
+  state.phase = 'roundEnd'; $('bullets').classList.remove('show'); $('zoomBox').classList.remove('show'); setBar([], []); prompt(''); renderPlayers();
   const n = state.found.size, total = state.hiders.length;
   $('reTitle').textContent = n === total ? `🎉 ${P(state.seeker).name} found everyone!` : n ? `🔍 ${P(state.seeker).name} found ${n} of ${total}` : '🛡️ Nobody was found!';
   $('reSub').textContent = 'Here is where everyone was hiding';
@@ -1427,6 +1579,8 @@ $('newRoundBtn').onclick = () => { if (!state.started) return; setDrawer(false);
 $('stopBtn').onclick = () => { if (state.started) finalResults(); };
 $('againBtn').onclick = () => startGame();
 $('changeBtn').onclick = () => { state.started = false; state.phase = 'setup'; renderSetup(); show('setup'); };
+$('zoomIn').onclick = () => { Sound.tick(); setZoom(view.zoomT - .2); };
+$('zoomOut').onclick = () => { Sound.tick(); setZoom(view.zoomT + .2); };
 $('soundBtn').onclick = () => { $('soundBtn').textContent = Sound.toggle() ? '🔊' : '🔇'; };
 const fsEl = document.documentElement, fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 function goFull(want) { try { if (want && !fsOn()) (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl)?.catch?.(() => {}); else if (!want && fsOn()) (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {}); } catch (e) {} }
@@ -1443,9 +1597,9 @@ renderer.compile(scene, camera);
 requestAnimationFrame(() => { $('loading').classList.add('gone'); });
 tick();
 // rooms are built in the quiet moments after start, so entering a house never waits
-let pre = 0; const preBuild = () => { if (pre < HOUSES) { const r = buildRoom(pre++); r.group.visible = false; scene.add(r.group); window.requestIdleCallback ? requestIdleCallback(preBuild, { timeout: 800 }) : setTimeout(preBuild, 120); } };
+let pre = 0; const preBuild = () => { if (pre < 5) { const r = buildRoom(pre++); r.group.visible = false; scene.add(r.group); window.requestIdleCallback ? requestIdleCallback(preBuild, { timeout: 800 }) : setTimeout(preBuild, 120); } };
 setTimeout(preBuild, 600);
-window.__hs = { state, view, rooms, get busy() { return busy; } };
+window.__hs = { state, view, rooms, houseHits, chooseHouse, chooseObject, leaveHouse, setZoom, freeShot, onTap, get busy() { return busy; }, get houses() { return HOUSES; }, get actor() { return actor; } };
 </script>
 </body>
 </html>
