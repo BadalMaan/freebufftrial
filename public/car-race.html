@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#bfe6ff">
+<title>Car Race</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@500;700;800;900&display=swap" rel="stylesheet">
+<script type="importmap">
+{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}
+</script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Onest", "Segoe UI", system-ui, sans-serif; color: #17324f;
+    background: linear-gradient(180deg, #bfe6ff, #fff6e6);
+    -webkit-tap-highlight-color: transparent; user-select: none;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+
+  /* ══ setup ═══════════════════════════════════════════════ */
+  #setup {
+    position: fixed; inset: 0; z-index: 20; overflow: auto;
+    display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 2vh, 18px);
+    padding: clamp(14px, 3vh, 34px) 16px 80px;
+    background:
+      radial-gradient(520px 300px at 86% 4%, rgba(255, 236, 150, .9), rgba(255, 236, 150, 0) 70%),
+      linear-gradient(180deg, #bfe6ff 0%, #e3f4ff 45%, #fff8ec 100%);
+  }
+  #setup::before {
+    content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 120px; z-index: -1;
+    background:
+      repeating-linear-gradient(90deg, #fff 0 46px, transparent 46px 92px) 0 58px / 100% 6px no-repeat,
+      linear-gradient(#59606b, #4a515c);
+    border-top: 10px solid #9fd36f;
+  }
+  .logo { margin: 0; text-align: center; line-height: .9; }
+  .logo b {
+    display: block; font-size: clamp(44px, 9vh, 92px); font-weight: 900; font-style: italic; letter-spacing: -.02em;
+    background: linear-gradient(180deg, #ff8a1f, #e6331f); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 0 #fff) drop-shadow(0 8px 10px rgba(180, 60, 20, .25));
+  }
+  .logo b span { background: linear-gradient(180deg, #2f8cf6, #1a5fc7); -webkit-background-clip: text; background-clip: text; }
+  .card {
+    width: min(980px, 100%); background: #fff; border-radius: 26px; padding: clamp(14px, 2.4vh, 22px);
+    box-shadow: 0 20px 44px -22px rgba(20, 60, 120, .45);
+  }
+  .count { display: flex; gap: 10px; justify-content: center; margin-bottom: 14px; }
+  .count button {
+    width: 54px; height: 54px; border-radius: 16px; border: 0; background: #eef5fd; color: #2a5b8f;
+    font-size: 22px; font-weight: 900; box-shadow: 0 4px 0 #d3e4f6;
+  }
+  .count button.on { background: linear-gradient(160deg, #ffb547, #ff8a1f); color: #fff; box-shadow: 0 4px 0 #c9620b; }
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .pl {
+    display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 18px;
+    background: #f6f9fd; box-shadow: inset 0 0 0 3px var(--c);
+  }
+  .pl .car-btn {
+    flex: 0 0 auto; width: 112px; height: 66px; border-radius: 14px; border: 0; padding: 0;
+    background: #fff center/contain no-repeat; box-shadow: 0 3px 0 #dbe6f2; position: relative;
+  }
+  .pl .car-btn::after {
+    content: '⟳'; position: absolute; right: 4px; bottom: 4px; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--c); color: #fff; font-size: 13px; font-weight: 900; display: grid; place-items: center;
+  }
+  .pl input {
+    flex: 1; min-width: 0; height: 48px; border-radius: 14px; border: 2px solid #e2ebf5; background: #fff;
+    padding: 0 12px; font: 800 18px "Onest", sans-serif; color: #17324f; outline: none;
+  }
+  .pl input:focus { border-color: var(--c); }
+  .maps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .map {
+    position: relative; aspect-ratio: 16 / 10; border: 0; border-radius: 16px; padding: 0; overflow: hidden;
+    background: #ddd center/cover no-repeat; box-shadow: 0 4px 0 #d3e0ee;
+    transition: transform .12s;
+  }
+  .map b {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 6px; color: #fff; font-size: 14px; font-weight: 900;
+    background: linear-gradient(transparent, rgba(0, 0, 0, .55)); text-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  }
+  .map.on { box-shadow: 0 0 0 4px #ff8a1f, 0 6px 0 #c9620b; transform: translateY(-3px); }
+  .go {
+    border: 0; border-radius: 22px; padding: 18px 56px; font-size: clamp(20px, 3vh, 28px); font-weight: 900; color: #fff; letter-spacing: .04em;
+    background: linear-gradient(160deg, #5be39a, #1fa860); box-shadow: 0 8px 0 #158049, 0 18px 30px -12px rgba(20, 120, 60, .7);
+  }
+  .go:active { transform: translateY(6px); box-shadow: 0 2px 0 #158049; }
+  @media (max-width: 760px) { .maps { grid-template-columns: repeat(3, 1fr); } }
+
+  /* car picker */
+  #picker { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 14px; background: rgba(23, 50, 79, .45); }
+  #picker .card { max-height: 92dvh; overflow: auto; }
+  .cars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .cars button {
+    position: relative; border: 0; border-radius: 18px; padding: 6px 6px 10px; background: #f3f8fd;
+    box-shadow: 0 4px 0 #d8e5f3; font-size: 14px; font-weight: 800; color: #17324f;
+  }
+  .cars button img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
+  .cars button.mine { background: #fff4dc; box-shadow: 0 0 0 3px #ff8a1f, 0 4px 0 #c9620b; }
+  .cars button.taken { opacity: .38; }
+  .cars button i {
+    position: absolute; top: 6px; left: 6px; font-style: normal; font-size: 11px; color: #fff; padding: 2px 8px; border-radius: 99px; background: var(--c);
+  }
+  @media (max-width: 760px) { .cars { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 480px) { .cars { grid-template-columns: repeat(2, 1fr); } }
+
+  /* ══ race HUD ════════════════════════════════════════════ */
+  #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  .quit {
+    position: absolute; top: 14px; left: 14px; width: 44px; height: 44px; border-radius: 14px; border: 0;
+    background: #fff; color: #17324f; font-size: 18px; font-weight: 900; box-shadow: 0 4px 0 #d3e0ee;
+  }
+  .turn {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px; padding: 6px 22px 6px 8px; border-radius: 99px;
+    background: #fff; box-shadow: 0 0 0 4px var(--c), 0 10px 24px -10px rgba(0, 0, 0, .4);
+    font-size: clamp(18px, 3vh, 26px); font-weight: 900; white-space: nowrap; color: var(--c);
+  }
+  .turn img { width: 74px; height: 42px; object-fit: contain; }
+  .track {
+    position: absolute; top: 84px; left: 50%; transform: translateX(-50%); width: min(560px, 70vw); height: 26px;
+  }
+  .track::before { content: ''; position: absolute; left: 0; right: 0; top: 11px; height: 5px; border-radius: 9px; background: rgba(255, 255, 255, .85); box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
+  .track .tick { position: absolute; top: 7px; width: 3px; height: 13px; margin-left: -1px; background: #fff; border-radius: 2px; }
+  .track .flag { position: absolute; right: -24px; top: -1px; font-size: 22px; }
+  .track .dot {
+    position: absolute; top: 3px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%;
+    background: var(--c); border: 3px solid #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .3); transition: left .8s ease, top .3s;
+  }
+  .board {
+    position: absolute; top: 72px; left: 14px; width: 210px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .row {
+    display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; align-items: center; padding: 7px 10px; border-radius: 14px;
+    background: rgba(255, 255, 255, .94); box-shadow: 0 3px 0 rgba(0, 0, 0, .06); border-left: 6px solid var(--c);
+    transition: transform .2s;
+  }
+  .row.now { transform: scale(1.05); box-shadow: 0 0 0 3px var(--c); }
+  .row.out { opacity: .5; }
+  .row .rk { grid-row: span 2; font-size: 18px; font-weight: 900; color: #8aa0b6; text-align: center; }
+  .row b { font-size: 15px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .pw { position: relative; height: 12px; border-radius: 9px; background: #e6edf5; overflow: hidden; }
+  .row .pw i { position: absolute; inset: 0 auto 0 0; border-radius: 9px; background: linear-gradient(90deg, #3ccf7c, #1fa860); transition: width .6s; }
+  .row .pw.mid i { background: linear-gradient(90deg, #ffc93c, #f59e0b); }
+  .row .pw.low i { background: linear-gradient(90deg, #ff7a7a, #e8455f); }
+  .row .pw span { position: absolute; right: 5px; top: -2px; font-size: 10px; font-weight: 900; color: #17324f; }
+  .lanes {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: min(620px, 92vw);
+  }
+  .lanes button {
+    height: clamp(64px, 11vh, 92px); border: 0; border-radius: 22px; color: #fff; font-size: clamp(30px, 5.5vh, 46px); font-weight: 900;
+    background: linear-gradient(160deg, var(--a), var(--b)); box-shadow: 0 8px 0 var(--s), 0 16px 26px -12px rgba(0, 0, 0, .5);
+    text-shadow: 0 2px 0 rgba(0, 0, 0, .2); transition: transform .1s, opacity .2s;
+  }
+  .lanes button:hover { transform: translateY(-3px); }
+  .lanes button:active { transform: translateY(6px); box-shadow: 0 2px 0 var(--s); }
+  .lanes.off button { opacity: .35; pointer-events: none; }
+  .pop {
+    position: fixed; z-index: 12; pointer-events: none; transform: translate(-50%, -50%);
+    font-size: clamp(30px, 6vh, 56px); font-weight: 900; color: #fff; white-space: nowrap;
+    -webkit-text-stroke: 2px rgba(0, 0, 0, .15); animation: popUp 1.3s ease-out forwards;
+  }
+  .pop.bad { color: #ff3b4e; text-shadow: 0 3px 0 #fff, 0 0 18px #fff; }
+  .pop.good { color: #1fae5c; text-shadow: 0 3px 0 #fff, 0 0 18px #fff; }
+  @keyframes popUp { 0% { transform: translate(-50%, -20%) scale(.5); opacity: 0; } 18% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -140%) scale(1); opacity: 0; } }
+  @media (max-width: 760px) {
+    .board { width: 150px; top: 100px; left: 8px; }
+    .row b { font-size: 12px; }
+    .track { top: 66px; width: calc(100vw - 60px); left: 14px; transform: none; }
+    .turn { font-size: 16px; }
+    .turn img { width: 54px; height: 30px; }
+    .lanes button { height: 64px; }
+  }
+
+  /* ══ loading + results ═══════════════════════════════════ */
+  #loading { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: linear-gradient(180deg, #bfe6ff, #fff6e6); }
+  #loading div { width: min(360px, 70vw); height: 18px; border-radius: 99px; background: #fff; overflow: hidden; box-shadow: 0 4px 0 #d3e0ee; }
+  #loading i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ffb547, #ff8a1f); transition: width .2s; }
+  #loading p { text-align: center; font-size: 46px; margin: 0 0 14px; animation: drive 1s ease-in-out infinite alternate; }
+  @keyframes drive { to { transform: translateX(30px); } }
+  #result { position: fixed; inset: 0; z-index: 26; display: grid; place-items: end center; padding: 14px 14px 4vh; background: linear-gradient(transparent 35%, rgba(23, 50, 79, .35)); }
+  #result .card { width: min(620px, 100%); text-align: center; animation: rIn .4s cubic-bezier(.2, 1.3, .4, 1); }
+  @keyframes rIn { from { transform: scale(.7); opacity: 0; } }
+  .trophy { font-size: 64px; line-height: 1; }
+  .champ { margin: 4px 0 14px; font-size: clamp(30px, 6vh, 46px); font-weight: 900; }
+  .ranks { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+  .ranks div {
+    display: grid; grid-template-columns: 40px 90px 1fr auto; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 16px;
+    background: #f5f9fd; border-left: 7px solid var(--c); font-weight: 900; font-size: 18px; text-align: left;
+  }
+  .ranks div:first-child { background: #fff4d0; }
+  .ranks img { width: 90px; height: 44px; object-fit: contain; }
+  .ranks small { color: #6b819a; font-size: 14px; }
+  .acts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .acts button { border: 0; border-radius: 18px; padding: 14px 28px; font-size: 18px; font-weight: 900; color: #fff; }
+  .acts .a1 { background: linear-gradient(160deg, #5be39a, #1fa860); box-shadow: 0 6px 0 #158049; }
+  .acts .a2 { background: linear-gradient(160deg, #4fc3ff, #1e88e5); box-shadow: 0 6px 0 #1561a8; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<section id="setup">
+  <h1 class="logo"><b>CAR <span>RACE</span></b></h1>
+  <div class="card">
+    <div class="count" id="count"></div>
+    <div class="players" id="players"></div>
+  </div>
+  <div class="card"><div class="maps" id="maps"></div></div>
+  <button class="go" id="go">▶ RACE</button>
+</section>
+
+<div id="picker" hidden><div class="card"><div class="cars" id="cars"></div></div></div>
+
+<div id="loading" hidden><div><p>🏎️</p><div><i id="loadBar"></i></div></div></div>
+
+<div id="hud" hidden>
+  <button class="quit" id="quit" title="Back">✕</button>
+  <div class="turn" id="turn"><img id="turnImg" alt=""><span id="turnName"></span></div>
+  <div class="track" id="track"></div>
+  <div class="board" id="board"></div>
+  <div class="lanes" id="lanes">
+    <button data-lane="0" style="--a:#ff8a8a;--b:#ef4444;--s:#b42323">1</button>
+    <button data-lane="1" style="--a:#ffd45a;--b:#f5a30b;--s:#b97706">2</button>
+    <button data-lane="2" style="--a:#6fd0ff;--b:#1e88e5;--s:#1561a8">3</button>
+    <button data-lane="3" style="--a:#86e08a;--b:#22a855;--s:#177a3a">4</button>
+  </div>
+</div>
+
+<div id="result" hidden>
+  <div class="card">
+    <div class="trophy">🏆</div>
+    <div class="champ" id="champ"></div>
+    <div class="ranks" id="ranks"></div>
+    <div class="acts"><button class="a1" id="again">↻ RACE AGAIN</button><button class="a2" id="newRace">🏁 NEW RACE</button></div>
+  </div>
+</div>
+
+<script type="module" src="car-race.js"></script>
+<script src="/fullscreen.js"></script>
+</body>
+</html>
