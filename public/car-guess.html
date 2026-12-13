@@ -264,6 +264,69 @@
     .hud.tl{flex-wrap:wrap;right:60px}
     .chip{padding:7px 11px;font-size:12px}
   }
+
+  /* ================= V3: sharp picture, coloured name boxes, hard mode ================= */
+  /* the road is a plain, still picture behind a see-through 3D view: always sharp, never moves */
+  #stage{background-color:#bfe0ff;background-repeat:no-repeat}
+  .whoChip{gap:10px;padding:7px 14px 7px 8px}
+  .whoChip .av{width:28px;height:28px;border-radius:9px;font-size:16px}
+  .whoChip #whoName{font-size:15px;color:var(--ink);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .whoChip .tries{margin-left:2px;padding-left:10px;border-left:2px solid #e3ecf5}
+  .whoChip .try{width:24px;height:24px;font-size:13px}
+  /* name boxes: one colour each, no letters */
+  .ans{justify-content:center;text-align:center;padding:12px 16px;min-height:66px;border-radius:18px;overflow:hidden;color:#fff;
+    background:linear-gradient(180deg,var(--a1),var(--a2));box-shadow:0 8px 20px -8px var(--a2),0 0 0 2px rgba(255,255,255,.55) inset!important;
+    transition:transform .16s ease,opacity .25s,filter .25s}
+  .ans::before{content:"";position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.06));pointer-events:none}
+  .ans:nth-child(1){--a1:#3d8ff0;--a2:#1a5fd0}
+  .ans:nth-child(2){--a1:#a463f2;--a2:#7232d0}
+  .ans:nth-child(3){--a1:#ff8c3a;--a2:#e0561a}
+  .ans:nth-child(4){--a1:#22c2b0;--a2:#0d8f84}
+  .ans .L{display:none!important}
+  .ans .n{position:relative;font-size:22px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.18)}
+  .ans:hover:not(:disabled){transform:translateY(-3px)}
+  .ans.right{--a1:#2fcf68;--a2:#15903f;background:linear-gradient(180deg,var(--a1),var(--a2))!important;box-shadow:0 0 0 3px #fff inset,0 10px 26px -8px #15903f!important;transform:scale(1.03)}
+  .ans.wrong{--a1:#f2566a;--a2:#c41c36;opacity:.75}
+  .ans.dim{opacity:.35;filter:saturate(.5)}
+  .ans .mark{right:12px;font-size:22px}
+  @media (max-width:900px){.ans .n{font-size:16px}.ans{min-height:54px;padding:8px 10px}}
+  /* game mode on the setup card */
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mode{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 16px;border-radius:18px;background:#f1f5f9;box-shadow:0 0 0 2px #e2e8f0 inset;text-align:left;transition:all .2s}
+  .mode b{font-family:'Baloo 2','Trebuchet MS',system-ui,sans-serif;font-size:22px;line-height:1}
+  .mode span{font-size:12px;font-weight:700;color:var(--muted)}
+  .mode.on{color:#fff;background:linear-gradient(150deg,#2f80ff,#1257c9);box-shadow:0 10px 20px -8px rgba(18,87,201,.75)}
+  #modeHard.on{background:linear-gradient(150deg,#ff7a45,#e0361a);box-shadow:0 10px 20px -8px rgba(224,54,26,.75)}
+  .mode.on span{color:rgba(255,255,255,.9)}
+  /* hard mode: one button under the car */
+  #hardBar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:3;display:flex;gap:10px;align-items:stretch;width:min(720px,calc(100% - 24px))}
+  .hardBtn{flex:1;min-height:66px;border-radius:18px;color:#fff;font-family:'Baloo 2','Trebuchet MS',system-ui,sans-serif;font-weight:800;font-size:24px;position:relative;overflow:hidden;transition:transform .16s}
+  .hardBtn::before{content:"";position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.06))}
+  .hardBtn:active{transform:scale(.97)}
+  .hardBtn.reveal{background:linear-gradient(180deg,#3d8ff0,#1a5fd0);box-shadow:0 8px 20px -8px #1a5fd0}
+  .hardBtn.next{flex:0 0 auto;padding:0 22px;font-size:20px;background:linear-gradient(180deg,#ff8c3a,#e0561a);box-shadow:0 8px 20px -8px #e0561a;display:none}
+  .hardName{flex:1;display:none;align-items:center;justify-content:center;min-height:66px;padding:8px 18px;border-radius:18px;background:#fff;color:var(--ink);
+    font-family:'Baloo 2','Trebuchet MS',system-ui,sans-serif;font-weight:800;font-size:30px;line-height:1.05;text-align:center;box-shadow:0 8px 22px -8px rgba(15,50,90,.45),0 0 0 3px #2fcf68 inset}
+  #hardBar.shown .reveal{display:none}
+  #hardBar.shown .hardName{display:flex;animation:nameIn .35s cubic-bezier(.2,1.3,.4,1) both}
+  #hardBar.shown .next{display:block}
+  @keyframes nameIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+  @media (max-width:640px){.hardName{font-size:20px}.hardBtn{font-size:18px;min-height:56px}.hardName{min-height:56px}}
+  /* the drawer never covers the buttons under the car */
+  @media (min-width:641px){
+    .drawer-open #answers{right:calc(min(300px,86vw) + 28px)!important}
+    .drawer-open #hardBar{left:12px;right:calc(min(300px,86vw) + 28px);width:auto;transform:none}
+  }
+  /* hard mode players: score buttons beside each name */
+  .pl.hard{flex-wrap:wrap;cursor:default;row-gap:8px}
+  .pl.hard:hover{background:#f6f9fc}
+  .pl.hard .btns{flex:1 0 100%;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .pl.hard .btns button{height:36px;border-radius:11px;font-weight:900;font-size:15px;color:#fff;transition:transform .12s}
+  .pl.hard .btns button:active{transform:scale(.92)}
+  .pl.hard .add10{background:linear-gradient(180deg,#2fcf68,#15903f)}
+  .pl.hard .add5{background:linear-gradient(180deg,#3d8ff0,#1a5fd0)}
+  .pl.hard .minus{background:linear-gradient(180deg,#f2566a,#c41c36)}
+  .pl.hard .plus{background:linear-gradient(180deg,#a463f2,#7232d0)}
 </style>
 </head>
 <body>
@@ -271,14 +334,10 @@
   <section id="stageCol">
     <div id="stage">
       <div class="hud tl">
-        <div class="chip"><span class="k">CAR</span><span id="roundNo">1</span></div>
-        <div class="chip"><span class="k">CHANCES</span><div class="tries"><span class="try" id="try1">🔑</span><span class="try" id="try2">🔑</span></div></div>
-        <button class="chip whoChip" id="whoChip" style="display:none"><span class="av" id="whoAv">👤</span><span id="whoName">Who?</span></button>
+        <button class="chip whoChip" id="whoChip" style="display:none"><span class="av" id="whoAv">👤</span><span id="whoName">Who?</span><span class="tries" id="tries"><span class="try" id="try1">🔑</span><span class="try" id="try2">🔑</span></span></button>
       </div>
       <div class="hud tr">
-        <button class="iconbtn" id="rotL" title="Turn left">⟲</button>
         <button class="iconbtn on" id="spinBtn" title="Auto spin">🔄</button>
-        <button class="iconbtn" id="rotR" title="Turn right">⟳</button>
         <button class="iconbtn" id="soundBtn" title="Sound">🔊</button>
         <button class="iconbtn" id="nextBtn" title="Next car">⏭</button>
         <button class="iconbtn" id="fsBtn" title="Full screen">⛶</button>
@@ -287,6 +346,11 @@
       <div id="loader"><div class="box"><span id="loadTxt">Loading…</span><div class="bar"><i id="loadBar"></i></div></div></div>
     </div>
     <div id="answers"></div>
+    <div id="hardBar" style="display:none">
+      <button id="revealBtn" class="hardBtn reveal">👀 Show car name</button>
+      <div id="revealName" class="hardName"></div>
+      <button id="hardNext" class="hardBtn next">Next car ⏭</button>
+    </div>
   </section>
 
   <aside id="side">
@@ -311,6 +375,11 @@
 <div class="overlay" id="setup">
   <div class="sheet">
     <h2 class="display">🏎️ Guess the Car</h2>
+    <div class="lbl">Game mode</div>
+    <div class="modes">
+      <button id="modeEasy" class="mode on"><b>😊 Easy</b><span>Pick the right name from 4 boxes</span></button>
+      <button id="modeHard" class="mode"><b>🔥 Hard</b><span>No options: say the name, then show it</span></button>
+    </div>
     <div class="lbl">How many players?</div>
     <div class="count" id="countBtns"></div>
     <div class="lbl">Player names</div>
@@ -416,6 +485,28 @@ const CARS = [
   { id: 'toyota-innova', name: 'Toyota Innova', brand: 'Toyota', url: '/models/cars/toyota-innova.glb', flip: true, credit: "“2013 - 2015 Toyota Kijang Innova 2.5 V [KUN40R]” by untitled.vvti · CC BY 4.0" },
   { id: 'kia-k5', name: 'Kia K5', brand: 'Kia', url: '/models/cars/kia-k5.glb', credit: "“Kia optima k5” by dannzjs · CC BY 4.0" },
   { id: 'mahindra-scorpio', name: 'Mahindra Scorpio', brand: 'Mahindra', url: '/models/cars/mahindra-scorpio.glb', flip: true, credit: "“Mahindra Scorpio” by r34maxpro · CC BY 4.0" },
+  // popular big brands, added Dec 2026
+  { id: 'range-rover-sport', name: 'Range Rover Sport', brand: 'Land Rover', url: '/models/cars/range-rover-sport.glb', credit: "“Range Rover Sport SVR-2022” by abodevleri · CC BY 4.0" },
+  { id: 'range-rover-velar', name: 'Range Rover Velar', brand: 'Land Rover', url: '/models/cars/range-rover-velar.glb', flip: true, credit: "“Land Rover Range Rover Velar” by Mona x Supercars · CC BY 4.0" },
+  { id: 'lamborghini-revuelto', name: 'Lamborghini Revuelto', brand: 'Lamborghini', url: '/models/cars/lamborghini-revuelto.glb', credit: "“Free Lamborghini Revuelto” by ALIEEEN · CC BY 4.0" },
+  { id: 'lamborghini-urus', name: 'Lamborghini Urus', brand: 'Lamborghini', url: '/models/cars/lamborghini-urus.glb', credit: "“2019_Lamborghini_Urus_LOW” by desins · CC BY 4.0" },
+  { id: 'lamborghini-huracan', name: 'Lamborghini Huracán', brand: 'Lamborghini', url: '/models/cars/lamborghini-huracan.glb', credit: "“2022 | Lamborghini Huracan Super Trofeo EVO2” by kevin (ケビン) · CC BY 4.0" },
+  { id: 'lamborghini-sian', name: 'Lamborghini Sián', brand: 'Lamborghini', url: '/models/cars/lamborghini-sian.glb', credit: "“2020 Lamborghini Sián FKP 37 [Texture Reupload]” by Hari Prasath R · CC BY 4.0" },
+  { id: 'ferrari-812', name: 'Ferrari 812', brand: 'Ferrari', url: '/models/cars/ferrari-812.glb', credit: "“Custom 2023 Ferrari 812 Competizione” by Jumping Jax · CC BY 4.0" },
+  { id: 'ferrari-f8', name: 'Ferrari F8 Tributo', brand: 'Ferrari', url: '/models/cars/ferrari-f8.glb', credit: "“2020_ferrari_f8_tributo” by 007 · CC BY 4.0" },
+  { id: 'ferrari-488', name: 'Ferrari 488 Pista', brand: 'Ferrari', url: '/models/cars/ferrari-488.glb', credit: "“2019 Ferrari 488 Pista” by Ddiaz Design · CC BY 4.0" },
+  { id: 'ferrari-purosangue', name: 'Ferrari Purosangue', brand: 'Ferrari', url: '/models/cars/ferrari-purosangue.glb', credit: "“2023_ferrari_purosangue” by abir.apskol · CC BY 4.0" },
+  { id: 'ferrari-enzo', name: 'Ferrari Enzo', brand: 'Ferrari', url: '/models/cars/ferrari-enzo.glb', credit: "“Ferrari Enzo” by LuizZed36 · CC BY 4.0" },
+  { id: 'aston-martin-vantage', name: 'Aston Martin Vantage', brand: 'Aston Martin', url: '/models/cars/aston-martin-vantage.glb', credit: "“Aston Martin V8 Vantage V600” by ChoochooLi Models · CC BY 4.0" },
+  { id: 'aston-martin-dbs', name: 'Aston Martin DBS', brand: 'Aston Martin', url: '/models/cars/aston-martin-dbs.glb', flip: true, credit: "“Aston Martin DBS (Non-Superleggera)” by Mona x Supercars · CC BY 4.0" },
+  { id: 'rolls-royce-wraith', name: 'Rolls-Royce Wraith', brand: 'Rolls-Royce', url: '/models/cars/rolls-royce-wraith.glb', credit: "“Rolls Royce Wraith” by Eihab_3D · CC BY 4.0" },
+  { id: 'mclaren-senna', name: 'McLaren Senna', brand: 'McLaren', url: '/models/cars/mclaren-senna.glb', credit: "“2019 McLaren Senna” by Ddiaz Design · CC BY 4.0" },
+  { id: 'mclaren-720s', name: 'McLaren 720S', brand: 'McLaren', url: '/models/cars/mclaren-720s.glb', credit: "“2017 McLaren 720s LB★WORKS” by Ddiaz Design · CC BY 4.0" },
+  { id: 'bugatti-veyron', name: 'Bugatti Veyron', brand: 'Bugatti', url: '/models/cars/bugatti-veyron.glb', credit: "“Bugatti Veyron 16.4 Super Sport - Lowpoly” by andikapratamaw · CC BY 4.0" },
+  { id: 'porsche-911-gt3', name: 'Porsche 911 GT3', brand: 'Porsche', url: '/models/cars/porsche-911-gt3.glb', credit: "“Porsche 911 GT3” by ChevroletSS · CC BY 4.0" },
+  { id: 'maserati-mc20', name: 'Maserati MC20', brand: 'Maserati', url: '/models/cars/maserati-mc20.glb', credit: "“2020 Maserati MC20” by DisneyCars · CC BY 4.0" },
+  { id: 'tesla-model-s', name: 'Tesla Model S', brand: 'Tesla', url: '/models/cars/tesla-model-s.glb', hide: ['lights_brakes_glows_Material.005_0', 'lights_brakes_glows_Material005_0'], credit: "“tesla model s” by amogusstrikesback2 · CC BY 4.0" },
+  { id: 'audi-rs-q8', name: 'Audi RS Q8', brand: 'Audi', url: '/models/cars/audi-rs-q8.glb', flip: true, credit: "“2023 Audi RS Q8” by DisneyCars · CC BY 4.0" },
 ];
 
 // Popular cars used for the two wrong options (a car never appears as its own decoy).
@@ -494,11 +585,13 @@ const GPU_NAME = (() => {
 })();
 const WEAK = /mali|powervr|adreno[^0-9]*[2-6]\d\d|intel.*(hd|uhd)|swiftshader|llvmpipe|software|videocore|vivante|tegra/i.test(GPU_NAME)
   || (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
-const renderer = new THREE.WebGLRenderer({ antialias: !WEAK, powerPreference: 'high-performance', stencil: false });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false });
+renderer.setClearColor(0x000000, 0);
 var forceRender = true; // set whenever the canvas is cleared (resize) so the next frame is always drawn
 // Pixels drawn per frame are capped (a big 4K panel would otherwise draw 8 million every frame);
 // the browser scales the picture up smoothly. "scale" drops further by itself if frames come too slowly.
-const QUALITY = { budget: WEAK ? 560000 : 1600000, scale: 1, min: .6 };
+// Only the car is drawn in 3D now (the road is a still picture), so it can be drawn at the screen's real sharpness.
+const QUALITY = { budget: WEAK ? 2200000 : 4200000, scale: 1, min: .85 };
 function pixelRatioFor(w, h) { return Math.min(window.devicePixelRatio || 1, Math.sqrt(QUALITY.budget / Math.max(1, w * h))) * QUALITY.scale; }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -506,7 +599,7 @@ renderer.toneMappingExposure = 1.05;
 stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xa9d4ff);
+scene.background = null;
 const camera = new THREE.PerspectiveCamera(34, 1, .1, 400);
 const pmrem = new THREE.PMREMGenerator(renderer);
 
@@ -521,11 +614,8 @@ const hdr = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
 
 // --- backdrop: the road picture, shown as it is
 const BG = { tex: null, aspect: 1600 / 900, horizon: 1 - 377 / 900 }; // horizon as uv from the bottom
-new THREE.TextureLoader().load('/images/car-road-bg.jpg', t => {
-  t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
-  BG.tex = t; BG.aspect = t.image.width / t.image.height; scene.background = t;
-  buildEnv(t.image);
-});
+const BG_URL = '/images/car-road-bg.jpg';
+{ const im = new Image(); im.onload = () => { BG.tex = im; BG.aspect = im.width / im.height; stage.style.backgroundImage = `url(${BG_URL})`; fitBackground(); buildEnv(im); forceRender = true; }; im.src = BG_URL; }
 // fit the picture like CSS "cover", then slide it so its horizon lines up with the 3D horizon
 function fitBackground() {
   const t = BG.tex; if (!t) return;
@@ -536,8 +626,11 @@ function fitBackground() {
   const yH = THREE.MathUtils.clamp(.5 + .5 * Math.tan(pitch) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), .3, .85);
   const k = Math.max(.45, Math.min(1 / 1.04, BG.horizon / (yH * ry), (1 - BG.horizon) / ((1 - yH) * ry)));
   rx *= k; ry *= k;
-  t.repeat.set(rx, ry);
-  t.offset.set((1 - rx) / 2, THREE.MathUtils.clamp(BG.horizon - yH * ry, 0, 1 - ry));
+  // same framing as before, as a still CSS picture: its horizon meets the 3D road's horizon
+  const ox = (1 - rx) / 2, oy = THREE.MathUtils.clamp(BG.horizon - yH * ry, 0, 1 - ry);
+  const W = stage.clientWidth, H = stage.clientHeight, bw = W / rx, bh = H / ry;
+  stage.style.backgroundSize = `${bw.toFixed(1)}px ${bh.toFixed(1)}px`;
+  stage.style.backgroundPosition = `${(-ox * bw).toFixed(1)}px ${(-(1 - oy - ry) * bh).toFixed(1)}px`;
 }
 // reflections: the paint mirrors the sky, grass and road of the same picture (made once, then free)
 function buildEnv(img) {
@@ -579,6 +672,11 @@ const rimLight = new THREE.DirectionalLight(0xdfeaff, 1.1); rimLight.position.se
 const draco = new DRACOLoader(); draco.setDecoderPath('/vendor/addons/libs/draco/gltf/');
 const loader = new GLTFLoader(); loader.setDRACOLoader(draco); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
+// Weak screens (TV panels, old laptops) get a lighter copy of the most detailed cars: the same look at
+// full HD, but a fraction of the triangles to draw each frame. ?lite=1 or ?lite=0 forces the choice.
+const LITE_CARS = new Set(['audi-rs-q8','bmw-m4','cadillac-escalade','chevrolet-corvette','ferrari-458','ferrari-488','ferrari-812','ferrari-f40','ferrari-f8','ferrari-purosangue','ferrari-roma','ferrari-sf90','ford-mustang','honda-civic','jaguar-f-type','kia-k5','lamborghini-aventador','lamborghini-huracan','lamborghini-sian','lamborghini-urus','mazda-rx7','mclaren-720s','mclaren-senna','mercedes-g-wagon','mercedes-maybach','mercedes-s-class','nissan-gtr','pagani-huayra','porsche-911-gt3','range-rover','rolls-royce-ghost','suzuki-swift','tesla-model-3','toyota-innova','toyota-supra']);
+const LITE = /[?&]lite=1/.test(location.search) || (WEAK && !/[?&]lite=0/.test(location.search));
+const carUrl = car => LITE && LITE_CARS.has(car.id) ? car.url.replace('/models/cars/', '/models/cars-lite/') : car.url;
 const texLoader = new THREE.TextureLoader();
 const loadBar = document.getElementById('loadBar'), loadTxt = document.getElementById('loadTxt'), loaderEl = document.getElementById('loader');
 
@@ -613,7 +711,7 @@ function loadCar(car, onProgress) {
   const p = (async () => {
     let err;
     for (let attempt = 0; attempt < 3; attempt++) {
-      try { return await fetchModel(attempt ? car.url + (car.url.includes('?') ? '&' : '?') + 'retry=' + attempt : car.url, onProgress); }
+      const u = carUrl(car); try { return await fetchModel(attempt ? u + (u.includes('?') ? '&' : '?') + 'retry=' + attempt : u, onProgress); }
       catch (e) { err = e; await new Promise(r => setTimeout(r, 400 * (attempt + 1))); }
     }
     throw err;
@@ -714,7 +812,7 @@ function buildCar(car, src) {
   root.add(model);
   // soft contact shadow under the car
   const shadowMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: .9, toneMapped: false });
-  if (car.shadow) { shadowMat.map = texLoader.load(car.shadow); shadowMat.map.colorSpace = THREE.SRGBColorSpace; shadowMat.blending = THREE.MultiplyBlending; shadowMat.premultipliedAlpha = true; }
+  if (car.shadow) { shadowMat.map = texLoader.load(car.shadow); shadowMat.map.colorSpace = THREE.SRGBColorSpace;  }
   else {
     shadowMat.map = canvasTex(256, 256, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.8)'); g.addColorStop(.55, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
   }
@@ -749,6 +847,7 @@ function resize() {
   // keep the whole turntable in frame on narrow screens
   camera.fov = camera.aspect < 1.2 ? 44 : 34;
   camera.updateProjectionMatrix();
+  fitBackground();
   forceRender = true;
 }
 new ResizeObserver(resize).observe(stage); resize();
@@ -766,7 +865,6 @@ canvas.addEventListener('pointermove', e => {
   const k = 5.2 / canvas.clientWidth;
   view.yaw += dx * k;
   view.yawVel = view.yawVel * .4 + (dx * k / dt * 1000) * .6;
-  view.tiltT = THREE.MathUtils.clamp(view.tiltT + dy * .003, .02, .34);
   drag.x = e.clientX; drag.y = e.clientY; drag.t = now; view.lastTouch = now;
 });
 const endDrag = e => { if (drag && e.pointerId === drag.id) { drag = null; canvas.classList.remove('dragging'); view.lastTouch = performance.now(); } };
@@ -783,8 +881,6 @@ canvas.addEventListener('touchmove', e => {
 
 const spinBtn = document.getElementById('spinBtn');
 spinBtn.onclick = () => { view.autoSpin = !view.autoSpin; spinBtn.classList.toggle('on', view.autoSpin); };
-document.getElementById('rotL').onclick = () => { view.yawVel -= 2.6; view.lastTouch = performance.now(); hideHint(); };
-document.getElementById('rotR').onclick = () => { view.yawVel += 2.6; view.lastTouch = performance.now(); hideHint(); };
 const soundBtn = document.getElementById('soundBtn');
 soundBtn.onclick = () => { soundBtn.textContent = Sound.toggle() ? '🔊' : '🔇'; };
 function hideHint() {}
@@ -813,14 +909,18 @@ function slideOut() {
 
 const clock = new THREE.Clock();
 let flash = 0;
-// adaptive sharpness: if frames come too slowly the picture gets a little softer, never choppier
+// Smooth first, sharp always: if a device cannot draw 60 frames a second it is moved to a steady
+// 30 (still smooth for a turning car) at full sharpness. Only if it cannot even hold 30 does the
+// picture soften a little, and never below 85%.
 const perf = { acc: 0, n: 0, good: 0, ceil: 1 };
+const pace = { cap: 0, last: 0 };            // cap: milliseconds between drawn frames (0 = every frame)
 function adaptQuality(raw) {
-  if (raw > .25) return; // a pause (tab switch, loading) is not a slow frame
+  if (!raw || raw > .25) return; // a pause (tab switch, loading) is not a slow frame
   perf.acc += raw; perf.n++;
   if (perf.acc < 1) return;
   const avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
-  if (avg > 1 / 50 && QUALITY.scale > QUALITY.min) {
+  if (!pace.cap) { if (avg > 1 / 48) { pace.cap = 1000 / 30; perf.good = 0; } return; }
+  if (avg > 1 / 27 && QUALITY.scale > QUALITY.min) {
     perf.ceil = QUALITY.scale; perf.good = 0;
     QUALITY.scale = Math.max(QUALITY.min, QUALITY.scale * .85); resize();
   } else if (avg < 1 / 58 && QUALITY.scale < perf.ceil - .01 && ++perf.good >= 5) {
@@ -851,26 +951,27 @@ function tick() {
   view.tilt += (view.tiltT - view.tilt) * Math.min(1, dt * 6);
   view.dist += (view.distT - view.dist) * Math.min(1, dt * 6);
   const h = current ? current.obj.userData.height : (driving ? driving.obj.userData.height : 1.2);
-  const lookY = view.lookY = h * .46;
+  const lookY = view.lookY = .62; // a still camera: only the car turns
   // on tall phone screens step back so the whole car still fits across
   const fit = Math.max(1, 2.75 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect) / 7.4);
   const dist = view.dist * fit;
   camera.position.set(0, lookY + Math.sin(view.tilt) * dist, Math.cos(view.tilt) * dist);
   camera.lookAt(0, lookY, 0);
-  fitBackground();
   if (flash > 0) { flash = Math.max(0, flash - dt * 1.6); key.intensity = key.userData.base + flash * 2.5; }
   // only draw when something on screen changed, so a still car costs nothing
   const sig = [view.yaw.toFixed(4), view.tilt.toFixed(4), view.dist.toFixed(3), carHolder.position.y.toFixed(3), current ? current.obj.id : 0,
-    driving ? driving.obj.position.x.toFixed(3) : '', flash.toFixed(3), scene.environment && scene.environment.id, scene.background && scene.background.id, camera.aspect.toFixed(4), QUALITY.scale].join('|');
+    driving ? driving.obj.position.x.toFixed(3) : '', flash.toFixed(3), scene.environment && scene.environment.id, camera.aspect.toFixed(4), QUALITY.scale].join('|');
   if (sig !== lastSig || forceRender) { lastSig = sig; still = 0; forceRender = false; } else still++;
-  if (still < 2) { renderer.render(scene, camera); adaptQuality(raw); } else { perf.acc = 0; perf.n = 0; }
+  const due = !pace.cap || now - pace.last >= pace.cap - 4;
+  if (still < 6 && due) { const gap = pace.last ? (now - pace.last) / 1000 : 0; pace.last = now; renderer.render(scene, camera); adaptQuality(gap); }
+  else if (still >= 6) { perf.acc = 0; perf.n = 0; pace.last = 0; }
   requestAnimationFrame(tick);
 }
 
 /* =====================================================================
    GAME STATE
    ===================================================================== */
-const state = { count: 2, players: [], selected: -1, round: 0, tries: 2, deck: [], locked: true, options: [], answer: null, started: false };
+const state = { mode: 'easy', count: 2, players: [], selected: -1, round: 0, tries: 2, deck: [], locked: true, options: [], answer: null, started: false };
 const $ = id => document.getElementById(id);
 
 function defaultName(i) { return `Player ${i + 1}`; }
@@ -912,13 +1013,18 @@ if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('fsBtn'
 $('fsBtn').onclick = () => goFull(!fsOn());
 const fsSync = () => { $('fsBtn').classList.toggle('on', fsOn()); };
 document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+function setMode(m) { state.mode = m; $('modeEasy').classList.toggle('on', m === 'easy'); $('modeHard').classList.toggle('on', m === 'hard'); Sound.tick(); }
+$('modeEasy').onclick = () => setMode('easy');
+$('modeHard').onclick = () => setMode('hard');
 $('startBtn').onclick = () => { Sound.unlock(); goFull(true); startGame(); };
 
 // ---- players drawer (hidden until the arrow is tapped, so the car gets the whole screen)
 const side = $('side');
 function setDrawer(open, asking = false) {
   side.classList.toggle('open', open); side.classList.toggle('asking', open && asking);
+  document.body.classList.toggle('drawer-open', open);
   $('drawerArrow').textContent = open ? '›' : '‹';
+  if (open) $('drawerBtn').classList.remove('ask');
   if (!open) { state.pending = null; $('drawerBtn').classList.remove('ask'); }
 }
 $('drawerBtn').onclick = () => { Sound.tick(); setDrawer(!side.classList.contains('open')); };
@@ -926,7 +1032,8 @@ $('whoChip').onclick = () => { Sound.tick(); setDrawer(true); };
 stage.addEventListener('pointerdown', e => { if (side.classList.contains('open') && !e.target.closest('#side')) setDrawer(false); });
 function renderWho() {
   const chip = $('whoChip'), multi = state.players.length > 1;
-  chip.style.display = multi && state.started ? '' : 'none';
+  // one box: who is answering, with their two keys (easy mode only)
+  chip.style.display = state.started && state.mode === 'easy' ? '' : 'none';
   const i = state.selected, st = PLAYER_STYLE[i];
   chip.classList.toggle('none', !(i >= 0));
   chip.style.setProperty('--c1', st ? st.c1 : ''); chip.style.setProperty('--c2', st ? st.c2 : '');
@@ -939,6 +1046,7 @@ function renderPlayers() {
   renderWho();
   const box = $('players'); box.innerHTML = '';
   const top = Math.max(...state.players.map(p => p.score));
+  if (state.mode === 'hard') { renderHardPlayers(box, top); return; }
   state.players.forEach((p, i) => {
     const st = PLAYER_STYLE[i], el = document.createElement('div');
     el.className = 'pl' + (state.selected === i ? ' sel' : ''); el.setAttribute('role', 'button'); el.tabIndex = 0;
@@ -956,6 +1064,29 @@ function renderPlayers() {
       if (state.selected >= 0) setTimeout(() => setDrawer(false), 280);
     };
     el.querySelector('.ed').onclick = e => { e.stopPropagation(); editName(el, i); };
+    box.appendChild(el);
+  });
+}
+function renderHardPlayers(box, top) {
+  state.players.forEach((p, i) => {
+    const st = PLAYER_STYLE[i], el = document.createElement('div');
+    el.className = 'pl hard'; el.style.setProperty('--c1', st.c1); el.style.setProperty('--c2', st.c2);
+    el.innerHTML = `${top > 0 && p.score === top ? '<span class="crown">👑</span>' : ''}<span class="av">${st.emoji}</span>
+      <div class="nm"><div class="who">Player ${i + 1}</div><span class="txt"></span></div>
+      <span class="sc">${p.score}</span><button class="ed" title="Edit name">✏️</button>
+      <div class="btns"><button class="add10">+10</button><button class="add5">+5</button><button class="minus">−</button><button class="plus">+</button></div>`;
+    el.querySelector('.txt').textContent = p.name;
+    el.querySelector('.ed').onclick = e => { e.stopPropagation(); editName(el, i); };
+    const give = (pts) => {
+      p.score = Math.max(0, p.score + pts);
+      if (pts >= 5) { Sound.good(); const r = el.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + 20, 40, .6); } else Sound.tick();
+      renderPlayers(); const sc = $('players').children[i]?.querySelector('.sc'); sc && sc.classList.add('pop');
+    };
+    // − and + fix mistakes in steps of 5 (the size of the smallest score)
+    el.querySelector('.add10').onclick = () => give(10);
+    el.querySelector('.add5').onclick = () => give(5);
+    el.querySelector('.minus').onclick = () => give(-5);
+    el.querySelector('.plus').onclick = () => give(5);
     box.appendChild(el);
   });
 }
@@ -994,6 +1125,9 @@ function makeOptions(car) {
 }
 function renderOptions(enter = true) {
   const box = $('answers'); box.innerHTML = '';
+  const hard = state.mode === 'hard';
+  box.style.display = hard ? 'none' : ''; $('hardBar').style.display = hard ? '' : 'none';
+  if (hard) { $('hardBar').classList.remove('shown'); $('revealName').textContent = ''; return; }
   state.options.forEach(([name, brand, ok], i) => {
     const b = document.createElement('button'); b.className = 'ans' + (enter ? ' enter' : '');
     b.innerHTML = `<span class="L">${'ABCD'[i]}</span><span><div class="n"></div></span><span class="mark"></span>`;
@@ -1005,13 +1139,31 @@ function renderOptions(enter = true) {
 }
 function setTries(n) { state.tries = n; $('try1').classList.toggle('used', n < 2); $('try2').classList.toggle('used', n < 1); }
 
+// a car that has left the stage is freed from the graphics memory, so a long game on a small panel
+// never piles up dozens of cars (the file stays in the browser cache, so a repeat still loads fast)
+function freeCar(car, obj) {
+  const p = cache.get(car.id); cache.delete(car.id);
+  const geos = new Set(), mats = new Set(), texs = new Set();
+  const grab = o => {
+    if (!o.isMesh) return;
+    if (o.geometry) geos.add(o.geometry);
+    for (const m of [].concat(o.material || [])) {
+      mats.add(m); for (const k in m) { const v = m[k]; if (v && v.isTexture) texs.add(v); }
+    }
+  };
+  obj.traverse(grab);
+  if (p && p.then) p.then(src => src.traverse(grab)).catch(() => {}).finally(() => {
+    geos.forEach(g => g.dispose()); mats.forEach(m => { lightMats.delete(m); m.dispose(); }); texs.forEach(t => t.dispose());
+  });
+}
+
 let failStreak = 0;
 async function newRound() {
   state.locked = true; [...document.querySelectorAll('.ans')].forEach(b => b.disabled = true);
   const car = nextFromDeck();
   const loadP = loadCar(car, f => { loadBar.style.width = (f * 100).toFixed(0) + '%'; });
   await slideOut();
-  if (current) { carHolder.remove(current.obj); current = null; }
+  if (current) { carHolder.remove(current.obj); freeCar(current.car, current.obj); current = null; }
   let src;
   const slow = setTimeout(() => { loaderEl.classList.remove('gone'); }, 300);
   try { src = await loadP; failStreak = 0; }
@@ -1023,7 +1175,7 @@ async function newRound() {
   clearTimeout(slow);
   loaderEl.classList.add('gone'); loadBar.style.width = '0%';
   state.round++; const nextOptions = makeOptions(car);
-  $('roundNo').textContent = state.round; setTries(2); state.options = nextOptions;
+  setTries(2); state.options = nextOptions;
   const obj = buildCar(car, src);
   try { renderer.compile(obj, camera, scene); } catch (e) {} // warm up its shaders so the first frame does not stutter
   current = { car, obj };
@@ -1081,7 +1233,7 @@ function answer(i, btn) {
 
 function flyPoints(fromEl, who, pts) {
   const r = fromEl.getBoundingClientRect();
-  const target = side.classList.contains('open') ? $('players').children[who] : (state.players.length > 1 ? $('whoChip') : $('roundNo'));
+  const target = side.classList.contains('open') ? $('players').children[who] : $('whoChip');
   const f = document.createElement('div'); f.className = 'fly'; f.textContent = '+' + pts;
   f.style.left = (r.left + r.width / 2 - 20) + 'px'; f.style.top = (r.top - 10) + 'px'; document.body.appendChild(f);
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -1130,7 +1282,16 @@ function startGame() {
 }
 $('stopBtn').onclick = () => { if (state.started) showResults(); };
 $('nextBtn').onclick = () => $('skipBtn').onclick();
-$('skipBtn').onclick = () => { if (!state.locked) { banner('info', current.car.name, '', 1400); state.locked = true; setTimeout(newRound, 450); } };
+$('skipBtn').onclick = () => { if (!state.locked) { if (state.mode === 'easy') banner('info', current.car.name, '', 1400); state.locked = true; setTimeout(newRound, state.mode === 'easy' ? 450 : 0); } };
+// hard mode: show the name when the players have had their guess, then on to the next car
+$('revealBtn').onclick = () => {
+  if (state.locked || !current) return;
+  $('revealName').textContent = current.car.name; $('hardBar').classList.add('shown');
+  Sound.good(); flash = 1; view.yawVel += 3;
+  const r = $('revealName').getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + 10, 70, .7);
+  if (state.players.length > 1 && !side.classList.contains('open')) $('drawerBtn').classList.add('ask');
+};
+$('hardNext').onclick = () => { if (!state.locked) { state.locked = true; Sound.tick(); newRound(); } };
 function showResults() {
   state.locked = true; setDrawer(false);
   const ranked = state.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.score - a.score);
@@ -1160,7 +1321,7 @@ preloadAhead(); // the first cars download while players type their names
 $('creditsList').textContent = CARS.map(c => c.name + ': ' + c.credit).join('\n');
 $('creditsBtn').onclick = () => $('credits').classList.toggle('open');
 tick();
-window.__carGame = { state, view, CARS, get current() { return current; } };
+window.__carGame = { state, view, CARS, get current() { return current; }, get mem() { return renderer.info.memory; } };
 </script>
 </body>
 </html>
