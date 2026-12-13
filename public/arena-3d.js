@@ -506,6 +506,13 @@ const AUX = {
 // layer from the metahuman choreography written for him above -- and KRATOS and
 // SPIDER each got a set of their own, so no fighter borrows another's.
 MOVES.spartan = MOVES.superhero;
+// The winner's taunt: one arm points straight at the fallen rival, the other
+// hand holds the belly, and the head and chest rock back with the laugh.
+const LAUGH_MOVE = { dur: .5, keys: [
+  { t: 0,   p: { spineB: [-.2, 0, 0], spineC: [-.12, 0, 0], head: [-.4, 0, 0], armR: [-1.5, .12, .25], foreR: [-.05, 0, 0], armL: [-.5, 0, -.35], foreL: [-1.7, 0, 0] } },
+  { t: .5,  p: { spineB: [-.05, 0, 0], spineC: [-.03, 0, 0], head: [-.1, 0, 0], armR: [-1.4, .12, .3], foreR: [-.12, 0, 0], armL: [-.42, 0, -.3], foreL: [-1.55, 0, 0] } },
+  { t: 1,   p: { spineB: [-.2, 0, 0], spineC: [-.12, 0, 0], head: [-.4, 0, 0], armR: [-1.5, .12, .25], foreR: [-.05, 0, 0], armL: [-.5, 0, -.35], foreL: [-1.7, 0, 0] } }
+] };
 Object.keys(MOVES).forEach((id) => {
   const aux = AUX[id] || AUX.giant;
   MOVES[id].jump = makeJump(aux.jump);
@@ -521,6 +528,7 @@ Object.keys(MOVES).forEach((id) => {
     back: ((aux.crouch && aux.crouch.back) || .9) * 1.3
   });
   MOVES[id].fly = makeFly(aux.fly || {});
+  MOVES[id].laugh = LAUGH_MOVE;
 });
 
 // ---------------------------------------------------------------------------
@@ -1513,7 +1521,7 @@ const POSE_MOVE = {
   charge: 'charge', thrust: 'attack', strike: 'attack', clash: 'clash',
   hurt: 'hurt', recoil: 'hurt', fall: 'fall', down: 'fall',
   getup: 'getup', crawl: 'crawl', jump: 'jump', run: 'run', celebrate: 'win',
-  crouch: 'crouch', fly: 'fly'
+  crouch: 'crouch', fly: 'fly', laugh: 'laugh'
 };
 
 // Poses where a real baked clip is already working the torso and legs: the rig
@@ -2370,7 +2378,7 @@ function buildBrute() {
     const move = sigMove || powerMove || (kind && lib[kind] && !(kind === 'run' && !f.restOnly) ? lib[kind] : null);
     if (move) {
       const raw = f.moveT / move.dur;
-      const u = (kind === 'win' || kind === 'run' || kind === 'crawl') ? raw % 1 : clamp(raw, 0, 1);
+      const u = (kind === 'win' || kind === 'run' || kind === 'crawl' || kind === 'laugh') ? raw % 1 : clamp(raw, 0, 1);
       // Half-strength on the champions whose clip is already acting the pose;
       // all of a power action is the rig's, so it plays at full weight.
       const blend = (sigMove || powerMove) ? 1 : (!f.restOnly && f.action && CLIP_BLEND_POSES.has(pose) ? .78 : 1);
@@ -2424,7 +2432,7 @@ function buildBrute() {
   // how far the lower one has floated above the idle stance, and sinks the body by
   // that much so a deep squat still plants both feet. Poses that leave the ground
   // keep their root arc untouched.
-  const PLANTED = new Set(['idle', 'charge', 'thrust', 'strike', 'clash', 'hurt', 'recoil', 'crouch', 'run', 'celebrate', 'win']);
+  const PLANTED = new Set(['idle', 'charge', 'thrust', 'strike', 'clash', 'hurt', 'recoil', 'crouch', 'run', 'celebrate', 'win', 'laugh']);
   const footV = new THREE.Vector3();
   function footPlant(f, pose, dt) {
     if (!f.modelBase || !f.hasRig) return;
@@ -2441,7 +2449,7 @@ function buildBrute() {
     // folded legs lifted the whole champion into the air and he hovered.
     const fallWeight = pose === 'fall' ? clamp(1 - (f.fallTopple || 0), 0, 1) : 1;
     const grounded = fallWeight > .02 && (PLANTED.has(pose) || pose === 'fall')
-      || ((pose.startsWith('pw:') || pose.startsWith('mv:')) && !(f.powerMove && f.powerMove.air));
+      || pose.startsWith('pw:') || pose.startsWith('mv:');
     if (grounded) {
       for (let i = 0; i < f.footRefs.length; i++) {
         const b = f.footRefs[i];
@@ -2483,7 +2491,8 @@ function buildBrute() {
     crawl:     { lean: .08,  sink: -.06,  yaw: 0,    roll: .05 },
     run:       { lean: .12,  sink: 0,     yaw: 0,    roll: 0 },
     win:       { lean: -.11, sink: 0,     yaw: .30,  roll: 0 },
-    celebrate: { lean: -.11, sink: 0,     yaw: .30,  roll: 0 }
+    celebrate: { lean: -.11, sink: 0,     yaw: .30,  roll: 0 },
+    laugh:     { lean: -.16, sink: 0,     yaw: 0,    roll: 0 }
   };
   function applyRigidBody(f, pose, elapsed, dt) {
     const base = f.modelBase;
@@ -2573,6 +2582,9 @@ function buildBrute() {
   // ---- Fighters ----------------------------------------------------------
   const fighters = [];
   let spread = 3.35;
+  // How far a hit throws a champion: a share of the gap to the screen edge, so the
+  // throw reads as a real throw on every screen size.
+  const THROW_FLY = (ko) => spread * .4 + ko.fly * .35;
   // How far inside its leader the partner stands, as a share of the spread,
   // and how far back it steps. A wide panel sets a tight pair and a wide
   // centre channel; a portrait phone needs more room between the two bodies.
@@ -3204,43 +3216,18 @@ function buildBrute() {
         let fallClock = -1, fallRate = 1;
 
         if (victory && winner) {
-          // Champion's lap: crouch → leap → sprint at the fallen rival → air strike
-          // → second leap → jog back → signature taunt, looping under the sparks.
+          // Walk up to the fallen rival, then point at them and laugh, still on the
+          // ground: no leaps and no flying.
           const vt = Math.max(0, elapsed - (f.victoryAt || elapsed));
-          const t = vt % 6.2;
-          const lap = sig.lap, jump = sig.jump;
-          if (t < .42) {
-            // Coil before the leap instead of a free-standing hop.
-            pose = 'crouch';
-            const k = ease(t / .42); y = -.13 * k * lap; rz = toward * .04 * k;
-          } else if (t < 1.35) {
-            const u = (t - .42) / .93, a = Math.sin(u * Math.PI);
-            pose = 'fly'; y = a * .92 * jump; rz = -toward * .06 * a;
-            x += toward * .14 * ease(Math.min(1, u * 1.8)) * lap;
-          } else if (t < 2.5) {
-            const u = ease((t - 1.35) / 1.15);
-            pose = 'run'; x += toward * (.14 + 1.00 * u) * lap;
-            y = Math.abs(Math.sin(elapsed * 13)) * .09; rz = -toward * .09 * u;
-          } else if (t < 3.16) {
-            const u = (t - 2.5) / .66;
-            pose = 'strike'; x += toward * (1.14 - .34 * ease(u)) * lap;
-            y = Math.max(0, Math.sin(u * Math.PI)) * .06; rz = -toward * .05;
-          } else if (t < 4.06) {
-            const u = (t - 3.16) / .90, a = Math.sin(u * Math.PI);
-            pose = 'fly'; x += toward * .80 * lap; y = a * .64 * jump; rz = toward * .05 * a;
-          } else if (t < 5.02) {
-            const u = ease((t - 4.06) / .96);
-            pose = 'run'; x += toward * .80 * lap * (1 - u);
-            y = Math.abs(Math.sin(elapsed * 13)) * .09; rz = -toward * .09 * (1 - u);
+          const walk = ease(clamp(vt / .85, 0, 1));
+          x += toward * .55 * walk * sig.lap;
+          if (vt < .85) {
+            pose = 'run';
+            y = Math.abs(Math.sin(elapsed * 11)) * .05 * (1 - walk * .5); rz = -toward * .06 * (1 - walk);
           } else {
-            pose = 'celebrate';
-            const b = Math.sin(elapsed * 3.1);
-            y = Math.max(0, b) * .05; rz = toward * .03 * b; x += toward * .06;
-            if (sig.taunt === 'spin') ry = f.baseRot + (elapsed * 2.4) % (Math.PI * 2);
-            else if (sig.taunt === 'roar') { rz += toward * .10 * Math.abs(Math.sin(elapsed * 2.2)); y += Math.abs(Math.sin(elapsed * 2.6)) * .03; }
-            else if (sig.taunt === 'march') { y += Math.abs(Math.sin(elapsed * 6)) * .05; }
-            else if (sig.taunt === 'lurch') { ry = f.baseRot + Math.sin(elapsed * 1.3) * .18; x += toward * Math.sin(elapsed * 1.3) * .10; }
-            else if (sig.taunt === 'fly') { y += Math.abs(Math.sin(elapsed * 1.7)) * .22 * jump; rz += -toward * .05; }
+            pose = 'laugh';
+            const h = Math.sin(elapsed * 15);
+            y = Math.abs(h) * .03; rx = -.06 + h * .025; rz = toward * .02 * h;
           }
         } else if (victory) {
           const vt = Math.max(0, elapsed - (f.victoryAt || elapsed));
@@ -3252,7 +3239,7 @@ function buildBrute() {
           y = .03 + .02 * kd;
           // Thrown away from the winner and laid out — on the back, or face down
           // for the champions who land that way.
-          x -= toward * (f.vDown ? .26 + koV.fly + koV.slide : .62) * kd;
+          x -= toward * (f.vDown ? .26 + THROW_FLY(koV) + koV.slide : .62) * kd;
           rx = (f.vDown ? (koV.front ? 1.36 : -1.4) : -1.12) * kd;
           if (kd >= 1) rx += Math.sin(elapsed * 1.3) * .012;
         } else if ((q.fall || 0) > .02) {
@@ -3261,7 +3248,10 @@ function buildBrute() {
           // the terrace), slams and slides, lies stunned, crawls clear, and gets
           // back up in its own way. Clocked by the page's fall timer so the limb
           // tracks never drift from the body's arc.
-          const ko = KO[f.modelId] || KO[f.charId] || KO.warrior;
+          // Thrown further and higher than before: the blow goes through the body,
+          // lifts it off its feet, and hurls it away.
+          const ko0 = KO[f.modelId] || KO[f.charId] || KO.warrior;
+          const ko = Object.assign({}, ko0, { fly: THROW_FLY(ko0), lift: Math.max(ko0.lift, .6), air: ko0.air + .16 });
           const since = Math.max(0, (q.fallMax || state.fallMax || 3.95) - (q.fall || 0));
           const lieEnd = FT.lieEnd || (FT.riseStart - .9), riseStart = FT.riseStart, riseEnd = FT.riseEnd;
           const face = ko.front ? 1 : -1;            // -1 lands on the back, +1 face down
@@ -3274,7 +3264,8 @@ function buildBrute() {
             const snap = Math.sin(clamp(u / .35, 0, 1) * Math.PI * .5);
             const amt = sig.recoil;
             x -= toward * (.10 + .26 * snap) * amt;
-            y = Math.sin(u * Math.PI) * .05 * ko.lift * 2 + Math.sin(elapsed * 46) * .012 * (1 - u);
+            // The power punches through and picks the body up off the floor.
+            y = ease(u) * H * .085 + Math.sin(elapsed * 46) * .012 * (1 - u);
             rz = toward * .2 * snap * amt * ko.twist;
             rx = -.22 * snap * ko.whip;
             ry = f.baseRot - toward * .18 * snap * amt;
@@ -3293,7 +3284,7 @@ function buildBrute() {
             f.fallTopple = clamp(t / (air * .6), 0, 1);
             // Thrown away from the rival and up, then down onto the terrace.
             x -= toward * (.26 + ko.fly * g + ko.slide * slide);
-            y = arc * ko.lift * H * .18 - .02 * (1 - g) * (t < .15 ? 1 : 0);
+            y = H * .085 * (1 - g) + arc * ko.lift * H * .34;
             rx = face * LIE * g;
             // Signature flourishes in the air.
             if (ko.flip) {
@@ -3443,7 +3434,7 @@ function buildBrute() {
         // The lift rides the same u the rig samples, so take-off, strike and
         // landing stay locked to the beats instead of drifting apart.
         const sigNow = pose.startsWith('mv:') ? ((SIGNATURES[f.modelId] || {})[pose.slice(3)] || null) : null;
-        if (sigNow && sigNow.air) {
+        if (false && sigNow && sigNow.air) { // no flying: every special is thrown from the ground
           const u = clamp(f.moveT / sigNow.dur, 0, 1);
           const rise = ease(clamp((u - .18) / .26, 0, 1));
           const fall = ease(clamp((u - .74) / .24, 0, 1));

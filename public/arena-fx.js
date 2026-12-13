@@ -229,7 +229,7 @@
           ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.beginPath();
           for (let a = 0; a < 3; a++) { const c = Math.cos(a * Math.PI / 3) * s, d = Math.sin(a * Math.PI / 3) * s; ctx.moveTo(-c, -d); ctx.lineTo(c, d); }
           ctx.stroke(); ctx.restore(); break;
-        case 'ring': {
+        case 'ring': { break;
           ctx.globalCompositeOperation = 'lighter';
           const r = p.size + (p.to - p.size) * (1 - Math.pow(1 - u, 3));
           ctx.globalAlpha = fade * (p.a || 1); ctx.strokeStyle = p.c; ctx.lineWidth = Math.max(1, (p.lw || 6) * fade);
@@ -424,7 +424,6 @@
       for (let i = 0; i < 6; i++) {
         const r = W * (.35 + i * .2), a0 = -t * (9 - i) + i * 1.3;
         ctx.globalAlpha = .75 - i * .09; ctx.strokeStyle = i % 2 ? '#d1fae5' : '#34d399'; ctx.lineWidth = 3.2 - i * .35;
-        ctx.beginPath(); ctx.ellipse(-i * W * .18, 0, r * .45, r, 0, a0, a0 + 4.2); ctx.stroke();
       }
     },
     plasma(ctx, W, t) {
@@ -435,7 +434,6 @@
       for (let i = 0; i < 3; i++) {
         ctx.save(); ctx.rotate(i * Math.PI / 3 + t * 1.5);
         ctx.strokeStyle = i % 2 ? '#fae8ff' : '#e879f9'; ctx.globalAlpha = .85;
-        ctx.beginPath(); ctx.ellipse(0, 0, W * 1.15, W * .38, 0, 0, TAU); ctx.stroke();
         const a = t * 6 + i * 2;
         stamp(ctx, hot('#f5d0fe'), Math.cos(a) * W * 1.15, Math.sin(a) * W * .38, W * .55, 1);
         ctx.restore();
@@ -510,7 +508,7 @@
       stamp(ctx, hot('#f5d0fe'), 0, 0, W * 2.2, 1);
       ctx.strokeStyle = '#fae8ff'; ctx.lineWidth = 2.5; ctx.globalAlpha = .8;
       const r = W * (1.6 + (t * 2 % 1) * 1.2);
-      ctx.globalAlpha = 1 - (t * 2 % 1); ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+
     },
     earth(ctx, W, t) {
       ctx.globalCompositeOperation = 'lighter';
@@ -640,7 +638,6 @@
         const u = (i / n + t * 1.1) % 1, x = u * len, tp = taper(x, len, W);
         ctx.globalAlpha = .55 * smooth(0, .06, u) * smooth(0, .06, 1 - u);
         ctx.strokeStyle = i % 3 ? 'rgba(209,250,229,.95)' : 'rgba(52,211,153,.95)'; ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.ellipse(x, 0, W * .17 * tp, W * .62 * tp * (1 + .15 * Math.sin(t * 8 + i)), .25, t * 14 + i, t * 14 + i + 4.4); ctx.stroke();
       }
       const m = Math.max(8, Math.ceil(len / 8));
       for (let s = 0; s < 3; s++) {
@@ -669,7 +666,6 @@
       for (let i = 0; i < budget(5); i++) {
         const u = (i / 5 + t * .9) % 1, x = u * len;
         ctx.globalAlpha = .8 * Math.sin(u * Math.PI); ctx.strokeStyle = '#fae8ff'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(x, 0, W * .14, W * .7 * taper(x, len, W), 0, 0, TAU); ctx.stroke();
       }
       const seed = Math.floor(t * 20);
       for (let i = 0; i < 3; i++) {
@@ -732,7 +728,6 @@
       for (let i = 0; i < budget(4); i++) {
         const u = (i / 4 + t * .6) % 1, x = u * len;
         ctx.globalAlpha = .6 * Math.sin(u * Math.PI); ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.ellipse(x, 0, W * .12, W * .8 * taper(x, len, W), 0, 0, TAU); ctx.stroke();
       }
       for (let i = rateCount(len * .04); i > 0; i--) {
         const q = onStream(o, len, Math.random(), (Math.random() - .5) * W * .5);
@@ -748,7 +743,6 @@
       for (let i = 0; i < budget(6); i++) {
         const u = (i / 6 + t * 1.2) % 1, x = u * len;
         ctx.globalAlpha = .9 * Math.sin(u * Math.PI); ctx.strokeStyle = i % 2 ? '#f5d0fe' : '#f472b6'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(x, 0, W * .18, W * (.7 + u * .5) * taper(x, len, W), 0, 0, TAU); ctx.stroke();
       }
       const seed = Math.floor(t * 22), segs = Math.max(6, Math.round(len / 30));
       for (let s = -1; s <= 1; s += 2) {
@@ -863,7 +857,6 @@
     for (let i = 0; i < 3; i++) {
       const u = (t * 1.6 + i / 3) % 1;
       ctx.globalAlpha = alpha * (1 - u) * .8; ctx.strokeStyle = i % 2 ? trail.color : lead.color; ctx.lineWidth = 4 * (1 - u) + 1;
-      ctx.beginPath(); ctx.ellipse(0, 0, R * (.8 + u * 2.4) * .55, R * (.8 + u * 2.4), 0, 0, TAU); ctx.stroke();
     }
     // Anamorphic flare across the screen.
     ctx.save(); ctx.scale(6, .14); stamp(ctx, hot(lead.color), 0, 0, R * 3, .8 * alpha); ctx.restore();

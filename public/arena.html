@@ -452,6 +452,54 @@
 </style>
 
 <style id="cream-slot-cards">
+
+  /* ---------- LOSER! shout at the end of the match ---------- */
+  #loserShout{position:absolute;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;gap:.2em}
+  #loserShout.hidden{display:none}
+  #loserShout .ls-who{font:900 clamp(14px,2.4vw,26px)/1 Orbitron,Inter,sans-serif;letter-spacing:.12em;color:#fff;background:rgba(15,40,70,.78);padding:.45em 1em;border-radius:999px;
+    animation:lsWho .4s cubic-bezier(.2,.9,.3,1.3) both}
+  #loserShout .ls-word{font:900 clamp(64px,13vw,190px)/.95 'Bangers',Impact,'Arial Black',sans-serif;letter-spacing:.04em;
+    color:#ffe14d;-webkit-text-stroke:clamp(3px,.5vw,7px) #b4121b;paint-order:stroke fill;
+    text-shadow:0 .06em 0 #7a0a10,0 .1em .25em rgba(0,0,0,.45),0 0 .5em rgba(255,80,40,.6);
+    animation:lsPop .55s cubic-bezier(.2,1.6,.4,1) both,lsShake .18s linear .55s 8}
+  #loserShout .ls-laugh{font:900 clamp(20px,3.6vw,46px)/1 'Bangers',Impact,'Arial Black',sans-serif;letter-spacing:.08em;color:#fff;-webkit-text-stroke:2px #1d4ed8;paint-order:stroke fill;
+    text-shadow:0 3px 0 #1e3a8a;animation:lsLaugh .5s ease-in-out .7s infinite alternate both}
+  @keyframes lsPop{0%{transform:scale(.2) rotate(-8deg);opacity:0}70%{transform:scale(1.12) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(-2deg)}}
+  @keyframes lsShake{0%,100%{transform:translate(0,0) rotate(-2deg)}25%{transform:translate(-6px,2px) rotate(-4deg)}75%{transform:translate(6px,-2px) rotate(0)}}
+  @keyframes lsWho{0%{transform:translateY(20px);opacity:0}100%{transform:none;opacity:1}}
+  @keyframes lsLaugh{0%{transform:translateY(0) rotate(-3deg) scale(1)}100%{transform:translateY(-6px) rotate(3deg) scale(1.08)}}
+  /* ---------- Picked slot: the whole row glows, only the chosen number shows ---------- */
+  #arenaScreen .power-slot-btn.picked-big{
+    flex:1 1 100%!important;border-radius:12px!important;position:relative;overflow:hidden;
+    animation:pickedIn .2s ease-out both!important;transform:none!important;
+  }
+  #arenaScreen .power-slot-btn.picked-big.pick-blue{
+    background:linear-gradient(180deg,#3d8ff0,#1a5fd0)!important;border:1px solid #1449a8!important;
+    box-shadow:0 2px 6px rgba(20,70,160,.35)!important;
+  }
+  #arenaScreen .power-slot-btn.picked-big.pick-red{
+    background:linear-gradient(180deg,#f0483e,#c8231c)!important;border:1px solid #9c1812!important;
+    box-shadow:0 2px 6px rgba(160,30,20,.35)!important;
+  }
+  /* one still shine across the top half: glossy, costs nothing per frame */
+  #arenaScreen .power-slot-btn.picked-big::after{content:"";position:absolute;left:0;right:0;top:0;height:50%;pointer-events:none;
+    border-radius:12px 12px 40% 40% / 12px 12px 10px 10px;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.08))}
+  #arenaScreen .power-slot-btn.picked-big > span.picked-num:last-child:not(.slot-number):not(.slot-art-name){font:900 clamp(24px,4vh,40px)/1 Orbitron,Inter,sans-serif!important;color:#fff!important;opacity:1!important;letter-spacing:0!important;
+    text-shadow:0 2px 0 rgba(0,0,0,.28)!important;position:relative;z-index:1}
+  @keyframes pickedIn{0%{opacity:0}100%{opacity:1}}
+  /* ---------- Smooth: nothing over the 3D view re-blurs it every frame ---------- */
+  #arenaScreen,#arenaScreen *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  #arenaScreen footer{background:rgba(255,255,255,.95)!important;box-shadow:0 4px 12px rgba(18,58,92,.14)!important}
+  #arenaScreen .power-inventory{background:rgba(255,255,255,.9)!important}
+  /* ---------- Health bars: names and % always readable ---------- */
+  #arenaScreen header .hud-fill-p1{background:linear-gradient(90deg,#2f9cf0,#1446b4)!important}
+  #arenaScreen header .hud-fill-p2{background:linear-gradient(90deg,#f39a1d,#cf2a1c)!important}
+  #arenaScreen header .hud-line-name,#arenaScreen header .hud-line-pct{
+    color:#fff!important;-webkit-text-fill-color:#fff!important;opacity:1!important;
+    -webkit-text-stroke:1px rgba(6,26,56,.55);paint-order:stroke fill;
+    text-shadow:0 1px 0 rgba(4,20,45,.9),0 0 3px rgba(4,20,45,.9),0 2px 8px rgba(4,20,45,.75)!important;
+  }
+  #arenaScreen header .hud-line-name{font-size:clamp(14px,2.2vh,30px)!important;letter-spacing:.06em!important}
   /* ---------- The 1–5 tiles: small cream cards with a clear gap ---------- */
   /* The five tiles share the whole width of their half, with a real gap between
      them, so the row covers its area and no card ever touches its neighbour. */
@@ -821,6 +869,12 @@
             <button id="rematchBtn" type="button">&#8635; REMATCH</button>
           </div>
         </div>
+      </div>
+      <!-- The winner yells LOSER! and laughs at the fallen rival -->
+      <div id="loserShout" class="hidden" aria-live="polite">
+        <div class="ls-who" id="loserShoutWho">GIANT SAYS</div>
+        <div class="ls-word">LOSER!</div>
+        <div class="ls-laugh">HA HA HA!</div>
       </div>
     </main>
 
@@ -1455,8 +1509,7 @@ const p1NameInput = document.getElementById('p1NameInput');
         victoryBanner.classList.add('hidden');
       }
 
-      game.phase = 'PICKING';
-      game.clash.phaseAt = performance.now();
+      enterPhase('PICKING');
       const keys = activeKeys();
       keys.forEach((key) => {
         game[key].slots = rollFivePowers(key);
@@ -1538,6 +1591,17 @@ const p1NameInput = document.getElementById('p1NameInput');
         container.classList.toggle('power-active', p.pickedPower !== null);
         // The locked tile keeps a neutral accent so the power's colour never leaks.
         container.style.setProperty('--selected-power', '#2f7fc0');
+        // Once a slot is picked the whole row becomes one glowing panel with only
+        // that number in the middle: blue for the left side, red for the right.
+        if (p.pickedIndex !== null && p.pickedIndex !== undefined) {
+          const big = document.createElement('button'); big.type = 'button'; big.disabled = !canPick;
+          big.className = 'power-slot-btn picked-big ' + (key === 'p1' || key === 'p1m' ? 'pick-blue' : 'pick-red');
+          big.innerHTML = `<span class="picked-num">${p.pickedIndex + 1}</span>`;
+          // While still picking, tapping the panel opens the 1-5 choice again.
+          big.addEventListener('click', () => { if (game.phase === 'PICKING' && !game.slotsLocked) { p.pickedIndex = null; p.pickedPower = null; renderSlotButtons(); updateAttackButtonState(); } });
+          container.appendChild(big);
+          return;
+        }
         for (let i = 0; i < 5; i++) {
           const selected = p.pickedIndex === i;
           const btn = document.createElement('button'); btn.type = 'button'; btn.disabled = !canPick;
@@ -2103,10 +2167,11 @@ const p1NameInput = document.getElementById('p1NameInput');
         three: { hemiSky: '#ffffff', hemiGround: '#59677d', key: '#fff4e2', rim: '#b9dcff', exposure: 1.16 }
       },
       {
-        id: 'jungle', name: 'JUNGLE RIVER', scene: 'jungle', swatch: 'linear-gradient(120deg,#bfe6c8,#eefbf0)',
-        floor: ['#e2ecda', '#cfdfc7', '#b9cdb0'], edge: ['rgba(255,255,255,.92)', 'rgba(196,225,190,.75)', 'rgba(80,120,80,0)'],
-        grid: 'rgba(70,110,75,.13)', ring1: 'rgba(70,140,90,.30)', ring2: 'rgba(255,255,255,.8)',
-        three: { hemiSky: '#ffffff', hemiGround: '#a9bfa4', key: '#fff6df', rim: '#cdeeff', exposure: 1.12 }
+        id: 'jungle', name: 'SATURN SKIES', scene: 'saturn',
+        image: '/images/arena/saturn-bg.webp', swatch: 'url(/images/arena/saturn-bg.webp) center/cover',
+        floor: ['#e6dcf3', '#d9cdee', '#c3b5e2'], edge: ['rgba(255,255,255,.92)', 'rgba(200,185,240,.75)', 'rgba(110,90,160,0)'],
+        grid: 'rgba(110,90,170,.14)', ring1: 'rgba(110,200,255,.45)', ring2: 'rgba(255,255,255,.85)',
+        three: { hemiSky: '#fbf4ff', hemiGround: '#a99cc8', key: '#fff6ee', rim: '#cfe6ff', exposure: 1.14 }
       },
       {
         id: 'desert', name: 'DESERT RUINS', scene: 'desert', swatch: 'linear-gradient(120deg,#c98a4a,#f7dcb0)',
@@ -2121,22 +2186,25 @@ const p1NameInput = document.getElementById('p1NameInput');
         three: { hemiSky: '#ffffff', hemiGround: '#9fb8cc', key: '#ffffff', rim: '#bfe6ff', exposure: 1.12 }
       },
       {
-        id: 'volcano', name: 'VOLCANIC PIT', scene: 'volcano', swatch: 'linear-gradient(120deg,#f3d3b6,#ffe9d2)',
-        floor: ['#eadad0', '#dcc6b9', '#c9afa1'], edge: ['rgba(255,255,255,.92)', 'rgba(240,205,180,.7)', 'rgba(120,80,60,0)'],
-        grid: 'rgba(120,80,60,.14)', ring1: 'rgba(220,120,60,.32)', ring2: 'rgba(255,255,255,.75)',
-        three: { hemiSky: '#fff4e6', hemiGround: '#b59a8c', key: '#fff1dc', rim: '#ffd0a8', exposure: 1.12 }
+        id: 'volcano', name: 'SUNNY BEACH', scene: 'beach',
+        image: '/images/arena/beach-bg.webp', swatch: 'url(/images/arena/beach-bg.webp) center/cover',
+        floor: ['#e8c99e', '#dcb689', '#c99a66'], edge: ['rgba(255,255,255,.9)', 'rgba(240,215,170,.75)', 'rgba(120,80,40,0)'],
+        grid: 'rgba(120,80,40,.14)', ring1: 'rgba(31,167,201,.45)', ring2: 'rgba(255,255,255,.85)',
+        three: { hemiSky: '#f2fbff', hemiGround: '#b89a72', key: '#fff6e2', rim: '#c9f0ff', exposure: 1.14 }
       },
       {
-        id: 'temple', name: 'SUNKEN TEMPLE', scene: 'temple', swatch: 'linear-gradient(120deg,#cbeef0,#effcfa)',
-        floor: ['#ddefe9', '#c9e0d9', '#b2ccc5'], edge: ['rgba(255,255,255,.92)', 'rgba(196,230,224,.75)', 'rgba(70,110,105,0)'],
-        grid: 'rgba(60,100,95,.12)', ring1: 'rgba(70,150,140,.30)', ring2: 'rgba(255,255,255,.8)',
-        three: { hemiSky: '#ffffff', hemiGround: '#9fbdb8', key: '#f4fff9', rim: '#bff0e6', exposure: 1.14 }
+        id: 'temple', name: 'CHERRY BLOSSOM', scene: 'sakura',
+        image: '/images/arena/sakura-bg.webp', swatch: 'url(/images/arena/sakura-bg.webp) center/cover',
+        floor: ['#f3ebe2', '#eee3d8', '#dccfc2'], edge: ['rgba(255,255,255,.92)', 'rgba(255,200,220,.7)', 'rgba(140,100,90,0)'],
+        grid: 'rgba(140,110,100,.14)', ring1: 'rgba(228,107,142,.42)', ring2: 'rgba(255,255,255,.85)',
+        three: { hemiSky: '#fff8fb', hemiGround: '#bfaea4', key: '#fff6ee', rim: '#ffd8e8', exposure: 1.14 }
       },
       {
-        id: 'space', name: 'ORBITAL DECK', scene: 'space', swatch: 'linear-gradient(120deg,#dbe8ff,#f2f7ff)',
-        floor: ['#e3e9f7', '#d2dcef', '#c0cce5'], edge: ['rgba(255,255,255,.92)', 'rgba(200,215,245,.75)', 'rgba(90,110,150,0)'],
-        grid: 'rgba(80,100,150,.12)', ring1: 'rgba(110,120,220,.28)', ring2: 'rgba(255,255,255,.8)',
-        three: { hemiSky: '#ffffff', hemiGround: '#98a0b8', key: '#ffffff', rim: '#cbd6ff', exposure: 1.14 }
+        id: 'space', name: 'SKY CASTLE', scene: 'skycastle',
+        image: '/images/arena/skycastle-bg.webp', swatch: 'url(/images/arena/skycastle-bg.webp) center/cover',
+        floor: ['#fbfcff', '#eef2f9', '#e3e8f2'], edge: ['rgba(255,255,255,.95)', 'rgba(255,225,150,.7)', 'rgba(120,130,160,0)'],
+        grid: 'rgba(214,170,70,.18)', ring1: 'rgba(227,179,65,.45)', ring2: 'rgba(255,255,255,.85)',
+        three: { hemiSky: '#ffffff', hemiGround: '#aab4c8', key: '#fffaf0', rim: '#d8ecff', exposure: 1.12 }
       }
     ];
     // v2 because the photographic terrace is now the default arena; a theme
@@ -3014,7 +3082,7 @@ const p1NameInput = document.getElementById('p1NameInput');
           const x = (time * 240 + i * 42) % Math.max(1, len);
           ctx.strokeStyle = i % 2 ? '#ff9cff' : '#8d27d9';
           ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.arc(x, Math.sin(time * 8 + i) * 8, 10 + (i % 3) * 3, time * 3 + i, time * 3 + i + 4.5); ctx.stroke();
+          ctx.globalAlpha = .7; ctx.beginPath(); ctx.moveTo(x - 12, Math.sin(time * 8 + i) * 8); ctx.lineTo(x + 12, Math.sin(time * 8 + i + .6) * 8); ctx.stroke();
         }
       } else if (style === 'shadow') {
         for (let i = 0; i < 9; i++) {
@@ -3062,7 +3130,6 @@ const p1NameInput = document.getElementById('p1NameInput');
         ctx.fillStyle = tip;
         ctx.beginPath(); ctx.arc(0, 0, tipR, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = core; ctx.globalAlpha = .55; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(0, 0, tipR * .8, time * 2.4, time * 2.4 + Math.PI * 1.4); ctx.stroke();
         ctx.restore();
       }
       // This restore always runs now. Before, a short reach returned without it
@@ -3333,7 +3400,7 @@ const p1NameInput = document.getElementById('p1NameInput');
           ctx.stroke();
         }
         // Slow orbital rings for MEGAPOWER.
-        if (style === 'megapower') {
+        if (false) {
           for (let k = 0; k < 3; k++) {
             ctx.globalAlpha = .55;
             ctx.strokeStyle = k % 2 ? core : p;
@@ -3377,6 +3444,7 @@ const p1NameInput = document.getElementById('p1NameInput');
           shockRings.splice(i, 1);
           continue;
         }
+        continue; // outlined shock circles removed: the burst glow and sparks carry the hit
         ctx.save();
         ctx.globalAlpha = Math.max(0, r.alpha);
         ctx.strokeStyle = r.color;
@@ -3662,10 +3730,10 @@ const p1NameInput = document.getElementById('p1NameInput');
         // The winning force breaks through the clash while the losing force collapses.
         // The winning beam pushes past the centre all the way into the rival.
         if (game.clash.winnerSide === 1) {
-          game.clash.p1Reach = 1 + s * 1.04;
+          game.clash.p1Reach = 1 + s * 1.75;
           game.clash.p2Reach = Math.max(0.08, 1 - s * 0.9);
         } else {
-          game.clash.p2Reach = 1 + s * 1.04;
+          game.clash.p2Reach = 1 + s * 1.75;
           game.clash.p1Reach = Math.max(0.08, 1 - s * 0.9);
         }
 
@@ -3736,9 +3804,12 @@ const p1NameInput = document.getElementById('p1NameInput');
         if (game.clash.appliedDamage) {
           game.clash.timer = (performance.now() - game.clash.phaseAt) / 1000;
           // The released powers collapse back into the hands after the breakthrough.
+          // The winning power has gone right through the loser's body: it holds
+          // there a beat, out past their back, then drains away.
           const beamFade = Math.max(0, 1 - game.clash.timer / 0.42);
-          game.clash.p1Reach = beamFade;
-          game.clash.p2Reach = beamFade;
+          const pierce = game.clash.timer < .32 ? 2.75 : 2.75 * Math.max(0, 1 - (game.clash.timer - .32) / .34);
+          game.clash.p1Reach = game.clash.winnerSide === 1 ? pierce : beamFade;
+          game.clash.p2Reach = game.clash.winnerSide === 2 ? pierce : beamFade;
           // Never cut a knockdown short: the next round waits until every
           // fallen champion is back on their feet.
           const stillDown = FIGHTER_KEYS.some((k) => game[k] && game[k].fallTimer > .05);
@@ -3830,6 +3901,34 @@ const p1NameInput = document.getElementById('p1NameInput');
       victoryBanner.classList.add('hidden');
       victoryBanner.classList.remove('show');
       game.bannerDelay = 5.6;
+      // The winner steps up, yells LOSER! and laughs at the fallen rival.
+      const shoutAt = game.round;
+      clearTimeout(finishMatch.shoutT); clearTimeout(finishMatch.hideT);
+      finishMatch.shoutT = window.setTimeout(() => {
+        if (game.phase !== 'VICTORY' || game.round !== shoutAt) return;
+        const box = document.getElementById('loserShout');
+        document.getElementById('loserShoutWho').textContent = game.mode === '2v2' ? `TEAM ${winnerLabel}` : winP.name; document.getElementById('loserShoutWho').textContent += ' SAYS';
+        box.classList.remove('hidden');
+        shoutLoser(winP.characterId);
+        finishMatch.hideT = window.setTimeout(() => box.classList.add('hidden'), 4300);
+      }, 1000);
+    }
+
+    // A real voice for the taunt: the browser's own speech, so there is no
+    // audio file to download and nothing runs before the very end of a match.
+    const VOICE_PITCH = { giant: .35, warrior: .55, zombie: .3, reaper: .4, wizard: .75, captain: .9, superhero: .95, spartan: .7, soldier: .8 };
+    function shoutLoser(charId) {
+      try {
+        const ss = window.speechSynthesis;
+        if (!ss || typeof SpeechSynthesisUtterance === 'undefined') return;
+        ss.cancel();
+        const pitch = VOICE_PITCH[charId] == null ? .7 : VOICE_PITCH[charId];
+        const yell = new SpeechSynthesisUtterance('LOSER!');
+        yell.rate = .85; yell.pitch = pitch; yell.volume = 1;
+        const laugh = new SpeechSynthesisUtterance('Ha! ha! ha! ha! ha!');
+        laugh.rate = 1.25; laugh.pitch = Math.min(2, pitch + .4); laugh.volume = 1;
+        ss.speak(yell); ss.speak(laugh);
+      } catch (e) { /* no voice on this device: the words on screen still say it */ }
     }
 
     // =========================================================================
@@ -4018,7 +4117,7 @@ const p1NameInput = document.getElementById('p1NameInput');
           halo.addColorStop(.62, trailMid + '66');
           halo.addColorStop(1, trail.color + '00');
           ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, radius * 2.6, 0, Math.PI * 2); ctx.fill();
-          const ringCount = QUALITY.tier >= 2 ? 2 : 4;
+          const ringCount = 0;
           for (let ring = 0; ring < ringCount; ring++) {
             ctx.strokeStyle = ring % 2 ? lead.color : leadMid;
             ctx.globalAlpha = alpha * (.75 - ring * .12); ctx.lineWidth = ring === 0 ? 5 : 2.5;
@@ -4060,6 +4159,12 @@ const p1NameInput = document.getElementById('p1NameInput');
     // slow device shows the same punchy timing as a fast one instead of stretching
     // every clash out over several seconds.
     function enterPhase(next) {
+      if (next !== 'VICTORY') {
+        const ls = document.getElementById('loserShout');
+        if (ls) ls.classList.add('hidden');
+        clearTimeout(finishMatch.shoutT); clearTimeout(finishMatch.hideT);
+        try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
+      }
       game.phase = next;
       game.clash.timer = 0;
       game.clash.phaseAt = performance.now();
