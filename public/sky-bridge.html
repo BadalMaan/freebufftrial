@@ -87,6 +87,21 @@
   .pcard.flash{animation:pcardFlash .5s ease}
   @keyframes pcardFlash{0%,100%{transform:none}35%{transform:scale(1.09) rotate(-1.5deg)}}
 
+
+  /* only whose turn it is, in the top middle */
+  .phase[hidden],.players[hidden]{display:none!important}
+  .turnchip{
+    position:absolute;left:50%;top:clamp(8px,1.3vw,15px);transform:translateX(-50%) scale(.85);
+    display:flex;align-items:center;gap:9px;padding:8px 18px 9px 13px;border-radius:16px;
+    background:#fffbe8;border:2px solid #ffd23d;color:#123a58;white-space:nowrap;max-width:60vw;
+    box-shadow:0 4px 0 #e8a900,0 10px 22px rgba(12,60,102,.22);
+    opacity:0;transition:opacity .2s ease,transform .25s cubic-bezier(.2,1.6,.5,1);pointer-events:none;
+  }
+  .turnchip.on{opacity:1;transform:translateX(-50%) scale(1)}
+  .turnchip .dot{width:13px;height:13px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 2px #fff}
+  .turnchip b{font:800 clamp(16px,1.9vw,19px)/1 'Baloo 2',sans-serif;letter-spacing:.3px;overflow:hidden;text-overflow:ellipsis}
+  .turnchip em{font:900 9px 'Inter',sans-serif;font-style:normal;letter-spacing:1.4px;color:#a06d00;padding:3px 6px;border-radius:7px;background:#ffe9a8}
+
   .powerfx{
     position:absolute;inset:0;z-index:6;display:none;place-items:center;padding:16px;pointer-events:none;
   }
@@ -253,10 +268,11 @@
     <div class="hud-top">
       <div class="hud-bar">
         <button class="hud-btn" id="exit">← BACK</button>
-        <div class="phase" id="phase">BRIDGE</div>
-        <div class="players" id="players"></div>
+        <div class="phase" id="phase" hidden>BRIDGE</div>
+        <div class="players" id="players" hidden></div>
       </div>
     </div>
+    <div class="turnchip" id="turnChip"><span class="dot" id="turnDot"></span><b id="turnName"></b><em>TURN</em></div>
     <div class="powers" id="powers"></div>
     <div class="mid"><div class="banner" id="banner"></div></div>
     <div class="prompt" id="prompt"></div>

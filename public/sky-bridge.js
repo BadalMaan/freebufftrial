@@ -11,11 +11,14 @@
    POWERS     One power, and it is rare — most bridges hide none at all:
               ⟲ push a rival back one tile
 
-   FINALE     One mode only. Everybody crosses, then the rank decides the
-              last stage: 1st boards a plane with no gamble, 2nd sees 2 boxes,
-              3rd sees 3, 4th sees 4, 5th and 6th see 5. Every plane goes to
-              the house island, where the three ways pick the champion. If the
-              #1 is the only pilot, that champion flies home to Earth.
+   FINALE     One mode only. Everybody crosses onto a wide field, then the
+              rank decides the last stage: 1st climbs straight into the plane,
+              2nd sees 2 boxes, 3rd sees 3, 4th sees 4, 5th and 6th see 5. A box
+              with the plane seat puts you in the plane; an empty box and the
+              others push you off the edge of the field. If only one player is
+              in the plane, they win and fly home to Earth; otherwise the plane
+              flies everyone to the house field, where the three ways pick the
+              champion.
    ══════════════════════════════════════════════════════════════════════ */
 
 import * as THREE from 'three';
@@ -88,12 +91,25 @@ const CRATE_POOL = 5;
 const RANK_BOXES = [0, 0, 2, 3, 4, 5, 5];
 let LANE_X = [-LANE_STEP, 0, LANE_STEP];
 
-const HOME_Z = -86, HOME_R = 11.5;
+const HOME_Z = -126, HOME_R = 11.5;   /* the house stage sits far out in the sky, well behind the plane field */
+/* the two big fields: the plane field after the bridge and the house field */
+const FIELD_W = 150;
+const FAR_FRONT = -27.8, FAR_DEPTH = 27;
+/* the house stage is two fields with open sky between them: the gate field in
+   front, and the house field behind it. Three stone paths cross the gap, but
+   only one really reaches the far side — the other two break off mid-air. */
+const GATE_FRONT = -106.5, GATE_DEPTH = 13;
+const BACK_FRONT = -136, BACK_DEPTH = 30;
+const HOUSE_Z = -142;
+const PATH_SLABS = 9, SLAB_PITCH = 2.05, SLAB_START = 1.6;
+const PATH_BREAK = 4;   /* on a wrong path, this slab and every one after it fall away */
+/* where the plane waits on the plane field, nose to the camera */
+const PARK = new THREE.Vector3(0, 0, -46.5);   /* on the runway, in the middle of the field */
 const WAYS_Z = HOME_Z + 8.6;            /* three ways home, on the house lawn */
 const WAYS_X = [-5.4, 0, 5.4];
 const WAY_NAMES = ['left', 'middle', 'right'];
 
-const EARTH_POS = new THREE.Vector3(-56, -44, -188);
+const EARTH_POS = new THREE.Vector3(-56, -44, -230);
 const EARTH_R = 42;
 const EARTH_LAND = EARTH_POS.clone().add(new THREE.Vector3(0.3, 0.9, 0.32).normalize().multiplyScalar(EARTH_R));
 
@@ -117,14 +133,16 @@ const POWER = {
   push: { icon: '⟲', label: 'Push back 1', color: '#ff8a4c', target: true, blurb: 'one rival goes back a tile' }
 };
 
-const LANE_COLORS = ['#5ec8ff', '#8ce6a0', '#ff9fd2', '#ffca5c', '#b79bff'];
-const LANE_TOPS = ['#a9ddff', '#b6f0c4', '#ffc2e0', '#ffe4a8', '#dcd0ff'];
+/* bold, clearly different colours for each lane (green is kept for the safe tiles) */
+const LANE_COLORS = ['#0f7bff', '#ff8a00', '#ff2e88', '#9b4dff', '#00b8a9'];
+const LANE_TOPS = ['#3d9bff', '#ffa733', '#ff5aa5', '#b37aff', '#2fd3c4'];
 const LANE_GLOW = LANE_COLORS.map((c) => new THREE.Color(c));
 const LANE_TOP_GLOW = LANE_TOPS.map((c) => new THREE.Color(c));
-const COL_LIT = new THREE.Color('#ffce45');
-const COL_SAFE = new THREE.Color('#2bd07a');
-const COL_CAP_LIT = new THREE.Color('#ffe07a');
-const COL_CAP_SAFE = new THREE.Color('#a6ffc9');
+const COL_LIT = new THREE.Color('#ffb800');
+const COL_SAFE = new THREE.Color('#14c46a');
+const COL_SAFE_BASE = new THREE.Color('#22c96b');
+const COL_CAP_LIT = new THREE.Color('#ffc928');
+const COL_CAP_SAFE = new THREE.Color('#4fe08f');
 const TINT_CACHE = new Map();
 function tintColor(hex, lift = 0){
   const key = hex + '|' + lift;
@@ -513,6 +531,50 @@ function island(radius, z, grass = '#86b862'){
   return g;
 }
 
+/* a wide, flat field that runs from one edge of the screen to the other:
+   grass on top, a sand lip, a dirt layer and rocks hanging underneath */
+function slabGround(width, depth, cz, grass = '#86b862'){
+  const g = new THREE.Group();
+  g.position.set(0, 0, cz);
+
+  const tex = GRASS_TEX.clone();
+  tex.needsUpdate = true;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(width / 7, depth / 7);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(width, 1.15, depth), mat(grass, { rough: 0.95, map: tex }));
+  top.position.y = -0.575;
+  top.receiveShadow = true;
+  g.add(top);
+
+  /* a soft grass bevel along the front, so the edge reads as a rounded lawn */
+  const bevel = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, width, 12, 1), mat(grass, { rough: 0.95 }));
+  bevel.rotation.z = Math.PI / 2;
+  bevel.position.set(0, -0.6, depth / 2 - 0.02);
+  g.add(bevel);
+
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(width + 0.2, 0.36, depth + 0.2), mat('#d9c9a3', { rough: 0.95 }));
+  lip.position.y = -1.33;
+  g.add(lip);
+
+  const dirt = new THREE.Mesh(new THREE.BoxGeometry(width - 0.4, 2.2, depth - 0.6), mat('#9c7c56', { rough: 1 }));
+  dirt.position.y = -2.6;
+  g.add(dirt);
+
+  const rock = mat('#8b8478', { rough: 1 });
+  const rockDark = mat('#7a7368', { rough: 1 });
+  const count = Math.round(width / 6);
+  for (let i = 0; i < count; i++){
+    const x = -width / 2 + (i + 0.5) * (width / count) + rand(-1.2, 1.2);
+    const r = rand(2.2, 4.2);
+    const h = rand(4, 9);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), i % 2 ? rock : rockDark);
+    cone.rotation.x = Math.PI;
+    cone.position.set(x, -3.6 - h / 2, rand(-depth * 0.3, depth * 0.3));
+    g.add(cone);
+  }
+  return g;
+}
+
 function pineTree(x, z, s){
   const g = new THREE.Group();
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * s, 0.2 * s, 1.1 * s, 8), mat('#7d5a3a', { rough: 1 }));
@@ -645,7 +707,7 @@ function paintBridge(p){
     t.group.scale.setScalar(1);
     t.group.scale.setScalar(1);
     t.powerTint = taken ? taken.color : null;
-    t.mat.color.set(taken ? taken.color : revealed ? '#49e58c' : LANE_COLORS[l]);
+    t.mat.color.set(taken ? taken.color : revealed ? '#22c96b' : LANE_COLORS[l]);
     t.mat.emissive.set(taken ? taken.color : revealed ? '#2bd07a' : LANE_COLORS[l]);
     t.mat.emissiveIntensity = taken ? 0.6 : revealed ? 0.5 : 0.1;
     t.badge.visible = !!hasPower;
@@ -792,24 +854,20 @@ function buildHouse(x, z){
 let houseNode = null;
 function buildHome(){
   const g = new THREE.Group();
-  g.add(island(HOME_R, HOME_Z, '#84b85f'));
-  houseNode = buildHouse(0, HOME_Z);
+  g.add(slabGround(FIELD_W, GATE_DEPTH, GATE_FRONT - GATE_DEPTH / 2, '#84b85f'));
+  g.add(slabGround(FIELD_W, BACK_DEPTH, BACK_FRONT - BACK_DEPTH / 2, '#84b85f'));
+
+  /* the gate field: trees out at both sides, the middle kept clear */
+  [[-12.5, -110, 1.1], [-17, -115, 1.2], [-23, -109.5, 1.2], [-31, -116, 1.3], [-40, -111, 1.3],
+   [12.5, -110, 1.1], [17, -115.5, 1.2], [23, -109.5, 1.2], [31, -116, 1.3], [40, -111, 1.3]]
+    .forEach(([x, z, s]) => g.add(pineTree(x, z, s)));
+  /* the house field: a forest behind and beside the three end spots */
+  [[-11, -140, 1.2], [11, -140, 1.2], [-15, -148, 1.3], [15, -148, 1.3], [-7.5, -155, 1.2], [0, -157, 1.25], [7.5, -155, 1.2],
+   [-21, -142, 1.3], [21, -142, 1.3], [-28, -150, 1.4], [28, -150, 1.4], [-36, -141, 1.35], [36, -141, 1.35], [-45, -152, 1.4], [45, -152, 1.4]]
+    .forEach(([x, z, s]) => g.add(pineTree(x, z, s)));
+
+  houseNode = buildHouse(0, HOUSE_Z);
   g.add(houseNode);
-
-  [[-6.4, 2.6, 1.15], [6.2, 3.2, 1.0], [-3.0, 5.6, 0.9], [4.8, 5.9, 0.85], [-7.6, -1.4, 0.95], [7.4, -1.2, 1.05]]
-    .forEach(([x, z, s]) => g.add(pineTree(x, HOME_Z + z, s)));
-
-  [-1.9, 1.9].forEach((dx) => {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.5, 8), mat('#6b5136', { rough: 0.95 }));
-    post.position.set(dx, 0.75, HOME_Z + 3.4);
-    g.add(post);
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.2, 12, 10),
-      new THREE.MeshStandardMaterial({ color: '#ffe9a8', emissive: new THREE.Color('#ffc04a'), emissiveIntensity: 1.1, roughness: 0.4 })
-    );
-    bulb.position.set(dx, 1.6, HOME_Z + 3.4);
-    g.add(bulb);
-  });
 
   scene.add(g);
   return g;
@@ -845,6 +903,19 @@ function resetWay(w){
   w.lanterns.forEach((l) => l.material.color.set(w.color));
   w.ring.material.color.set('#ffd75e');
   w.ring.material.opacity = 0.4;
+  if (w.slabs) w.slabs.forEach((sl) => {
+    const f = falling.findIndex((q) => q.group === sl.group);
+    if (f >= 0) falling.splice(f, 1);
+    sl.group.visible = true;
+    sl.group.position.set(0, 0, sl.z);
+    sl.group.rotation.set(0, 0, 0);
+  });
+  if (w.mist){
+    w.mist.visible = true;
+    w.mist.scale.setScalar(1);
+    w.mist.position.x = 0;
+    w.mist.children.forEach((c) => { c.material.opacity = 0.96; });
+  }
 }
 
 function buildWays(){
@@ -862,19 +933,68 @@ function buildWays(){
       g.add(s);
     });
 
-    /* the walk the winner takes: warm sand with a light strip that wakes up */
-    const path = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.16, 9.2), mat('#e2d0a8', { rough: 1 }));
-    path.position.set(0, 0.08, -4.8);
-    path.receiveShadow = true;
-    g.add(path);
+    /* the stone path across the sky: every slab carries the gate's colour */
+    const slabs = [];
+    const stone = mat('#e6dcc6', { rough: 0.92 });
+    const inlay = mat(hue, { rough: 0.5, emissive: hue, emissiveIntensity: 0.18 });
+    for (let k = 0; k < PATH_SLABS; k++){
+      const sg = new THREE.Group();
+      const z0 = -(SLAB_START + k * SLAB_PITCH);
+      sg.position.set(0, 0, z0);
+      const base = slab(2.5, 0.42, 1.9, 0.14, '#e6dcc6', { rough: 0.92 });
+      base.material = stone;
+      base.position.y = -0.21;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      sg.add(base);
+      const top = slab(1.7, 0.08, 1.3, 0.1, hue, {});
+      top.material = inlay;
+      top.position.y = 0.02;
+      sg.add(top);
+      const under = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.6, 6), mat('#9b9283', { rough: 1 }));
+      under.rotation.x = Math.PI;
+      under.position.y = -1.2;
+      sg.add(under);
+      if (k % 2 === 1){
+        [-1.35, 1.35].forEach((dx) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.0, 6), mat('#7a5a3a', { rough: 0.9 }));
+          post.position.set(dx, 0.5, 0);
+          sg.add(post);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshBasicMaterial({ color: hue }));
+          bulb.position.set(dx, 1.08, 0);
+          sg.add(bulb);
+        });
+      }
+      g.add(sg);
+      slabs.push({ group: sg, z: z0 });
+    }
 
-    const trailGeo = new THREE.BoxGeometry(1.8, 0.05, 8.6);
-    trailGeo.translate(0, 0, -4.3);
+    /* a fluffy mystery cloud where the path meets the house field: the house
+       could be hiding behind any of the three */
+    const mist = new THREE.Group();
+    mist.position.set(0, 2.4, HOUSE_Z - WAYS_Z + 0.5);
+    [[0, 0, 0, 7.2], [-2.2, -0.7, 0.6, 5], [2.3, -0.5, 0.4, 5.4], [0.4, 1.6, -0.4, 5.2], [-1.2, 1.1, 1.2, 4], [1.6, 1.0, 1.1, 4.2]]
+      .forEach(([dx, dy, dz, sc]) => {
+        const c = new THREE.Sprite(new THREE.SpriteMaterial({ map: BLOB_TEX, color: '#ffffff', transparent: true, opacity: 0.96, depthWrite: false }));
+        c.position.set(dx, dy, dz);
+        c.scale.set(sc, sc * 0.8, 1);
+        c.userData.base = c.scale.x;
+        mist.add(c);
+      });
+    const mistBadge = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('?', hue), transparent: true, depthWrite: false }));
+    mistBadge.scale.set(1.6, 1.6, 1);
+    mistBadge.position.set(0, 0.4, 2.2);
+    mist.add(mistBadge);
+    g.add(mist);
+
+    const pathLen = SLAB_START + (PATH_SLABS - 1) * SLAB_PITCH + 1.0;
+    const trailGeo = new THREE.BoxGeometry(1.4, 0.05, pathLen);
+    trailGeo.translate(0, 0, -pathLen / 2);
     const trail = new THREE.Mesh(
       trailGeo,
       new THREE.MeshBasicMaterial({ color: hue, transparent: true, opacity: 0, depthWrite: false })
     );
-    trail.position.set(0, 0.21, -0.9);
+    trail.position.set(0, 0.08, -0.6);
     trail.scale.z = 0.01;
     g.add(trail);
 
@@ -950,9 +1070,9 @@ function buildWays(){
     scene.add(g);
     /* only the gate answers a tap — never the light shaft or the walk */
     g.traverse((o) => {
-      if (o.isMesh && o !== trail && o !== column){ o.userData.way = i; wayHits.push(o); }
+      if (o.isMesh && o !== trail && o !== column && !o.isSprite){ o.userData.way = i; wayHits.push(o); }
     });
-    ways.push({ index: i, group: g, curtain, ring, badge, glow, lanterns, column, trail, color: hue, phase: 'idle', pickers: [] });
+    ways.push({ index: i, group: g, curtain, ring, badge, glow, lanterns, column, trail, slabs, mist, color: hue, phase: 'idle', pickers: [] });
   });
 }
 
@@ -962,30 +1082,27 @@ function buildWaysLawn(){
   const g = new THREE.Group();
   g.visible = false;
 
-  [[-10.0, -88.6, 1.0], [10.0, -88.6, 0.95], [-7.6, -93.2, 0.86], [7.6, -93.2, 0.9], [-3.0, -95.2, 0.78], [3.0, -95.2, 0.8]]
-    .forEach(([x, z, s]) => g.add(pineTree(x, z, s)));
-  [[-3.0, -79.0, 0.8], [3.0, -79.0, 0.8], [-3.2, -83.4, 0.95], [3.2, -83.4, 0.95], [-8.4, -81.2, 0.8], [8.4, -81.2, 0.8]]
-    .forEach(([x, z, s]) => g.add(bush(x, z, s)));
+  [[-9, -112.5, 1.0], [9, -112.5, 1.0], [-10.5, -117, 0.9], [10.5, -117, 0.9]].forEach(([x, z, sc]) => g.add(bush(x, z, sc)));
 
   const petalGeo = new THREE.SphereGeometry(0.12, 8, 6);
-  [[-3.0, -80.2], [3.0, -80.2], [-3.2, -85.4], [3.2, -85.4]].forEach(([cx, cz]) => {
+  [[-2.7, WAYS_Z + 0.6], [2.7, WAYS_Z + 0.6], [-8.2, WAYS_Z + 0.9], [8.2, WAYS_Z + 0.9]].forEach(([cx, cz]) => {
     for (let k = 0; k < 9; k++){
       const a = (k / 9) * Math.PI * 2;
-      const r = 0.55 + (k % 2) * 0.35;
+      const r = 0.45 + (k % 2) * 0.3;
       const m = new THREE.Mesh(petalGeo, mat(['#ff7aa8', '#ffd75e', '#8fe3ff', '#ffffff'][k % 4], { rough: 0.6 }));
       m.position.set(cx + Math.cos(a) * r, 0.16, cz + Math.sin(a) * r);
       g.add(m);
     }
   });
 
-  /* soft clouds under and behind the island, so the stage is not a void */
-  [[-12, -13, -70, 13], [10, -15, -74, 15], [-3, -17, -66, 16], [13, 4.5, -95, 8], [-13, 5.6, -96, 7]]
-    .forEach(([x, y, z, s]) => {
+  /* soft clouds down in the gap under the three paths */
+  [[-12, -8, -126, 14], [10, -10, -130, 16], [-2, -12, -124, 17], [15, -6.5, -133, 10], [-16, -7, -132, 10], [3, -6, -134, 9]]
+    .forEach(([x, y, z, sc]) => {
       const c = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: BLOB_TEX, color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false
+        map: BLOB_TEX, color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false
       }));
       c.position.set(x, y, z);
-      c.scale.set(s, s * 0.58, 1);
+      c.scale.set(sc, sc * 0.58, 1);
       g.add(c);
     });
 
@@ -1182,6 +1299,28 @@ function powerCardOff(){
 
 function setPhase(text){ $('#phase').textContent = text; }
 
+/* the one chip in the top middle: the name of whoever has to play right now */
+let turnShown = null;
+function whoseTurn(){
+  if (state.cutscene || state.phase === 'over' || state.phase === 'home') return null;
+  if (state.phase === 'bridge') return activePlayer();
+  if (state.phase === 'search') return state.chooser || (state.finale ? state.follow : null);
+  if (state.phase === 'ways') return state.waysPicker;
+  return null;
+}
+function updateTurnChip(){
+  const p = whoseTurn();
+  if (p === turnShown) return;
+  turnShown = p;
+  const chip = $('#turnChip');
+  if (!p){ chip.classList.remove('on'); return; }
+  $('#turnDot').style.background = p.tint;
+  $('#turnName').textContent = p.name;
+  chip.classList.remove('on');
+  void chip.offsetWidth;
+  chip.classList.add('on');
+}
+
 function renderCards(){
   $('#players').innerHTML = state.players.map((p, i) => {
     const on = state.turn === i && state.phase !== 'home' && state.phase !== 'over';
@@ -1199,7 +1338,7 @@ function renderPowers(){
   const p = activePlayer();
   if (!p || !state.players.length){ box.innerHTML = ''; return; }
   if (!p.powers.length){
-    box.innerHTML = '<span class="pw-empty">A RARE ⟲ TILE IS SOMEWHERE ON THE BRIDGE</span>';
+    box.innerHTML = '';
     return;
   }
   const usable = p.alive && !state.busy && !state.picking && state.phase === 'bridge';
@@ -1278,8 +1417,8 @@ function updateCamera(dt, elapsed){
       /* the last look: the winning way, its lit path and the house */
       const hx = WAYS_X[state.waysHouse] || 0;
       /* high enough to see the house over the roof of its gate */
-      camLook.set(hx * 0.55, 2.8, HOME_Z + 7);
-      camOffset.set(hx * 0.16, 11.6, 16.4);
+      camLook.set(hx * 0.6, 2.4, HOUSE_Z + 6);
+      camOffset.set(hx * 0.16, 8.8, 15.5);
     } else {
       /* frame all three gates on any screen shape, narrow phones included */
       const halfSpan = 7.5;
@@ -1288,6 +1427,15 @@ function updateCamera(dt, elapsed){
       camLook.set(0, 2.1, WAYS_Z - 2.6);
       camOffset.set(0, need * 0.78, need * 0.94);
     }
+  } else if (state.camMode === 'race'){
+    /* high behind the gates: the three paths, the gap and the house field */
+    const vFov = (camera.fov * Math.PI) / 180;
+    const need = clamp(9.5 / (Math.tan(vFov / 2) * aspect), 13, 34) / fit;
+    camLook.set(0, -0.5, (WAYS_Z + BACK_FRONT) / 2 - 1.5);
+    camOffset.set(0, need * 1.3, need * 0.78);
+  } else if (state.camMode === 'shuffle'){
+    camLook.set(0, 1.1, WAYS_Z + 4.6);
+    camOffset.set(0, 5.6, 11.5);
   } else if (state.camMode === 'home' || !p){
     const a = elapsed * 0.13;
     camLook.set(0, 3.0, -30);
@@ -1299,8 +1447,12 @@ function updateCamera(dt, elapsed){
     camOffset.set(0, 8.5, 12.5);
   } else if (state.camMode === 'boxes'){
     /* close on the chests, so the gold trim and the gem read on a big panel */
-    camLook.set(0, 0.9, CRATE_Z + 1.6);
-    camOffset.set(0, 5.6, 8.8);
+    camLook.set(0, 0.9, CRATE_Z - 1.2);
+    camOffset.set(0, 7.2, 12.2);
+  } else if (state.camMode === 'park'){
+    /* the plane on its pad, with the player climbing in */
+    camLook.set(PARK.x * 0.7, 1.1, PARK.z + 4.2);
+    camOffset.set(-2.6, 6.2, 11.5);
   } else if (state.camMode === 'search'){
     camLook.set(p.x * 0.4, 1.0, p.z - 3.6);
     camOffset.set(0, 8.2, 13.4);
@@ -1569,26 +1721,44 @@ function buildCrates(){
 }
 
 function buildPlanePad(){
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 0.16, 48), mat('#6f7a83', { rough: 0.95 }));
-  pad.position.set(0, 0.08, -41.5);
-  pad.receiveShadow = true;
-  scene.add(pad);
+  /* a short runway down the middle of the field, pointing at the house island */
+  const z0 = -40.6, z1 = FAR_FRONT - FAR_DEPTH + 0.3;
+  const len = z0 - z1, cz = (z0 + z1) / 2;
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.12, len), mat('#4b535c', { rough: 0.95 }));
+  strip.position.set(0, 0.06, cz);
+  strip.receiveShadow = true;
+  scene.add(strip);
+  const white = new THREE.MeshBasicMaterial({ color: '#f4f1e8' });
+  const yellow = new THREE.MeshBasicMaterial({ color: '#ffcf3d' });
+  for (let z = z0 - 2.4; z > z1 + 0.8; z -= 2.2){
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 1.2), white);
+    dash.position.set(0, 0.13, z);
+    scene.add(dash);
+  }
+  [-3.0, 3.0].forEach((x) => {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, len - 0.2), yellow);
+    edge.position.set(x, 0.13, cz);
+    scene.add(edge);
+    for (let z = z0 - 0.5; z > z1; z -= 2.6){
+      const light = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: '#7fd4ff' }));
+      light.position.set(x * 1.12, 0.2, z);
+      scene.add(light);
+    }
+  });
+  /* threshold stripes at the near end */
+  for (let i = 0; i < 6; i++){
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 1.4), white);
+    st.position.set(-2.2 + i * 0.88, 0.13, z0 - 0.9);
+    scene.add(st);
+  }
 
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(3.4, 3.75, 48),
-    new THREE.MeshBasicMaterial({ color: '#ffd75e', transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(0, 0.18, -41.5);
-  scene.add(ring);
-
-  /* windsock */
+  /* windsock beside the runway */
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 3.4, 8), mat('#d8d2c4', { rough: 0.9 }));
-  post.position.set(6.4, 1.7, -38.4);
+  post.position.set(6.4, 1.7, -44);
   scene.add(post);
   const sock = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.7, 10, 1, true), mat('#ff7a45', { rough: 0.8 }));
   sock.rotation.z = Math.PI / 2;
-  sock.position.set(7.4, 3.2, -38.4);
+  sock.position.set(7.4, 3.2, -44);
   scene.add(sock);
 }
 
@@ -1642,9 +1812,19 @@ function buildPlane(){
     new THREE.SphereGeometry(0.72, 14, 12),
     new THREE.MeshStandardMaterial({ color: '#2b4c6f', roughness: 0.15, metalness: 0.4, emissive: new THREE.Color('#1d3550'), emissiveIntensity: 0.3 })
   );
-  cockpit.scale.set(1, 0.8, 1.5);
-  cockpit.position.set(0, 0.52, -1.5);
+  /* a windscreen at the front and an open cabin behind it, so the riders show */
+  cockpit.scale.set(0.95, 0.7, 0.55);
+  cockpit.position.set(0, 0.7, -2.25);
   g.add(cockpit);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.1, 3.6), mat('#3a4a5c', { rough: 0.8 }));
+  cabin.position.set(0, 0.72, -0.05);
+  g.add(cabin);
+  const rimMat = mat('#e8553f', { rough: 0.5 });
+  [-0.72, 0.72].forEach((x) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 3.7), rimMat);
+    rail.position.set(x, 0.82, -0.05);
+    g.add(rail);
+  });
 
   const propGroup = new THREE.Group();
   propGroup.position.z = -4.15;
@@ -1678,6 +1858,36 @@ function buildPlane(){
 
   scene.add(g);
   return { group: g, prop: propGroup };
+}
+
+/* six seats in the open cabin, two by two, front row first */
+const SEATS = [[-0.36, -1.35], [0.36, -1.35], [-0.36, -0.1], [0.36, -0.1], [-0.36, 1.15], [0.36, 1.15]]
+  .map(([x, z]) => new THREE.Vector3(x, 0.3, z));
+const RIDER_SCALE = 0.56;
+/* heroes look down +z; riders turn round to look over the nose (-z in the plane) */
+const FACE_NOSE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+function seatWorld(i){
+  plane.group.updateMatrixWorld(true);
+  return plane.group.localToWorld(SEATS[clamp(i, 0, SEATS.length - 1)].clone());
+}
+/* a rider moves with the plane: kept in its seat every frame by tick() */
+function seat(p, i){
+  p.seat = i;
+  p.moving = false;
+  p.spin = false;
+  p.rig.root.visible = true;
+  p.rig.root.scale.setScalar(RIDER_SCALE);
+  p.marker.visible = false;
+  setHeroMode(p.rig, 'idle');
+}
+function unseat(p){
+  if (p.seat == null) return;
+  const at = seatWorld(p.seat);
+  p.seat = null;
+  p.rig.root.scale.setScalar(1);
+  p.rig.root.rotation.set(0, 0, 0);
+  p.rig.root.position.copy(at);
+  p.target.copy(at);
 }
 
 function buildEarth(){
@@ -1843,7 +2053,7 @@ async function heroSafe(p, tile){
   p.step = tile.col + 1;
   p.safeLane = tile.lane;
   tile.reveal = true;
-  tile.mat.color.set('#49e58c');
+  tile.mat.color.set('#22c96b');
   tile.mat.emissive.set('#2bd07a');
   tile.mat.emissiveIntensity = 0.8;
   ringPulse(tile.group.position, '#8dffbe');
@@ -2119,6 +2329,12 @@ async function clearCrates(){
 }
 
 /* ── the ranked finale ───────────────────────────────────── */
+/* the crew waits in a line on the left of the field while one player picks */
+function queueSpot(i){
+  return new THREE.Vector3(-2.9 - i * 1.45, 0, -32.6 + i * 0.4);
+}
+const CHOOSER_SPOT = new THREE.Vector3(0, 0, CRATE_Z + 4.4);
+
 async function startFinale(){
   if (state.finale) return;
   state.finale = true;
@@ -2138,57 +2354,77 @@ async function startFinale(){
 
   const ranked = rankList();
   if (!ranked.length){ showResult(null); return; }
-  banner('Every bridge is crossed — the planes are waiting!', 'info', 2600);
-  await sleep(820);
+
+  /* everybody steps off the bridge end and lines up on the field */
+  state.camMode = 'boxes';
+  state.follow = ranked[0];
+  await Promise.all(ranked.map((p, i) => {
+    p.rig.root.visible = true;
+    setHeroMode(p.rig, 'run');
+    p.yaw = Math.PI;
+    const spot = i === 0 ? new THREE.Vector3(-1.4, 0, -31.4) : queueSpot(i - 1);
+    return moveTo(p, spot, 700, 0.3).then(() => { setHeroMode(p.rig, 'idle'); p.yaw = 0; });
+  }));
+
+  await parkPlane();
+  banner('Every bridge is crossed — the plane is waiting!', 'info', 2400);
+  await sleep(700);
 
   for (let i = 0; i < ranked.length; i++){
     const p = ranked[i];
+    state.waiting = ranked.slice(i + 1);
     state.follow = p;
     if (boxesForRank(p.rank) === 0){
       await freePlane(p);
     } else {
       await boxRound(p, boxesForRank(p.rank));
     }
-    /* the camera eases back to the terrace for the next chooser */
     if (i < ranked.length - 1){
       state.cutscene = false;
       state.phase = 'search';
       state.camMode = 'boxes';
       state.follow = ranked[i + 1];
-      await sleep(700);
+      await sleep(500);
     }
   }
+  state.waiting = [];
   await finishFinale();
 }
 
-/* 1st place never gambles: a plane is already waiting on the terrace */
+/* the plane drops onto its pad on the right of the field and waits there */
+async function parkPlane(){
+  plane.group.visible = true;
+  plane.group.position.set(PARK.x, 0.62 + 9, PARK.z);
+  plane.group.rotation.set(0, 0, 0);
+  plane.group.scale.setScalar(1);
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(900));
+    const e = easeOut(k);
+    plane.group.position.y = 0.62 + 9 * (1 - e) + Math.sin(Math.PI * k) * 0.4;
+    plane.group.rotation.z = Math.sin(k * 9) * 0.06 * (1 - k);
+    await frame();
+    if (k >= 1) break;
+  }
+  plane.group.position.y = 0.62;
+  plane.group.rotation.z = 0;
+  makePuff(PARK.x, 0.3, PARK.z, 1.8);
+  ringPulse(PARK, '#ffd75e');
+}
+
+/* 1st place never gambles: the plane is already waiting on the field */
 async function freePlane(p){
   state.phase = 'plane';
   state.busy = true;
   state.chooser = null;
   setPhase(`#1 · ${p.name}`);
   clearPrompt();
-
-  const spot = new THREE.Vector3(0, 0, CRATE_Z + 4.8);
-  p.rig.root.visible = true;
-  p.shadow.visible = true;
-  p.tag.visible = true;
-  p.rig.root.position.copy(spot);
-  p.target.copy(spot);
-  p.rig.root.rotation.set(0, Math.PI, 0);
-  p.yaw = Math.PI;
-  setHeroMode(p.rig, 'idle');
-  state.camMode = 'boxes';
-  state.follow = p;
-  snapCamera();
-  await beamIn(p);
-
-  banner(`${p.name} is #1 — a plane waits, no box needed!`, 'good', 2800);
-  await sleep(760);
-  await boardPlane(p, new THREE.Vector3(0, 0.62, -41.5));
+  banner(`${p.name} crossed first — straight into the plane!`, 'good', 2600);
+  await sleep(500);
+  await boardPlane(p);
 }
 
-/* one ranked chooser: the boxes drop in, he taps one */
+/* one ranked chooser: the boxes drop in, they tap one */
 async function boxRound(p, n){
   state.phase = 'search';
   state.cutscene = false;
@@ -2199,67 +2435,183 @@ async function boxRound(p, n){
   state.follow = p;
   state.camMode = 'boxes';
 
-  const spot = new THREE.Vector3(0, 0, CRATE_Z + 4.4);
-  p.rig.root.visible = true;
-  p.shadow.visible = true;
-  p.tag.visible = true;
-  p.rig.root.position.copy(spot);
-  p.target.copy(spot);
-  p.rig.root.rotation.set(0, Math.PI, 0);
+  setHeroMode(p.rig, 'run');
+  p.yaw = Math.atan2(CHOOSER_SPOT.x - p.rig.root.position.x, CHOOSER_SPOT.z - p.rig.root.position.z);
+  await moveTo(p, CHOOSER_SPOT, 650, 0.3);
   p.yaw = Math.PI;
   setHeroMode(p.rig, 'idle');
-  snapCamera();
-  await beamIn(p);
 
   state.planeCrate = rndInt(n);
   await dealCrates(n);
-  await sleep(520);
+  await sleep(420);
 
   state.chooser = p;
   state.busy = false;
   setPrompt(`Tap one box — ${n} to choose from`);
-  banner(`${p.name} is #${p.rank} — ${n} boxes, one holds the plane`, 'info', 2400);
+  banner(`${p.name} — ${n} boxes, one holds a plane seat ✈`, 'info', 2400);
 
   /* the ranked order waits for this pick before the next player starts */
   await new Promise((resolve) => { state.pickDone = resolve; });
   state.pickDone = null;
 }
 
-/* the plane pops in, the champion boards and flies to the house island */
-async function boardPlane(p, from){
-  plane.group.visible = true;
-  plane.group.position.copy(from);
-  plane.group.scale.setScalar(0.02);
-  plane.group.rotation.set(0, Math.PI, 0);
+/* the player runs to the plane and hops up into the next free seat */
+async function boardPlane(p){
+  const i = state.arrivals.length;
+  state.arrivals.push(p);
+  state.camMode = 'park';
+  state.follow = p;
+  setHeroMode(p.rig, 'run');
+  const side = new THREE.Vector3(PARK.x - 1.9, 0, PARK.z + 2.7);
+  p.yaw = Math.atan2(side.x - p.rig.root.position.x, side.z - p.rig.root.position.z);
+  await moveTo(p, side, 900, 0.3);
 
+  /* the hop: up and into the cabin, shrinking to fit the seat */
+  const to = seatWorld(i);
+  const from = p.rig.root.position.clone();
+  p.moving = true;
   const t0 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / beat(700));
-    const e = 1 + 0.9 * Math.sin(Math.PI * k);
-    plane.group.scale.setScalar(0.02 + k * e * 0.98);
-    if (k >= 1) break;
+    const k = Math.min(1, (performance.now() - t0) / beat(520));
+    const e = easeInOut(k);
+    p.rig.root.position.set(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e + Math.sin(Math.PI * k) * 1.6, from.z + (to.z - from.z) * e);
+    p.rig.root.scale.setScalar(1 - (1 - RIDER_SCALE) * e);
     await frame();
+    if (k >= 1) break;
   }
-  plane.group.scale.setScalar(1);
-  sparkleBurst(from.x, 1.2, from.z, '#ffe9a8', 22, 2.4);
-  ringPulse(new THREE.Vector3(from.x, 0, from.z), '#ffd75e');
-  await sleep(520);
-
-  setHeroMode(p.rig, 'run');
-  p.yaw = Math.PI;
-  await moveTo(p, new THREE.Vector3(from.x + 1.9, 0, from.z + 1.5), 820, 0.35);
-  makePuff(p.rig.root.position.x, 0.4, p.rig.root.position.z, 0.9);
-  p.rig.root.visible = false;
-  p.shadow.visible = false;
-  p.tag.visible = false;
-  p.marker.visible = false;
-  if (!state.arrivals.includes(p)) state.arrivals.push(p);
-
-  await flyVillage(from);
-  plane.group.visible = false;
+  seat(p, i);
+  setHeroMode(p.rig, 'cheer');
+  sparkleBurst(to.x, to.y + 0.8, to.z, p.tint, 16, 1.4);
+  ringPulse(PARK, p.tint);
+  banner(`${p.name} is in the plane! ✈`, 'good', 1800);
+  await sleep(900);
+  setHeroMode(p.rig, 'idle');
 }
 
-/* after the last rank: the house round, or a lone pilot to Earth */
+/* a wrong box: the others run up and push the player right off the field */
+async function pushOff(loser){
+  state.busy = true;
+  state.chooser = null;
+  clearPrompt();
+  loser.out = true;
+  loser.marker.visible = false;
+  const riders = state.arrivals.slice();
+  const fromPlane = !(state.waiting && state.waiting.length);
+  const pushers = (fromPlane ? riders : state.waiting).slice(0, 3);
+
+  /* the camera swings out to the side so the edge of the field is in view */
+  state.cutscene = true;
+  state.camMode = 'still';
+  const L = loser.rig.root.position.clone();
+  const edge = new THREE.Vector3(7.8, 0, FAR_FRONT + 0.2);
+  const dir = new THREE.Vector3(edge.x - L.x, 0, edge.z - L.z).normalize();
+  const side = new THREE.Vector3(-dir.z, 0, dir.x);
+  /* right behind the pushers, looking the way the loser will fly: over the edge */
+  const camAt = L.clone().addScaledVector(dir, -7.2).add(new THREE.Vector3(0, 3.6, 0));
+  const lookAt = edge.clone().add(new THREE.Vector3(0, -0.6, 0));
+  const glide = (async () => {
+    const t0 = performance.now();
+    const c0 = camera.position.clone(), l0 = lookCur.clone();
+    while (true){
+      const k = Math.min(1, (performance.now() - t0) / beat(700));
+      const e = easeInOut(k);
+      camera.position.lerpVectors(c0, camAt, e);
+      lookCur.lerpVectors(l0, lookAt, e);
+      camera.lookAt(lookCur);
+      await frame();
+      if (k >= 1) break;
+    }
+  })();
+
+  setHeroMode(loser.rig, 'hit');
+  banner(`${loser.name} — empty box! Push them off! 💨`, 'bad', 2200);
+
+  /* riders jump down from the plane to do the pushing */
+  if (fromPlane){
+    pushers.forEach((q) => { unseat(q); q.rig.root.position.y = 0.6; });
+  }
+  /* everyone runs up behind the loser, shoulder to shoulder */
+  const spots = pushers.map((q, k) => L.clone()
+    .addScaledVector(dir, -1.25)
+    .addScaledVector(side, (k - (pushers.length - 1) / 2) * 0.95));
+  const face = Math.atan2(dir.x, dir.z);
+  await Promise.all([glide].concat(pushers.map((q, k) => {
+    setHeroMode(q.rig, 'run');
+    q.yaw = Math.atan2(spots[k].x - q.rig.root.position.x, spots[k].z - q.rig.root.position.z);
+    return moveTo(q, spots[k], 850, 0.25).then(() => { q.yaw = face; setHeroMode(q.rig, 'idle'); });
+  })));
+  loser.yaw = face + Math.PI;
+  await sleep(380);
+
+  /* wind up … and SHOVE */
+  await Promise.all(pushers.map((q, k) => moveTo(q, spots[k].clone().addScaledVector(dir, -0.45), 200, 0)));
+  pushers.forEach((q) => setHeroMode(q.rig, 'cheer'));
+  await Promise.all(pushers.map((q, k) => moveTo(q, spots[k].clone().addScaledVector(dir, 0.55), 140, 0)));
+  makePuff(L.x - dir.x * 0.6, 0.9, L.z - dir.z * 0.6, 0.45);
+  sparkleBurst(L.x, 1.2, L.z, '#ffe27a', 14, 1.8);
+
+  /* the loser sails over the edge, tumbling, and drops away into the sky */
+  loser.spin = true;
+  loser.moving = true;
+  const root = loser.rig.root;
+  let t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(620));
+    root.position.set(L.x + (edge.x - L.x) * k, Math.sin(Math.PI * k) * 2.4 + 0.2 * k, L.z + (edge.z - L.z) * k);
+    root.rotation.set(-k * 1.4, face + Math.PI, k * 1.1);
+    await frame();
+    if (k >= 1) break;
+  }
+  const vx = dir.x * 7, vz = dir.z * 7;
+  let vy = 2.5, last = performance.now();
+  t0 = last;
+  while (performance.now() - t0 < beat(1500)){
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    vy -= 22 * dt;
+    root.position.x += vx * dt * 0.6;
+    root.position.z += vz * dt * 0.6;
+    root.position.y += vy * dt;
+    root.rotation.x -= dt * 5;
+    root.rotation.z += dt * 3.5;
+    lookCur.lerp(new THREE.Vector3(root.position.x, Math.max(-7, root.position.y * 0.6), root.position.z), 0.08);
+    camera.lookAt(lookCur);
+    await frame();
+  }
+  makePuff(root.position.x, root.position.y, root.position.z, 1.4);
+  root.visible = false;
+  loser.shadow.visible = false;
+  loser.tag.visible = false;
+  loser.spin = false;
+  loser.moving = false;
+  root.rotation.set(0, 0, 0);
+  banner(`${loser.name} is out of the race!`, 'bad', 1800);
+
+  /* the pushers cheer, then go back: riders to their seats, the rest to the line */
+  await sleep(600);
+  pushers.forEach((q) => setHeroMode(q.rig, 'idle'));
+  state.cutscene = false;
+  state.camMode = 'boxes';
+  if (fromPlane){
+    await Promise.all(pushers.map(async (q) => {
+      setHeroMode(q.rig, 'run');
+      await moveTo(q, new THREE.Vector3(PARK.x - 1.9, 0, PARK.z + 2.7), 800, 0.3);
+      const to = seatWorld(riders.indexOf(q));
+      await moveTo(q, to, 380, 1.4);
+      seat(q, riders.indexOf(q));
+    }));
+  } else {
+    await Promise.all(pushers.map((q) => {
+      const i = state.waiting.indexOf(q);
+      setHeroMode(q.rig, 'run');
+      return moveTo(q, queueSpot(i), 750, 0.25).then(() => { q.yaw = 0; setHeroMode(q.rig, 'idle'); });
+    }));
+  }
+  await sleep(200);
+}
+
+/* after the last rank: the house round, or a lone pilot wins */
 async function finishFinale(){
   const arrivals = state.arrivals.slice();
   if (!arrivals.length){ showResult(null); return; }
@@ -2267,6 +2619,9 @@ async function finishFinale(){
   if (arrivals.length > 1){
     state.houseCast = arrivals.slice();
     state.busy = true;
+    banner(`${arrivals.length} in the plane — off to the house island!`, 'good', 2400);
+    await sleep(900);
+    await flyVillage(new THREE.Vector3(PARK.x, 0.62, PARK.z));
     await villageStage();
     return;
   }
@@ -2275,13 +2630,9 @@ async function finishFinale(){
   endKind = 'solo';
   state.phase = 'plane';
   setPhase('TO EARTH');
-  banner('Nobody else found the plane — the #1 flies to Earth!', 'good', 2800);
-  await sleep(760);
-  plane.group.visible = true;
-  plane.group.position.set(0, 0.62, -41.5);
-  plane.group.rotation.set(0, Math.PI, 0);
-  plane.group.scale.setScalar(1);
-  await flyHome(p, new THREE.Vector3(0, 0.62, -41.5));
+  banner(`Only ${p.name} is in the plane — ${p.name} wins!`, 'good', 2800);
+  await sleep(900);
+  await flyHome(p, new THREE.Vector3(PARK.x, 0.62, PARK.z));
   state.cutscene = false;
   showResult([p]);
 }
@@ -2488,7 +2839,7 @@ async function openCrate(p, crate){
   const right = crate.index === state.planeCrate;
 
   if (right){
-    crate.badge.material.map = iconTexture('★', '#ffd75e');
+    crate.badge.material.map = iconTexture('✈', '#ff9d2e');
     crate.badge.material.needsUpdate = true;
     crate.badge.visible = true;
     crate.ring.material.color.set('#ffd75e');
@@ -2505,9 +2856,8 @@ async function openCrate(p, crate){
     sparkleBurst(crate.group.position.x, 1.7, crate.group.position.z, '#ffe9a8', 26, 2.2);
     setHeroMode(p.rig, 'cheer');
     await sleep(940);
-    const from = new THREE.Vector3(crate.group.position.x, 0.62, crate.group.position.z);
     await clearCrates();
-    await boardPlane(p, from);
+    await boardPlane(p);
     state.busy = false;
     if (state.pickDone) state.pickDone();
     return;
@@ -2528,10 +2878,11 @@ async function openCrate(p, crate){
     crate.halo.material.color.set('#c9d2dc');
     crate.halo.material.opacity = 0.14;
   }
-  banner(`${p.name} — an empty box`, 'bad', 1800);
-  makePuff(crate.group.position.x, 0.5, crate.group.position.z, 1.0);
-  await sleep(780);
+  makePuff(crate.group.position.x, 0.5, crate.group.position.z, 0.5);
+  setHeroMode(p.rig, 'hit');
+  await sleep(700);
   await clearCrates();
+  await pushOff(p);
   state.busy = false;
   if (state.pickDone) state.pickDone();
 }
@@ -2582,15 +2933,16 @@ async function flyVillage(from){
   const land = new THREE.Vector3(0, 0.62, WAYS_Z + 6.4);
   const curve = new THREE.CatmullRomCurve3([
     from.clone(),
-    new THREE.Vector3(from.x * 0.6, from.y + 2.4, from.z - 6),
-    new THREE.Vector3(0, 9, -56),
-    new THREE.Vector3(0, 12, HOME_Z + 34),
-    new THREE.Vector3(0, 6, HOME_Z + 20),
+    new THREE.Vector3(from.x, from.y + 0.4, from.z - 7),
+    new THREE.Vector3(0, 6, -60),
+    new THREE.Vector3(0, 15, -76),
+    new THREE.Vector3(0, 13, -92),
+    new THREE.Vector3(0, 6, land.z + 12),
     land
   ]);
 
   const t0 = performance.now();
-  const dur = beat(3200);
+  const dur = beat(4400);
   while (true){
     const k = Math.min(1, (performance.now() - t0) / dur);
     const e = easeInOut(k);
@@ -2613,11 +2965,23 @@ async function flyVillage(from){
   }
 
   plane.group.position.copy(land);
-  plane.group.rotation.set(0, Math.PI, 0);
+  plane.group.rotation.set(0, 0, 0);
   makePuff(land.x, land.y + 0.4, land.z, 1.8);
   sparkleBurst(land.x, land.y + 1.4, land.z, '#ffe9a8', 18, 2);
   banner('The house island!', 'good', 2000);
   await sleep(600);
+
+  /* everyone hops down from the cabin onto the grass beside the nose */
+  const riders = state.players.filter((p) => p.seat != null);
+  riders.forEach((p, i) => {
+    unseat(p);
+    const sideX = (i % 2 ? 1 : -1) * (1.6 + Math.floor(i / 2) * 1.45);
+    const spot = new THREE.Vector3(land.x + sideX, 0, land.z + 2.6);
+    setHeroMode(p.rig, 'cheer');
+    moveTo(p, spot, 520, 1.3).then(() => makePuff(spot.x, 0.25, spot.z, 0.3));
+    p.yaw = 0;
+  });
+  await sleep(700);
 
   /* the crew hops out and the plane taxis off the lawn so it doesn't sit in
      front of the three ways */
@@ -2640,7 +3004,14 @@ async function flyVillage(from){
 }
 
 /* everyone is on the lawn: each hero picks one of the three ways */
+function sunOver(z){
+  sun.position.set(34, 46, z + 56);
+  sun.target.position.set(0, 0, z);
+  sun.target.updateMatrixWorld();
+}
+
 async function villageStage(){
+  sunOver(HOME_Z);
   state.phase = 'ways';
   state.busy = true;
   state.cutscene = false;
@@ -2653,7 +3024,7 @@ async function villageStage(){
   state.houseCast = cast;
   if (houseNode){
     houseNode.visible = false;
-    houseNode.position.set(0, 0, HOME_Z);
+    houseNode.position.set(0, 0, HOUSE_Z);
     houseNode.scale.setScalar(1);
   }
   ways.forEach((w) => {
@@ -2682,11 +3053,12 @@ async function villageStage(){
     p.shadow.visible = true;
     p.tag.visible = true;
     p.marker.visible = false;
-    setHeroMode(p.rig, 'idle');
-    p.rig.root.position.set((i - (n - 1) / 2) * 2.9, 0, WAYS_Z + 3.4);
-    p.rig.root.rotation.set(0, Math.PI, 0);
-    p.target.copy(p.rig.root.position);
     p.wayPick = null;
+    /* they walk up from the plane to a line in front of the three gates */
+    setHeroMode(p.rig, 'run');
+    p.yaw = Math.PI;
+    moveTo(p, new THREE.Vector3((i - (n - 1) / 2) * 2.9, 0, WAYS_Z + 3.4), 900, 0.25)
+      .then(() => { setHeroMode(p.rig, 'idle'); p.yaw = Math.PI; });
   });
 
   const t0 = performance.now();
@@ -2696,7 +3068,7 @@ async function villageStage(){
     await frame();
     if (k >= 1) break;
   }
-  makePuff(0, 0.4, WAYS_Z + 4, 1.5);
+  makePuff(0, 0.4, WAYS_Z + 4, 0.6);
   await sleep(650);
   nextWayTurn();
 }
@@ -2705,7 +3077,7 @@ function nextWayTurn(){
   const cast = state.houseCast || state.players;
   const pending = cast.filter((p) => p.wayPick == null);
   if (!pending.length){
-    revealHouse();
+    raceStage();
     return;
   }
   const p = pending[0];
@@ -2732,7 +3104,9 @@ async function chooseWay(way){
   /* the hero walks up under the arch */
   setHeroMode(p.rig, 'run');
   p.yaw = Math.PI;
-  await moveTo(p, new THREE.Vector3(way.group.position.x, 0, WAYS_Z + 2.7), 620, 0.3);
+  const slot = way.pickers.length - 1;
+  const gx = [0, -0.8, 0.8, -0.4, 0.4, 0][slot % 6], gz = slot >= 3 ? 0.9 : 0;
+  await moveTo(p, new THREE.Vector3(way.group.position.x + gx, 0, WAYS_Z + 2.7 + gz), 620, 0.3);
 
   /* the silk shivers open and closes again in the hero's colour */
   way.phase = 'pick';
@@ -2778,116 +3152,120 @@ function dealHouseWays(){
   state.houseBag = bag;
 }
 
-/* The house always lands on a way somebody picked, so every round has a winner. */
-function chooseHouseWay(cast){
-  const picked = [...new Set(cast.filter((p) => p.wayPick != null).map((p) => p.wayPick))];
-  const pool = picked.length ? picked : [0, 1, 2];
+/* The house hides behind one of the three ways at random — it may be a way
+   nobody picked, and then the lucky shuffle decides the winner. */
+function chooseHouseWay(){
   if (!state.houseBag || !state.houseBag.length) dealHouseWays();
-
-  /* take the next way from the shuffled bag that somebody picked */
-  const bag = state.houseBag.slice();
-  let way = null;
-  let fromBag = -1;
-  for (let k = 0; k < bag.length; k++){
-    if (pool.includes(bag[k]) && bag[k] !== state.lastHouseWay){ way = bag[k]; fromBag = k; break; }
-  }
-  if (way == null){
-    const options = pool.filter((w) => w !== state.lastHouseWay);
-    const list = options.length ? options : pool;
-    way = list[rndInt(list.length)];
-  } else {
-    bag.splice(fromBag, 1);
-  }
-  state.houseBag = bag;
+  let k = state.houseBag.findIndex((w) => w !== state.lastHouseWay);
+  if (k < 0) k = 0;
+  const way = state.houseBag.splice(k, 1)[0];
   if (!state.houseBag.length) dealHouseWays();
   state.lastHouseWay = way;
   return way;
 }
 
-async function revealHouse(){
-  state.busy = true;
-  state.phase = 'reveal';
-  state.cutscene = false;
-  setPhase('THE HOUSE!');
-  clearPrompt();
-  state.camMode = 'ways';
-  state.waysHouse = null;
-
-  // the house always ends up behind a way somebody actually picked, so the
-  // last round always has a winner (and shared ways give shared winners)
-  const cast = state.houseCast || state.players;
-  state.houseWay = chooseHouseWay(cast);
-  const winners = cast.filter((p) => p.wayPick === state.houseWay);
-  const win = ways[state.houseWay] || ways[0];
-  banner('Every way opens…', 'info', 1500);
-  await sleep(430);
-
-  /* the three silks lift together, a wave from the left */
+/* a little grey rain cloud over a way that leads nowhere */
+async function rainCloud(x, y, z){
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const cloudMat = new THREE.MeshStandardMaterial({ color: '#8d99a8', roughness: 1, transparent: true, opacity: 0 });
+  [[0, 0, 0, 0.9], [-0.85, -0.15, 0.1, 0.65], [0.85, -0.12, 0, 0.7], [0.3, 0.38, -0.1, 0.62]].forEach(([dx, dy, dz, r]) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), cloudMat);
+    b.position.set(dx, dy, dz);
+    g.add(b);
+  });
+  const dropMat = new THREE.MeshBasicMaterial({ color: '#7fc8ff', transparent: true, opacity: 0 });
+  const drops = [];
+  for (let i = 0; i < 14; i++){
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 5), dropMat);
+    d.position.set(rand(-1.2, 1.2), rand(-3.2, -0.4), rand(-0.4, 0.4));
+    g.add(d);
+    drops.push(d);
+  }
+  scene.add(g);
   const t0 = performance.now();
+  let last = t0;
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / beat(900));
-    ways.forEach((w, i) => {
-      const kk = easeInOut(clamp((k - i * 0.1) / 0.76, 0, 1));
-      w.phase = 'open';
-      w.curtain.scale.y = 1 - kk;
-      w.curtain.position.y = 2.05 + kk * 2.06;
-      w.column.visible = true;
-      w.column.material.opacity = 0.09 * Math.sin(Math.PI * Math.min(1, kk * 1.25));
-      w.glow.material.opacity = 0.3 + 0.3 * Math.sin(Math.PI * kk);
+    const now = performance.now();
+    const k = Math.min(1, (now - t0) / beat(2200));
+    const dt = (now - last) / 1000;
+    last = now;
+    const fade = Math.min(1, k * 6) * Math.min(1, (1 - k) * 5);
+    cloudMat.opacity = 0.95 * fade;
+    dropMat.opacity = 0.85 * fade;
+    drops.forEach((d) => {
+      d.position.y -= dt * 7;
+      if (d.position.y < -3.4) d.position.y = -0.4;
     });
     await frame();
     if (k >= 1) break;
   }
-  ways.forEach((w) => { w.curtain.material.opacity = 0; w.column.material.opacity = 0.03; w.column.visible = false; });
+  scene.remove(g);
+  g.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+  cloudMat.dispose();
+  dropMat.dispose();
+}
 
-  /* the light runs along the three ways and settles on the one way home */
-  banner('One of the ways leads to the house…', 'info', 1400);
-  await sleep(240);
-  for (const w of ways){
-    const lit = w === win;
-    w.lanterns.forEach((l) => l.material.color.set(lit ? '#fff4c2' : '#8b96a6'));
-    if (lit){
-      w.phase = 'pick';
-      w.column.visible = true;
-      w.column.material.color.set('#ffe9a8');
-      w.column.material.opacity = 0.14;
-      w.glow.material.color.set('#ffe9a8');
-      w.glow.material.opacity = 0.62;
-      w.ring.material.color.set('#ffe9a8');
-      w.ring.material.opacity = 0.8;
-      ringPulse(new THREE.Vector3(w.group.position.x, 0.12, w.group.position.z), '#ffe9a8');
-      sparkleBurst(w.group.position.x, 2.4, w.group.position.z, '#ffe9a8', 20, 2.1);
-    } else {
-      w.phase = 'dim';
-      w.column.visible = false;
-      w.column.material.opacity = 0;
-      w.glow.material.color.set('#9aa6b4');
-      w.glow.material.opacity = 0.12;
-      w.ring.material.color.set('#8a94a3');
-      w.ring.material.opacity = 0.14;
-      w.badge.visible = false;
-    }
-    await sleep(240);
+/* bursts of coloured sparks high in the sky */
+async function fireworks(x, y, z, bursts = 5){
+  const colors = ['#ff5fa2', '#ffd23d', '#5ec8ff', '#8ce6a0', '#b79bff', '#ff9f1c'];
+  for (let i = 0; i < bursts; i++){
+    const bx = x + rand(-4.5, 4.5), by = y + rand(-0.6, 2.4), bz = z + rand(-1.5, 1.5);
+    sparkleBurst(bx, by, bz, colors[i % colors.length], 26, 3.4);
+    sparkleBurst(bx, by, bz, '#ffffff', 8, 1.6);
+    ringPulse(new THREE.Vector3(bx, 0.1, bz), colors[i % colors.length]);
+    await sleep(230);
   }
+}
 
-  /* the house climbs up behind the winning arch, then settles with a light */
+const tween = async (ms, fn) => {
+  const t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(ms));
+    fn(k);
+    await frame();
+    if (k >= 1) break;
+  }
+};
+
+/* the end of a wrong path: the slabs past the break shake and drop into the sky */
+async function crumblePath(w){
+  if (w.crumbled) return;
+  w.crumbled = true;
+  const gone = w.slabs.slice(PATH_BREAK);
+  await tween(260, (k) => gone.forEach((sl, i) => { sl.group.position.x = Math.sin(k * 40 + i) * 0.08 * (1 - k); }));
+  for (const sl of gone){
+    sl.group.position.x = 0;
+    falling.push({ group: sl.group, vy: -0.6, spin: new THREE.Vector3(rand(-1.6, 1.6), rand(-1, 1), rand(-1.6, 1.6)) });
+    const wp = w.group.position;
+    makePuff(wp.x, -0.2, wp.z + sl.z, 0.45);
+    sparkleBurst(wp.x, 0, wp.z + sl.z, '#d9c9a3', 5, 0.8);
+    await sleep(70);
+  }
+}
+
+/* the cloud at the end of the right path bursts and the house pops up behind it */
+async function raiseHouse(win){
+  state.houseUp = true;
+  const hx = win.group.position.x;
+  const mist = win.mist;
+  tween(520, (k) => {
+    mist.scale.setScalar(1 + k * 1.4);
+    mist.children.forEach((c) => { c.material.opacity = 0.96 * (1 - k); });
+  }).then(() => { mist.visible = false; });
+
+  win.trail.visible = true;
+  win.trail.material.color.set('#ffe9a8');
   const lamp = houseNode && houseNode.userData.lamp;
   const halo = houseNode && houseNode.userData.halo;
   if (houseNode){
     houseNode.visible = true;
-    houseNode.position.set(win.group.position.x, -4.2, HOME_Z);
+    houseNode.position.set(hx, -4.2, HOUSE_Z);
     houseNode.scale.setScalar(0.02);
-    if (lamp) lamp.intensity = 0;
-    if (halo) halo.material.opacity = 0;
   }
-  win.trail.visible = true;
-  win.trail.material.color.set('#ffe9a8');
-  const t1 = performance.now();
-  while (true){
-    const k = Math.min(1, (performance.now() - t1) / beat(1150));
-    /* a small overshoot, so the house lands with a soft bounce */
-    const e = k < 1 ? 1 - Math.pow(1 - k, 3) : 1;
-    const pop = 1 + Math.sin(Math.PI * Math.min(1, k * 1.12)) * 0.07;
+  await tween(1050, (k) => {
+    const e = 1 - Math.pow(1 - k, 3);
+    const pop = 1 + Math.sin(Math.PI * Math.min(1, k * 1.12)) * 0.08;
     if (houseNode){
       houseNode.scale.setScalar((0.02 + e * 0.98) * pop);
       houseNode.position.y = -4.2 * (1 - e);
@@ -2895,45 +3273,235 @@ async function revealHouse(){
       if (lamp) lamp.intensity = 2.4 * e;
     }
     win.trail.scale.z = 0.01 + e * 0.99;
-    win.trail.material.opacity = 0.42 * e;
+    win.trail.material.opacity = 0.5 * e;
+  });
+  if (houseNode){ houseNode.scale.setScalar(1); houseNode.position.y = 0; }
+  makePuff(hx, 1.0, HOUSE_Z + 4, 1.6);
+  sparkleBurst(hx, 3.4, HOUSE_Z + 3.5, '#ffe9a8', 28, 2.9);
+  fireworks(hx, 10, HOUSE_Z, 6);
+}
+
+/* an empty end spot: its cloud just drifts away */
+function mistAway(w){
+  if (!w.mist.visible) return;
+  const x0 = w.mist.position.x;
+  tween(1100, (k) => {
+    w.mist.position.x = x0 + k * 7 * (w.index === 0 ? -1 : 1);
+    w.mist.children.forEach((c) => { c.material.opacity = 0.96 * (1 - k); });
+  }).then(() => { w.mist.visible = false; });
+}
+
+/* one runner, flat out down the path they chose */
+async function runPath(p, way, race){
+  const wx = way.group.position.x;
+  const lane = way.pickers.indexOf(p);
+  const off = (lane - (way.pickers.length - 1) / 2) * 0.72;
+  const right = way.index === state.houseWay;
+  const breakZ = WAYS_Z + way.slabs[PATH_BREAK].z + 0.95;
+  const pts = [p.rig.root.position.clone(), new THREE.Vector3(wx + off, 0, WAYS_Z - 0.6)];
+  pts.push(right ? new THREE.Vector3(wx + off, 0, BACK_FRONT - 0.6) : new THREE.Vector3(wx + off, 0, breakZ - 0.7));
+  const segs = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++){ const d = pts[i].distanceTo(pts[i - 1]); segs.push(d); total += d; }
+
+  const speed = 8.2 * rand(0.84, 1.16) / PACE;
+  setHeroMode(p.rig, 'run');
+  p.yaw = Math.PI;
+  p.moving = true;
+  let dist = 0, last = performance.now();
+  while (dist < total){
+    const now = performance.now();
+    dist = Math.min(total, dist + speed * Math.min(0.05, (now - last) / 1000));
+    last = now;
+    let d = dist, i = 0;
+    while (i < segs.length - 1 && d > segs[i]){ d -= segs[i]; i++; }
+    const at = pts[i].clone().lerp(pts[i + 1], segs[i] ? d / segs[i] : 1);
+    at.y = Math.abs(Math.sin(dist * 2.2)) * 0.12;
+    p.rig.root.position.copy(at);
+    if (!right && at.z < breakZ + 4.2) crumblePath(way);
     await frame();
-    if (k >= 1) break;
   }
-  if (houseNode){
-    houseNode.scale.setScalar(1);
-    houseNode.position.y = 0;
-    if (halo) halo.material.opacity = 0.5;
-    if (lamp) lamp.intensity = 2.4;
+  p.moving = false;
+
+  if (right){
+    p.rig.root.position.y = 0;
+    p.target.copy(p.rig.root.position);
+    if (!race.winner){
+      race.winner = p;
+      setHeroMode(p.rig, 'cheer');
+      banner(`${p.name} found the house first! 🏠`, 'good', 2400);
+      race.house = raiseHouse(way);
+    } else {
+      setHeroMode(p.rig, 'idle');
+      banner(`${p.name} made it too — but ${race.winner.name} was first!`, 'info', 2000);
+    }
+    return;
   }
-  win.trail.scale.z = 1;
-  win.trail.material.opacity = 0.42;
-  /* the shaft did its job: it fades so nothing washes out the house */
-  win.column.visible = false;
-  win.column.material.opacity = 0;
-  makePuff(win.group.position.x, 1.0, HOME_Z + 4, 2.2);
-  sparkleBurst(win.group.position.x, 3.4, HOME_Z + 3.5, '#ffe9a8', 28, 2.9);
-  ringPulse(new THREE.Vector3(win.group.position.x, 0.12, HOME_Z + 3.2), '#ffe9a8');
 
-  /* the last look is the lit way and the house */
-  state.waysHouse = state.houseWay;
-  ways.forEach((w) => { w.badge.visible = false; });
-  winners.forEach((w) => setHeroMode(w.rig, 'cheer'));
-  banner(`The ${WAY_NAMES[state.houseWay]} way leads home!`, 'good', 1700);
-  await sleep(950);
+  /* the path ran out: one step into thin air … and down */
+  setHeroMode(p.rig, 'hit');
+  banner(`${p.name} — the path broke! 😱`, 'bad', 1800);
+  p.spin = true;
+  const root = p.rig.root;
+  let vy = 1.6, vz = -speed * 0.6;
+  last = performance.now();
+  const t0 = last;
+  while (performance.now() - t0 < beat(1300)){
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    vy -= 20 * dt;
+    root.position.y += vy * dt;
+    root.position.z += vz * dt;
+    root.rotation.x -= dt * 4.5;
+    root.rotation.z += dt * 2.5;
+    await frame();
+  }
+  makePuff(root.position.x, root.position.y, root.position.z, 0.9);
+  root.visible = false;
+  root.rotation.set(0, 0, 0);
+  p.spin = false;
+  p.fell = true;
+}
 
-  /* the winners walk up to the arch with the house above it */
-  await Promise.all(winners.map((w, i) => {
-    setHeroMode(w.rig, 'run');
-    w.yaw = Math.PI;
-    return moveTo(w, new THREE.Vector3(
-      win.group.position.x + (i - (winners.length - 1) / 2) * 1.3, 0, WAYS_Z + 0.9
-    ), 900, 0.3);
+/* every hero has picked a door: the gates open and everybody runs at once */
+async function raceStage(){
+  state.busy = true;
+  state.phase = 'reveal';
+  state.cutscene = false;
+  state.waysPicker = null;
+  setPhase('THE RACE');
+  clearPrompt();
+  const cast = state.houseCast || state.players;
+  state.houseWay = chooseHouseWay();
+  state.houseUp = false;
+  const win = ways[state.houseWay];
+  cast.forEach((q) => { q.marker.visible = false; q.fell = false; setHeroMode(q.rig, 'idle'); });
+  ways.forEach((w) => { w.crumbled = false; w.badge.visible = false; });
+  if (houseNode) houseNode.visible = false;
+  state.waysHouse = null;
+  state.camMode = 'race';
+
+  banner('Everybody has a door — ready?', 'info', 1100);
+  await sleep(900);
+  for (const n of ['3', '2', '1']){
+    banner(n, 'info', 420);
+    await sleep(540);
+  }
+  banner('GO! 🏃', 'good', 900);
+
+  /* all three silks fly up together */
+  tween(560, (k) => ways.forEach((w) => {
+    const e = easeInOut(k);
+    w.curtain.scale.y = 1 - e;
+    w.curtain.position.y = 2.05 + e * 2.06;
+  })).then(() => ways.forEach((w) => { w.curtain.material.opacity = 0; }));
+  await sleep(160);
+
+  const race = { winner: null, house: null };
+  await Promise.all(cast.map((p) => runPath(p, ways[p.wayPick] || ways[0], race)));
+  if (race.house) await race.house;
+
+  ways.forEach((w) => { if (w !== win) mistAway(w); });
+  ways.forEach((w) => {
+    if (w !== win && w.pickers.length) rainCloud(w.group.position.x, 4.2, WAYS_Z + w.slabs[PATH_BREAK - 1].z);
+  });
+
+  if (race.winner){
+    const w = race.winner;
+    state.waysHouse = state.houseWay;
+    state.camMode = 'ways';
+    state.follow = w;
+    await sleep(700);
+    setHeroMode(w.rig, 'cheer');
+    w.yaw = 0;
+    const lamp = houseNode && houseNode.userData.lamp;
+    if (lamp) lamp.intensity = 4.2;
+    ringPulse(w.rig.root.position, '#ffe9a8');
+    await fireworks(win.group.position.x, 9, HOUSE_Z + 1, 5);
+    await sleep(500);
+    endKind = 'house';
+    showResult([w]);
+    return;
+  }
+
+  /* nobody chose the right door: show where the house was, then shuffle */
+  banner(`The house was behind the ${WAY_NAMES[state.houseWay]} door — nobody found it!`, 'info', 2400);
+  await raiseHouse(win);
+  await sleep(900);
+  await luckyShuffle(cast);
+}
+
+/* nobody found the house: a spotlight hops between everyone and picks a winner */
+async function luckyShuffle(cast){
+  state.phase = 'reveal';
+  state.camMode = 'shuffle';
+  state.waysHouse = null;
+  setPhase('LUCKY SHUFFLE');
+  banner('LUCKY SHUFFLE! 🍀', 'good', 2200);
+
+  /* everybody floats back up onto the gate field on a little cloud */
+  const n = cast.length;
+  const spot = (i) => new THREE.Vector3((i - (n - 1) / 2) * 2.4, 0, WAYS_Z + 4.6);
+  cast.forEach((p, i) => {
+    const s0 = spot(i);
+    p.rig.root.visible = true;
+    p.rig.root.rotation.set(0, 0, 0);
+    p.rig.root.position.set(s0.x, -9, s0.z);
+    p.spin = false;
+    p.yaw = 0;
+    setHeroMode(p.rig, 'idle');
+  });
+  await Promise.all(cast.map(async (p, i) => {
+    await sleep(i * 120);
+    await moveTo(p, spot(i), 900, 0);
+    makePuff(spot(i).x, 0.2, spot(i).z, 0.55);
   }));
-  winners.forEach((w) => setHeroMode(w.rig, 'cheer'));
+  await sleep(400);
 
-  endKind = 'house';
-  await sleep(720);
-  showResult(winners);
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.85, 1.25, 16, 24, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.8, 1.15, 40),
+    new THREE.MeshBasicMaterial({ color: '#ffd23d', transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  scene.add(beam, ring);
+
+  const winIdx = rndInt(n);
+  const hops = n * 4 + winIdx;
+  let wait = 70;
+  for (let h = 0; h <= hops; h++){
+    const i = h % n;
+    const q = cast[i];
+    const at = spot(i);
+    beam.position.set(at.x, 8, at.z);
+    ring.position.set(at.x, 0.08, at.z);
+    q.rig.root.position.y = 0.35;
+    setTimeout(() => { q.rig.root.position.y = 0; }, 90);
+    sparkleBurst(at.x, 1.2, at.z, '#fff0bd', 4, 0.6);
+    await new Promise((r) => setTimeout(r, wait));
+    wait = Math.min(620, wait * (h > hops - 6 ? 1.35 : 1.09));
+  }
+
+  const w = cast[winIdx];
+  await tween(700, (k) => {
+    beam.material.opacity = 0.32 + Math.abs(Math.sin(k * Math.PI * 3)) * 0.4;
+    ring.scale.setScalar(1 + k * 0.6);
+  });
+  setHeroMode(w.rig, 'cheer');
+  cast.forEach((q) => { if (q !== w) setHeroMode(q.rig, 'idle'); });
+  banner(`${w.name} wins the lucky shuffle! 🍀`, 'good', 2600);
+  ringPulse(w.rig.root.position, '#ffd23d');
+  await fireworks(w.rig.root.position.x, 6.5, w.rig.root.position.z - 2, 6);
+  await sleep(700);
+  scene.remove(beam, ring);
+  beam.geometry.dispose(); beam.material.dispose();
+  ring.geometry.dispose(); ring.material.dispose();
+  endKind = 'lucky';
+  showResult([w]);
 }
 
 function planeCurve(from){
@@ -2946,8 +3514,10 @@ function planeCurve(from){
     new THREE.Vector3(0.5, 8, -56),
     new THREE.Vector3(0, 15, -70),
     new THREE.Vector3(-6, 18, -88),
-    new THREE.Vector3(-16, 13, -112),
-    new THREE.Vector3(-24, 6, -132),
+    new THREE.Vector3(-14, 18, -112),
+    new THREE.Vector3(-24, 20, -140),
+    new THREE.Vector3(-34, 16, -170),
+    new THREE.Vector3(-40, 8, -196),
     EARTH_LAND.clone()
   ]);
 }
@@ -3060,9 +3630,9 @@ function showResult(winnersIn){
     $('#resTrophy').textContent = winners.length > 1 ? '🏆🏆' : '🏆';
     $('#resName').textContent = winners.map((w) => w.name).join(' + ');
     if (endKind === 'house'){
-      $('#resSub').textContent = winners.length > 1
-        ? 'both chose the way to the house — two winners found it!'
-        : 'chose the way to the house and found it!';
+      $('#resSub').textContent = 'raced down the right path and reached the house first!';
+    } else if (endKind === 'lucky'){
+      $('#resSub').textContent = 'nobody found the house — won the lucky shuffle!';
     } else if (endKind === 'solo'){
       $('#resSub').textContent = 'nobody else found a plane — #1 flew home to Earth!';
     } else {
@@ -3081,7 +3651,7 @@ function showResult(winnersIn){
   $('#resRows').innerHTML = state.players.map((p) => {
     const win = winners.some((w) => w.id === p.id);
     const note = win
-      ? (endKind === 'house' ? '🏠 House' : '🏆 Home')
+      ? (endKind === 'house' ? '🏠 House' : endKind === 'lucky' ? '🍀 Lucky' : '🏆 Home')
       : p.across
         ? 'Crossed'
         : `Step ${p.step}/${COLS}`;
@@ -3196,6 +3766,7 @@ function startGame(){
   hide('home');
   hide('result');
   hudEl.classList.add('on');
+  sunOver(-30);
 
   state.phase = 'bridge';
   state.turn = 0;
@@ -3422,7 +3993,17 @@ function tick(){
     }
   }
 
+  updateTurnChip();
+
   state.players.forEach((p) => {
+    if (p.seat != null && p.rig.root.visible){
+      p.rig.root.position.copy(seatWorld(p.seat));
+      p.rig.root.quaternion.copy(plane.group.quaternion).multiply(FACE_NOSE);
+      p.shadow.visible = false;
+      p.tag.visible = false;
+      updateHeroRig(p.rig, dt * 0.46);
+      return;
+    }
     if (!p.rig.root.visible){
       p.shadow.visible = false;
       p.tag.visible = false;
@@ -3441,6 +4022,7 @@ function tick(){
       p.rig.root.rotation.y += shortAngle(p.rig.root.rotation.y, p.yaw) * Math.min(1, dt * 9);
     }
     p.shadow.position.set(p.rig.root.position.x, 0.04, p.rig.root.position.z);
+    if (p.rig.root.position.y < -0.4) p.shadow.visible = false;
     p.shadow.material.opacity = 0.32 * clamp(1 - p.rig.root.position.y * 0.12, 0.2, 1);
     p.tag.visible = p !== state.follow && p.rig.root.visible;
     p.tag.position.set(p.rig.root.position.x, p.rig.root.position.y + 2.2, p.rig.root.position.z);
@@ -3457,9 +4039,10 @@ function tick(){
   tiles.forEach((row) => row.forEach((t) => {
     if (t.fallen || !t.group.visible) return;
     const lit = t.col === liveRow;
-    const glow = t.reveal ? 0.45 + Math.sin(elapsed * 3 + t.col) * 0.12 : lit ? pulse * 1.6 + 0.42 : 0.08;
+    const glow = t.reveal ? 0.16 + Math.sin(elapsed * 3 + t.col) * 0.06 : lit ? pulse * 0.9 + 0.3 : 0.08;
     t.mat.emissiveIntensity = glow + (lit && t === hoverTile ? 0.6 : 0);
     t.mat.emissive.copy(lit ? COL_LIT : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE : LANE_GLOW[t.lane]);
+    t.mat.color.copy(lit ? COL_LIT : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE_BASE : LANE_GLOW[t.lane]);
     t.capMat.color.copy(lit ? COL_CAP_LIT : t.powerTint ? tintColor(t.powerTint, 0.72) : t.reveal ? COL_CAP_SAFE : LANE_TOP_GLOW[t.lane]);
     const want = lit && t === hoverTile ? 1.06 : 1;
     const s = t.group.scale.x + (want - t.group.scale.x) * Math.min(1, dt * 12);
@@ -3509,6 +4092,7 @@ function tick(){
     }
     w.lanterns.forEach((l, k) => { l.scale.setScalar(1 + Math.sin(elapsed * 2.6 + i + k) * 0.09); });
     if (w.column.visible) w.column.rotation.y += dt * 0.7;
+    if (w.mist && w.mist.visible) w.mist.position.y = 2.4 + Math.sin(elapsed * 1.3 + i) * 0.18;
   });
 
   for (let i = twisters.length - 1; i >= 0; i--){
@@ -3549,9 +4133,16 @@ scene.add(island(START_R, 0, '#86b862'));
 scene.add(bush(-6.6, -1.2, 1.2));
 scene.add(bush(6.4, -0.6, 1.0));
 
-const farIsland = island(FAR_R, FAR_Z, '#86b862');
-[[-8.6, 2.4, 1.0], [8.4, 3.2, 0.92], [-4.5, 5.6, 0.8], [5.2, 6.0, 0.85]].forEach(([x, z, s]) => {
+const farIsland = slabGround(FIELD_W, FAR_DEPTH, FAR_FRONT - FAR_DEPTH / 2, '#86b862');
+/* trees along the back and both sides, leaving the middle clear for the boxes and the plane */
+[[-11.5, 9.5, 1.0], [-15.5, 4.5, 1.1], [-20, 8, 1.2], [-26, 2, 1.15], [-31, 9, 1.25], [-38, 4, 1.2], [-46, 8, 1.3],
+ [16.5, 4, 1.05], [21, 9.5, 1.2], [27, 3, 1.15], [33, 8.5, 1.25], [40, 4, 1.2], [47, 9, 1.3],
+ [-7, -11.5, 1.0], [-10.5, -12, 0.9], [10, -11.2, 1.0], [15, -11, 1.1], [-17, -10.5, 1.1], [24, -11.5, 1.2], [-28, -11, 1.2]
+].forEach(([x, z, s]) => {
   farIsland.add(pineTree(x, z, s));
+});
+[[-9, 11.6, 1.1], [13, 11.2, 1.0], [-23, 11.4, 1.2], [30, 11.6, 1.2], [11.5, -8.5, 0.9]].forEach(([x, z, s]) => {
+  farIsland.add(bush(x, z, s));
 });
 scene.add(farIsland);
 
@@ -3570,3 +4161,6 @@ renderRoster();
 resize();
 tick();
 
+
+/* a small hook for automated play-tests; the game never reads it */
+window.__sky = { state, tiles, crates, ways, attempt, openCrate, chooseWay };
