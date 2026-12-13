@@ -115,7 +115,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 }
 .paper{position:absolute;inset:14px;display:grid;place-items:center;transition:bottom .48s var(--spring)}
 .stage.is-done .paper{bottom:112px}
-.art{display:block;width:100%;height:100%;filter:drop-shadow(0 18px 22px #4a38221f)}
+.art{display:block;width:100%;height:100%}
 .art .fills .part{fill:var(--paper);stroke:none;cursor:pointer;transition:fill .28s ease;transform-box:fill-box;transform-origin:center}
 .art .fills .part:hover{filter:brightness(.97)}
 .art .fills .part.match{animation:matchGlow 1.9s ease-in-out infinite}
@@ -123,15 +123,15 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .art .fills .part.just{animation:partPop .42s var(--spring)}
 @keyframes partPop{0%{transform:scale(1)}42%{transform:scale(1.045)}100%{transform:scale(1)}}
 .art .ink{pointer-events:none}
-.art .ink .part{fill:none;stroke:#33291c;stroke-width:2.7;stroke-linejoin:round;stroke-linecap:round}
-.art .det{pointer-events:none;fill:none;stroke:#33291c;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.art .det .soft{stroke-width:2;opacity:.55}
+.art .ink .part{fill:none;stroke:#2e2519;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round}
+.art .det{pointer-events:none;fill:none;stroke:#2e2519;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.art .det .soft{stroke-width:1.3;opacity:.45}
 .art .nums{pointer-events:none}
 .art .num{opacity:1;transition:opacity .25s ease,transform .25s ease;transform-box:fill-box;transform-origin:center}
 .art .num.filled{opacity:0;transform:scale(.6)}
 /* the number is a soft hint, not a rule: light, small, out of the way */
 .art .num circle{fill:#fffdf5;stroke:#d6c7a8;stroke-width:1.1;opacity:.9}
-.art .num text{font-family:var(--font);font-size:12.5px;font-weight:900;fill:#93805f;text-anchor:middle;dominant-baseline:central;opacity:.96}
+.art .num text{font-family:var(--font);font-size:10px;font-weight:900;fill:#93805f;text-anchor:middle;dominant-baseline:central;opacity:.96}
 .art .faces{pointer-events:none}
 .art .num.hot circle{stroke:#2f2618;stroke-width:2.2;fill:#fff}
 .art.complete .fills .part{transition:fill .3s ease}
@@ -159,7 +159,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   border-radius:24px;padding:12px 14px 13px;background:#fffdf8;border:1px solid #ecdec2;
   box-shadow:var(--shadow);
 }
-.palette{display:grid;grid-template-columns:repeat(7,1fr);gap:clamp(6px,1.6vw,16px);max-width:840px;margin:0 auto;width:100%}
+.palette{display:grid;grid-template-columns:repeat(10,1fr);gap:clamp(4px,1.2vw,14px);max-width:980px;margin:0 auto;width:100%}
+.palette .panFace{max-width:64px}
 .pan{position:relative;display:flex;flex-direction:column;align-items:center;gap:13px;padding:2px 0;border-radius:16px;transition:.2s var(--spring)}
 .panFace{
   position:relative;width:100%;max-width:86px;aspect-ratio:1;border-radius:50%;background:var(--c);
@@ -249,7 +250,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   .side{flex:0 0 auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;max-height:none;width:100%}
   .stage{min-height:44%}
   .sideHead{flex:1 1 100%}
-  .palette{grid-template-columns:repeat(7,1fr);flex:1 1 100%;gap:6px}
+  .palette{grid-template-columns:repeat(10,1fr);flex:1 1 100%;gap:4px}
   .panNum{right:auto}
   .now{flex:1 1 auto}
   .prog{flex:1 1 100%;margin-top:0}
@@ -260,7 +261,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 @media (max-width:560px){
   .stars{display:none}
   .app{padding:10px 10px 8px}
-  .palette{grid-template-columns:repeat(7,1fr);gap:5px}
+  .palette{grid-template-columns:repeat(5,1fr);gap:5px}
   .panNum{min-width:16px;height:16px;font-size:9px}
 }
 @media (max-height:620px){
@@ -298,7 +299,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   .play{flex-direction:row;gap:10px}
   .stage{min-height:0}
   .dock{flex:0 0 min(300px,38vw);overflow-y:auto;padding:8px 10px;gap:8px;border-radius:18px}
-  .palette{grid-template-columns:repeat(4,1fr);gap:6px 8px}
+  .palette{grid-template-columns:repeat(5,1fr);gap:6px 8px}
   .panFace{max-width:46px}
   .pan{gap:8px}
   .panPa{display:none}
@@ -394,170 +395,318 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
      a part is only a friendly hint of the colour that suits it.
      ══════════════════════════════════════════════════════════════════ */
   const COLOURS = [
-    { n:1, hex:'#e0533f', en:'Red',    pa:'ਲਾਲ',      roman:'Lal'     },
-    { n:2, hex:'#f0892a', en:'Orange', pa:'ਸੰਤਰੀ',    roman:'Santri'  },
-    { n:3, hex:'#f6c445', en:'Yellow', pa:'ਪੀਲਾ',     roman:'Peela'   },
-    { n:4, hex:'#3f9d57', en:'Green',  pa:'ਹਰਾ',      roman:'Hara'    },
-    { n:5, hex:'#3a7bd5', en:'Blue',   pa:'ਨੀਲਾ',     roman:'Neela'   },
-    { n:6, hex:'#8a5cd1', en:'Purple', pa:'ਜਾਮਨੀ',    roman:'Jamni'   },
-    { n:7, hex:'#ef7fa6', en:'Pink',   pa:'ਗੁਲਾਬੀ',   roman:'Gulabi'  }
+    { n:1,  hex:'#e5483b', en:'Red',      pa:'ਲਾਲ',     roman:'Lal'     },
+    { n:2,  hex:'#f28a24', en:'Orange',   pa:'ਸੰਤਰੀ',   roman:'Santri'  },
+    { n:3,  hex:'#f7c836', en:'Yellow',   pa:'ਪੀਲਾ',    roman:'Peela'   },
+    { n:4,  hex:'#3fa556', en:'Green',    pa:'ਹਰਾ',     roman:'Hara'    },
+    { n:5,  hex:'#2f74d6', en:'Blue',     pa:'ਨੀਲਾ',    roman:'Neela'   },
+    { n:6,  hex:'#8a55cf', en:'Purple',   pa:'ਜਾਮਨੀ',   roman:'Jamni'   },
+    { n:7,  hex:'#f07aa8', en:'Pink',     pa:'ਗੁਲਾਬੀ',  roman:'Gulabi'  },
+    { n:8,  hex:'#9a6236', en:'Brown',    pa:'ਭੂਰਾ',    roman:'Bhoora'  },
+    { n:9,  hex:'#8fd3f4', en:'Sky blue', pa:'ਅਸਮਾਨੀ',  roman:'Asmani'  },
+    { n:10, hex:'#3b3a44', en:'Black',    pa:'ਕਾਲਾ',    roman:'Kala'    }
   ];
   const byNum = n => COLOURS.find(c => c.n === n) || COLOURS[0];
 
   /* ══════════════════════════════════════════════════════════════════
-     The sketches. Each part is a simple shape with a number and a
-     place for its label. Everything is drawn twice: colour below,
-     ink on top, so the line work always stays crisp.
+     The sketches: detailed scenes built from many small parts.
+     Parts are listed back to front; every part can be painted.
      ══════════════════════════════════════════════════════════════════ */
-  const PICS = [
-    {
-      id:'flower', en:'Flower', pa:'ਫੁੱਲ', roman:'Phull',
-      parts:[
-        { n:1, s:'rect', v:[128,282,144,32,8], lab:[200,298] },
-        { n:5, s:'path', d:'M140,314 L260,314 L246,376 Q244,384 236,384 L164,384 Q156,384 154,376 Z', lab:[200,350] },
-        { n:4, s:'path', d:'M192,284 C190,252 195,226 193,202 L207,202 C209,226 204,254 206,284 Z', lab:[200,238] },
-        { n:4, s:'path', d:'M194,266 C168,248 140,254 132,278 C158,292 188,284 194,266 Z', lab:[158,274] },
-        { n:4, s:'path', d:'M206,242 C232,224 260,230 268,254 C242,268 212,260 206,242 Z', lab:[244,250] },
-        { n:7, s:'ellipse', v:[200,88,32,46,0],    lab:[200,60] },
-        { n:6, s:'ellipse', v:[254,119,32,46,60],  lab:[280,102] },
-        { n:7, s:'ellipse', v:[254,181,32,46,120], lab:[280,198] },
-        { n:6, s:'ellipse', v:[200,212,32,46,180], lab:[200,240] },
-        { n:7, s:'ellipse', v:[146,181,32,46,240], lab:[120,198] },
-        { n:6, s:'ellipse', v:[146,119,32,46,300], lab:[120,102] },
-        { n:3, s:'circle', v:[200,150,34], lab:[200,150] },
-        { n:2, s:'circle', v:[334,86,30], lab:[334,86] }
-      ],
-      det:'M200,150 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0 M200,150 m-21,0 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0 M334,86 m-42,0 h-12 M334,86 m42,0 h12 M334,86 m0,-42 v-12 M334,86 m0,42 v12 M334,86 m-30,-30 l-9,-9 M334,86 m30,-30 l9,-9 M334,86 m-30,30 l-9,9 M334,86 m30,30 l9,9'
-    },
-    {
-      id:'fish', en:'Fish', pa:'ਮੱਛੀ', roman:'Machhi',
-      parts:[
-        { n:5, s:'rect', v:[20,20,360,360,60], lab:[62,64] },
-        { n:3, s:'path', d:'M20,326 C110,306 190,320 260,312 C320,306 352,314 380,306 L380,360 Q380,380 360,380 L40,380 Q20,380 20,360 Z', lab:[74,360] },
-        { n:4, s:'path', d:'M70,332 C50,298 76,272 60,244 C51,226 64,208 70,194 L86,198 C76,218 92,240 80,264 C70,286 90,306 78,330 Z', lab:[70,268] },
-        { n:4, s:'path', d:'M330,330 C312,300 336,274 322,248 C314,230 326,214 332,202 L346,206 C338,224 350,244 340,266 C330,288 348,306 338,328 Z', lab:[336,270] },
-        { n:7, s:'path', d:'M102,196 L42,138 Q32,196 42,254 Z', lab:[66,196] },
-        { n:1, s:'ellipse', v:[198,196,104,74,0], lab:[150,156] },
-        { n:2, s:'path', d:'M174,128 Q208,74 248,124 Z', lab:[210,106] },
-        { n:6, s:'path', d:'M176,262 Q208,312 244,258 Z', lab:[210,292] },
-        { n:3, s:'path', d:'M184,208 Q214,186 234,210 Q212,232 184,208 Z', lab:[210,208] },
-        { n:5, s:'circle', v:[266,170,18], lab:[266,170] }
-      ],
-      det:'M266,170 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 M232,140 q22,56 2,112 M306,196 q12,7 22,1 M316,150 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 M334,116 m-6,0 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0'
-    },
-    {
-      id:'house', en:'House', pa:'ਘਰ', roman:'Ghar',
-      parts:[
-        { n:3, s:'circle', v:[318,82,36], lab:[318,82] },
-        { n:6, s:'rect', v:[248,96,32,70,4], lab:[264,120] },
-        { n:1, s:'path', d:'M52,186 L200,78 L348,186 Z', lab:[200,150] },
-        { n:7, s:'rect', v:[86,186,228,152,6], lab:[100,306] },
-        { n:2, s:'path', d:'M176,252 L224,252 L224,338 L176,338 Z M176,252 Q200,226 224,252', lab:[200,300] },
-        { n:5, s:'rect', v:[108,206,56,52,6], lab:[136,232] },
-        { n:5, s:'rect', v:[240,206,56,52,6], lab:[268,232] },
-        { n:4, s:'path', d:'M62,338 C62,308 92,296 112,312 C132,296 164,308 164,338 Z', lab:[112,326] },
-        { n:4, s:'path', d:'M296,338 C296,312 322,302 340,316 C358,302 384,312 384,338 Z', lab:[340,328] },
-        { n:6, s:'path', d:'M160,338 L240,338 L252,384 L148,384 Z', lab:[200,364] }
-      ],
-      det:'M318,82 m-54,0 M318,82 m-44,0 M318,82 m44,0 M318,82 m0,-54 M318,82 m0,44 M136,232 l56,0 M136,232 l0,52 M268,232 l56,0 M268,232 l0,52 M200,300 l0,38'
-    },
-    {
-      id:'cake', en:'Cake', pa:'ਕੇਕ', roman:'Cake',
-      parts:[
-        { n:4, s:'ellipse', v:[200,336,152,28,0], lab:[84,336] },
-        { n:2, s:'rect', v:[78,244,244,88,10], lab:[112,290] },
-        { n:7, s:'rect', v:[106,170,188,74,10], lab:[136,208] },
-        { n:1, s:'rect', v:[134,112,132,60,10], lab:[232,152] },
-        { n:6, s:'path', d:'M134,122 Q146,146 160,122 Q174,148 190,122 Q204,148 220,122 Q236,148 250,122 L250,112 Q250,104 240,104 L144,104 Q134,104 134,112 Z', lab:[162,126] },
-        { n:5, s:'rect', v:[158,74,13,32,3], lab:[164,92] },
-        { n:5, s:'rect', v:[194,68,13,38,3], lab:[200,88] },
-        { n:5, s:'rect', v:[230,74,13,32,3], lab:[236,92] },
-        { n:3, s:'path', d:'M164,72 C154,60 158,48 166,44 C176,50 176,62 164,72 Z', lab:[164,56] },
-        { n:3, s:'path', d:'M200,66 C190,54 194,40 202,36 C212,42 212,54 200,66 Z', lab:[200,48] },
-        { n:3, s:'path', d:'M236,72 C226,60 230,48 238,44 C248,50 248,62 236,72 Z', lab:[236,56] }
-      ],
-      det:'M106,196 q10,14 20,0 q10,14 20,0 q10,14 20,0 q10,14 20,0 q10,14 20,0 q10,14 20,0 q10,14 20,0 M78,258 q14,12 28,0 q14,12 28,0 q14,12 28,0 q14,12 28,0 q14,12 28,0 q14,12 28,0 q14,12 28,0 q14,12 28,0'
-    },
-    {
-      id:'car', en:'Car', pa:'ਕਾਰ', roman:'Car',
-      parts:[
-        { n:4, s:'rect', v:[16,312,368,58,26], lab:[52,344] },
-        { n:2, s:'path', d:'M62,294 L338,294 L338,306 Q338,314 328,314 L72,314 Q62,314 62,306 Z', lab:[200,304] },
-        { n:7, s:'path', d:'M42,280 Q42,246 80,242 L320,242 Q356,246 358,276 L358,286 Q358,296 344,296 L56,296 Q42,296 42,286 Z', lab:[214,272] },
-        { n:1, s:'path', d:'M126,242 L162,190 Q168,180 182,180 L246,180 Q260,180 268,190 L306,242 Z', lab:[298,214] },
-        { n:5, s:'path', d:'M172,236 L196,192 L214,192 L214,236 Z', lab:[196,216] },
-        { n:5, s:'path', d:'M228,236 L228,192 L244,192 L272,236 Z', lab:[248,216] },
-        { n:6, s:'circle', v:[124,292,40], lab:[124,320] },
-        { n:6, s:'circle', v:[292,292,40], lab:[292,320] },
-        { n:3, s:'circle', v:[350,262,10], lab:[350,262] }
-      ],
-      det:'M124,292 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0 M292,292 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0 M62,262 L104,262 M316,262 L356,262 M16,344 L384,344'
-    },
-    {
-      id:'butterfly', en:'Butterfly', pa:'ਤਿੱਤਲੀ', roman:'Tittli',
-      parts:[
-        { n:5, s:'ellipse', v:[200,214,22,76,0], lab:[200,240] },
-        { n:6, s:'circle', v:[200,128,22], lab:[200,128] },
-        { n:7, s:'path', d:'M192,152 C146,96 74,96 62,152 C52,200 118,226 192,198 Z', lab:[122,150] },
-        { n:6, s:'path', d:'M208,152 C254,96 326,96 338,152 C348,200 282,226 208,198 Z', lab:[278,150] },
-        { n:6, s:'path', d:'M192,222 C142,248 92,266 104,304 C116,338 168,324 196,276 Z', lab:[142,286] },
-        { n:7, s:'path', d:'M208,222 C258,248 308,266 296,304 C284,338 232,324 204,276 Z', lab:[258,286] },
-        { n:3, s:'circle', v:[124,150,17], lab:[124,150] },
-        { n:3, s:'circle', v:[276,150,17], lab:[276,150] },
-        { n:1, s:'circle', v:[136,282,13], lab:[136,282] },
-        { n:1, s:'circle', v:[264,282,13], lab:[264,282] },
-        { n:4, s:'path', d:'M62,362 C62,342 86,334 100,346 C114,334 140,342 140,362 Z', lab:[101,356] },
-        { n:4, s:'path', d:'M260,362 C260,342 284,334 298,346 C312,334 338,342 338,362 Z', lab:[299,356] },
-        { n:2, s:'circle', v:[176,96,8], lab:[176,96] },
-        { n:2, s:'circle', v:[224,96,8], lab:[224,96] }
-      ],
-      det:'M192,110 C176,90 162,80 150,74 M208,110 C224,90 238,80 250,74 M176,96 q-4,-10 -10,-14 M224,96 q4,-10 10,-14 M200,150 L200,290'
-    }
-  ];
+  const f = v => Math.round(v * 10) / 10;
+  const pt = (cx, cy, r, a) => [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  const D = Math.PI / 180;
+  const C = (n, x, y, r, o) => Object.assign({ n, s:'circle', v:[x, y, r], lab:[x, y] }, o);
+  const E = (n, x, y, rx, ry, rot, o) => Object.assign({ n, s:'ellipse', v:[x, y, rx, ry, rot || 0], lab:[x, y] }, o);
+  const R = (n, x, y, w, h, r, o) => Object.assign({ n, s:'rect', v:[x, y, w, h, r || 0], lab:[x + w / 2, y + h / 2] }, o);
+  const P = (n, d, lab, o) => Object.assign({ n, s:'path', d, lab: lab || [200, 200] }, o);
+  /* a rounded petal / leaf / feather from r0 to r1 along angle a */
+  function petal(cx, cy, r0, r1, a, w) {
+    const [bx, by] = pt(cx, cy, r0, a), [tx, ty] = pt(cx, cy, r1, a);
+    const L = r1 - r0, px = -Math.sin(a) * w, py = Math.cos(a) * w;
+    const [ax, ay] = pt(cx, cy, r0 + L * .3, a), [cx2, cy2] = pt(cx, cy, r0 + L * .86, a);
+    return 'M' + f(bx) + ',' + f(by) + ' C' + f(ax + px) + ',' + f(ay + py) + ' ' + f(cx2 + px * .8) + ',' + f(cy2 + py * .8) + ' ' + f(tx) + ',' + f(ty) +
+      ' C' + f(cx2 - px * .8) + ',' + f(cy2 - py * .8) + ' ' + f(ax - px) + ',' + f(ay - py) + ' ' + f(bx) + ',' + f(by) + ' Z';
+  }
+  const petalLab = (cx, cy, r0, r1, a) => pt(cx, cy, (r0 + r1) / 2, a).map(f);
+  /* mirror a path made of absolute M/L/C/Q/Z commands across x = 200 */
+  function mirror(d) {
+    let cmd = '', k = 0;
+    return d.replace(/[A-Za-z]|-?\d*\.?\d+/g, t => {
+      if (/[A-Za-z]/.test(t)) { cmd = t; k = 0; return t; }
+      const isX = cmd === 'H' || (cmd !== 'V' && k % 2 === 0); k++;
+      return isX ? String(f(400 - parseFloat(t))) : t;
+    });
+  }
+  const mirrorPart = p => {
+    const q = Object.assign({}, p, { lab: [f(400 - p.lab[0]), p.lab[1]] });
+    if (p.s === 'path') q.d = mirror(p.d);
+    else { q.v = p.v.slice(); q.v[0] = f(400 - p.v[0]); if (p.s === 'rect') q.v[0] = f(400 - p.v[0] - p.v[2]); if (p.s === 'ellipse') q.v[4] = -(p.v[4] || 0); }
+    return q;
+  };
+  /* a puffy cloud */
+  const cloud = (x, y, s) => 'M' + f(x - 34 * s) + ',' + f(y + 12 * s) + ' C' + f(x - 50 * s) + ',' + f(y + 12 * s) + ' ' + f(x - 48 * s) + ',' + f(y - 12 * s) + ' ' + f(x - 30 * s) + ',' + f(y - 10 * s) +
+    ' C' + f(x - 28 * s) + ',' + f(y - 32 * s) + ' ' + f(x + 2 * s) + ',' + f(y - 36 * s) + ' ' + f(x + 8 * s) + ',' + f(y - 18 * s) +
+    ' C' + f(x + 20 * s) + ',' + f(y - 30 * s) + ' ' + f(x + 44 * s) + ',' + f(y - 20 * s) + ' ' + f(x + 38 * s) + ',' + f(y - 2 * s) +
+    ' C' + f(x + 54 * s) + ',' + f(y) + ' ' + f(x + 52 * s) + ',' + f(y + 14 * s) + ' ' + f(x + 36 * s) + ',' + f(y + 12 * s) + ' Z';
+  /* a swaying strip of seaweed */
+  function weed(x, base, h, w, phase) {
+    const n = 8, L = [], Rr = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, y = base - h * t, sway = Math.sin(t * 5 + phase) * 9 * t, ww = w * (1 - t * .85);
+      L.push([x + sway - ww / 2, y]); Rr.push([x + sway + ww / 2, y]); }
+    const pts = L.concat(Rr.reverse());
+    return 'M' + pts.map(p => f(p[0]) + ',' + f(p[1])).join(' L') + ' Z';
+  }
+  /* sun rays, sprinkles and other little lines */
+  const rays = (x, y, r0, r1, n) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, [ax, ay] = pt(x, y, r0, a), [bx, by] = pt(x, y, r1, a); return 'M' + f(ax) + ',' + f(ay) + ' L' + f(bx) + ',' + f(by); });
+  /* the icing that drips over the top edge of a cake layer */
+  function drips(x0, x1, y, n) {
+    const w = (x1 - x0) / n; let d = 'M' + x0 + ',' + (y - 6) + ' L' + x1 + ',' + (y - 6) + ' L' + x1 + ',' + (y + 6);
+    for (let i = n - 1; i >= 0; i--) { const a = x0 + (i + 1) * w, b = x0 + i * w, deep = 10 + ((i * 7) % 3) * 6; d += ' C' + f(a - w * .1) + ',' + (y + deep + 8) + ' ' + f(b + w * .55) + ',' + (y + deep + 8) + ' ' + f(b + w * .5) + ',' + (y + 6) + ' Q' + f(b + w * .25) + ',' + (y + 2) + ' ' + f(b) + ',' + (y + 6); }
+    return d + ' Z';
+  }
+  /* a five-pointed star */
+  function star(x, y, r1, r2, rot) { let d = ''; for (let i = 0; i < 10; i++) { const [px, py] = pt(x, y, i % 2 ? r2 : r1, (rot || -90) * D + i * 36 * D); d += (i ? ' L' : 'M') + f(px) + ',' + f(py); } return d + ' Z'; }
+  /* a cartoon eye (not paintable) */
+  const eye = (x, y, r) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#fff" stroke="#2b2418" stroke-width="1.8"/><circle cx="' + f(x + r * .18) + '" cy="' + f(y + r * .05) + '" r="' + f(r * .52) + '" fill="#2b2418"/><circle cx="' + f(x + r * .36) + '" cy="' + f(y - r * .2) + '" r="' + f(r * .18) + '" fill="#fff"/>';
 
-  /* ══════════════════════════════════════════════════════════════════
-     One friendly face on every sketch: two eyes, a smile and rosy
-     cheeks. It sits above the ink, so it shows on bare paper too.
-     ══════════════════════════════════════════════════════════════════ */
-  function faceMarkup(x, y, s, o) {
-    o = o || {};
-    const ex = (o.spread == null ? 0.3 : o.spread) * s;
-    const er = (o.eye == null ? 0.135 : o.eye) * s;
-    const w = Math.max(1.7, s * 0.085).toFixed(1);
-    const ey = y - s * 0.07;
-    const cheek = o.cheeks === false ? '' :
-      '<circle cx="' + (x - s * 0.47) + '" cy="' + (y + s * 0.22) + '" r="' + (s * 0.1) + '" fill="#ff9db1" opacity=".5" stroke="none"/>' +
-      '<circle cx="' + (x + s * 0.47) + '" cy="' + (y + s * 0.22) + '" r="' + (s * 0.1) + '" fill="#ff9db1" opacity=".5" stroke="none"/>';
-    return '<g stroke="#2b2418" stroke-linecap="round" fill="none">' +
-      '<circle cx="' + (x - ex) + '" cy="' + ey + '" r="' + er + '" fill="#2b2418" stroke="none"/>' +
-      '<circle cx="' + (x + ex) + '" cy="' + ey + '" r="' + er + '" fill="#2b2418" stroke="none"/>' +
-      '<path d="M' + (x - s * 0.29) + ',' + (y + s * 0.14) + ' Q' + x + ',' + (y + s * (o.smile || 0.5)) + ' ' + (x + s * 0.29) + ',' + (y + s * 0.14) + '" stroke-width="' + w + '"/>' +
-      cheek +
-      '</g>';
+  function flowerPic() {
+    const parts = [ R(9, 0, 0, 400, 300, 0, { lab:[34, 34] }) ];
+    // window on the wall
+    parts.push(R(8, 266, 30, 112, 128, 6, { lab:[322, 46] }), R(9, 276, 40, 44, 50, 2, { lab:[298, 65] }), R(9, 324, 40, 44, 50, 2, { nolab:1 }), R(9, 276, 96, 44, 52, 2, { nolab:1 }), R(9, 324, 96, 44, 52, 2, { nolab:1 }));
+    parts.push(P(8, 'M0,300 L400,300 L400,400 L0,400 Z', [40, 372]), R(2, 0, 296, 400, 14, 0, { lab:[370, 303] }));
+    // stems and leaves
+    parts.push(P(4, 'M196,254 C192,206 198,176 198,150 L206,150 C206,178 200,208 204,254 Z', [201, 222], { nolab:1 }));
+    parts.push(P(4, 'M188,254 C170,214 136,196 114,174 L120,168 C142,190 178,210 196,252 Z', [150, 200], { nolab:1 }));
+    parts.push(P(4, 'M206,254 C222,214 262,194 286,172 L292,178 C270,198 232,216 214,254 Z', [250, 200], { nolab:1 }));
+    [[198, 226, -150, 56], [204, 210, -28, 56], [150, 206, -110, 42], [252, 206, -70, 42]].forEach(([x, y, a, l], i) =>
+      parts.push(P(4, petal(x, y, 0, l, a * D, 17), petalLab(x, y, 0, l, a * D), i > 1 ? { nolab:1 } : {})));
+    // sunflower
+    for (let i = 0; i < 14; i++) { const a = (i * 360 / 14 + 13) * D; parts.push(P(2, petal(200, 112, 22, 58, a, 13), petalLab(200, 112, 22, 58, a), { nolab: i % 4 ? 1 : 0 })); }
+    for (let i = 0; i < 14; i++) { const a = (i * 360 / 14) * D; parts.push(P(3, petal(200, 112, 24, 66, a, 14), petalLab(200, 112, 28, 66, a), { nolab: i % 3 ? 1 : 0 })); }
+    parts.push(C(8, 200, 112, 26), C(10, 200, 112, 12, { nolab:1 }));
+    // tulip
+    parts.push(P(1, 'M92,128 C88,150 94,174 113,178 C132,174 138,150 134,128 C126,142 120,144 113,130 C106,144 100,142 92,128 Z', [113, 162]));
+    parts.push(P(7, 'M104,150 C102,128 107,112 113,102 C119,112 124,128 122,150 C118,160 108,160 104,150 Z', [113, 132]));
+    // daisy
+    for (let i = 0; i < 11; i++) { const a = i * 360 / 11 * D; parts.push(P(7, petal(290, 150, 11, 44, a, 10), petalLab(290, 150, 11, 44, a), { nolab: i % 4 ? 1 : 0 })); }
+    parts.push(C(3, 290, 150, 13));
+    // vase
+    parts.push(P(5, 'M172,252 C172,274 138,286 138,322 C138,354 162,374 200,374 C238,374 262,354 262,322 C262,286 228,274 228,252 Z', [200, 350]));
+    parts.push(P(3, 'M141,300 Q200,312 259,300 L262,322 Q200,336 138,322 Z', [170, 314]));
+    [158, 182, 206, 230].forEach((x, i) => parts.push(C(1, x + 6, 316 + (i % 2 ? 1 : 0), 5, { nolab:1 })));
+    parts.push(E(6, 200, 252, 31, 8, 0, { nolab:1 }));
+    // a ladybird on the table
+    parts.push(E(1, 76, 350, 16, 12, -10, { lab:[76, 350] }), C(10, 62, 344, 7, { nolab:1 }));
+    return {
+      id:'flower', en:'Flowers', pa:'ਫੁੱਲ', roman:'Phull', parts,
+      det:['M322,40 V148', 'M276,93 H368', 'M200,252 V374', 'M76,338 V362'],
+      soft:['M30,0 V296', 'M70,0 V296', 'M110,0 V296', 'M150,0 V296', 'M190,0 V40', 'M230,0 V60', 'M0,330 C80,322 120,338 200,332 S330,326 400,336', 'M0,360 C90,352 140,368 230,360 S340,356 400,366',
+        'M150,362 C160,340 164,320 158,296', 'M180,368 C186,348 188,320 184,294'].concat(
+        [[198, 226, -150, 56], [204, 210, -28, 56], [150, 206, -110, 42], [252, 206, -70, 42]].map(([x, y, a, l]) => { const [bx, by] = pt(x, y, l * .85, a * D); return 'M' + x + ',' + y + ' L' + f(bx) + ',' + f(by); }),
+        Array.from({ length: 10 }, (_, i) => { const a = i * 36 * D, [x, y] = pt(200, 112, 18, a); return 'M' + f(x) + ',' + f(y) + ' l0.1,0'; })),
+      top: '<g fill="#2b2418"><circle cx="70" cy="352" r="2.2"/><circle cx="82" cy="346" r="2.2"/><circle cx="84" cy="356" r="2.2"/></g>'
+    };
   }
 
-  const FACES = {
-    /* the grinning flower pot */
-    flower: faceMarkup(200, 348, 34),
-    /* the fish keeps its own painted eye, so it only needs a big smile */
-    fish: '<g stroke="#2b2418" stroke-linecap="round" fill="none" stroke-width="3.4">' +
-          '<path d="M238,222 Q257,246 277,219"/></g>' +
-          '<circle cx="230" cy="206" r="9" fill="#ff9db1" opacity=".45"/>',
-    /* a smiling sun over the roof */
-    house: faceMarkup(318, 78, 30),
-    /* the middle layer of the cake */
-    cake: faceMarkup(200, 284, 42),
-    /* eyes in the two windows, a smile on the bonnet */
-    car: '<g stroke="#2b2418" stroke-linecap="round" fill="none">' +
-         '<circle cx="194" cy="214" r="5.6" fill="#2b2418" stroke="none"/>' +
-         '<circle cx="246" cy="214" r="5.6" fill="#2b2418" stroke="none"/>' +
-         '<path d="M206,268 Q220,281 234,268" stroke-width="3.4"/>' +
-         '<circle cx="180" cy="252" r="5" fill="#ff9db1" opacity=".45" stroke="none"/>' +
-         '<circle cx="258" cy="252" r="5" fill="#ff9db1" opacity=".45" stroke="none"/>' +
-         '</g>',
-    /* the butterfly's little head */
-    butterfly: faceMarkup(200, 125, 26)
-  };
+  function fishPic() {
+    const parts = [ R(9, 0, 0, 400, 400, 34, { lab:[36, 36] }) ];
+    parts.push(P(4, weed(118, 340, 150, 20, 0), [118, 260]), P(4, weed(262, 336, 130, 18, 2), [262, 262], { nolab:1 }));
+    parts.push(P(3, 'M0,326 C70,308 130,320 200,314 C270,308 330,318 400,310 L400,366 Q400,400 366,400 L34,400 Q0,400 0,366 Z', [60, 372]));
+    parts.push(E(8, 316, 334, 44, 24), E(10, 86, 340, 30, 18), E(8, 356, 350, 24, 14, 0, { nolab:1 }));
+    parts.push(P(1, 'M318,322 C316,300 304,292 300,270 C298,262 308,260 310,268 C314,284 322,288 324,276 C324,256 318,246 322,236 C326,228 334,232 332,242 C330,256 334,270 340,262 C346,252 350,244 356,248 C362,252 354,266 348,276 C340,290 338,304 342,322 Z', [326, 296]));
+    parts.push(P(7, star(160, 356, 20, 8), [160, 356]), P(6, 'M228,370 Q226,338 250,332 Q274,338 272,370 Z', [250, 356]));
+    // big fish
+    parts.push(P(1, 'M108,180 L52,134 Q68,180 52,226 Z', [72, 180]), P(1, 'M150,134 Q188,86 246,128 Z', [196, 116]), P(1, 'M168,226 Q196,268 228,230 Z', [198, 244]));
+    parts.push(E(2, 196, 180, 96, 58, 0, { lab:[256, 196] }));
+    const band = (x0, x1) => { const top = [], bot = []; for (let i = 0; i <= 6; i++) { const x = x0 + (x1 - x0) * i / 6, k = Math.sqrt(Math.max(0, 1 - Math.pow((x - 196) / 96, 2))); top.push([x, 180 - 58 * k + 1]); bot.unshift([x, 180 + 58 * k - 1]); }
+      return 'M' + top.concat(bot).map(p => f(p[0]) + ',' + f(p[1])).join(' L') + ' Z'; };
+    parts.push(P(3, band(140, 160), [150, 180]), P(3, band(202, 222), [212, 156]));
+    parts.push(P(1, petal(214, 196, 0, 40, 150 * D, 12), [198, 204]));
+    // small fish
+    parts.push(P(6, 'M328,90 L352,72 L350,108 Z', [342, 90], { nolab:1 }), E(6, 302, 90, 30, 17));
+    parts.push(P(5, 'M70,270 L48,254 L48,286 Z', [56, 270], { nolab:1 }), E(5, 94, 270, 26, 15));
+    parts.push(P(7, 'M336,170 L356,158 L356,184 Z', [350, 171], { nolab:1 }), E(3, 318, 172, 20, 12));
+    [[90, 70, 9], [106, 44, 6], [262, 60, 8], [276, 36, 5], [62, 150, 6]].forEach(([x, y, r], i) => parts.push(C(9, x, y, r, { nolab: i ? 1 : 0 })));
+    parts.push(P(4, weed(30, 360, 120, 22, 1), [30, 296]), P(4, weed(374, 362, 110, 20, 3), [374, 300], { nolab:1 }));
+    return {
+      id:'fish', en:'Fish', pa:'ਮੱਛੀ', roman:'Machhi', parts,
+      det:['M244,140 Q262,180 244,220', 'M280,200 Q290,206 298,200', 'M234,340 L250,334 L266,340', 'M240,352 L250,336 L260,352', 'M250,336 V368'],
+      soft:['M30,0 L90,120', 'M70,0 L150,140', 'M330,0 L280,110', 'M120,170 q12,-10 24,0', 'M120,194 q12,-10 24,0', 'M166,170 q12,-10 24,0', 'M166,194 q12,-10 24,0', 'M178,146 q12,-10 24,0', 'M228,170 q12,-10 24,0', 'M66,150 L100,170', 'M66,210 L100,190', 'M0,350 q20,-6 40,0 M120,380 q20,-6 40,0 M280,384 q20,-6 40,0'],
+      top: eye(266, 166, 13) + eye(288, 86, 6) + eye(106, 266, 5) + eye(308, 168, 4.5)
+    };
+  }
+
+  function housePic() {
+    const parts = [ R(9, 0, 0, 400, 262, 0, { lab:[34, 34] }) ];
+    parts.push(C(3, 344, 56, 28), P(7, cloud(92, 60, 1), [92, 52]), P(7, cloud(232, 40, .75), [232, 34], { nolab:1 }));
+    parts.push(P(4, 'M0,228 C60,190 130,200 190,226 C250,194 330,184 400,212 L400,270 L0,270 Z', [40, 222]));
+    parts.push(P(4, 'M0,262 L400,262 L400,400 L0,400 Z', [30, 384]));
+    // tree
+    parts.push(P(8, 'M334,300 L330,232 L346,232 L344,300 Z', [339, 284]), C(4, 338, 206, 32), C(4, 314, 228, 22, { nolab:1 }), C(4, 362, 228, 22, { nolab:1 }));
+    [[326, 196], [350, 214], [332, 226]].forEach(([x, y], i) => parts.push(C(1, x, y, 5, { nolab: i ? 1 : 0 })));
+    // house
+    parts.push(R(8, 232, 102, 24, 50, 0, { lab:[244, 124] }), R(10, 228, 96, 32, 10, 2, { nolab:1 }));
+    parts.push(R(7, 92, 170, 186, 122, 0, { lab:[118, 278] }));
+    parts.push(P(1, 'M74,178 L185,94 L296,178 Z', [244, 160]), R(2, 70, 174, 230, 10, 4, { lab:[96, 179] }));
+    parts.push(C(3, 185, 138, 15));
+    parts.push(P(8, 'M162,292 L162,236 Q185,212 208,236 L208,292 Z', [185, 262]), C(3, 200, 266, 3.5, { nolab:1 }));
+    [[104, 196], [226, 196]].forEach(([x, y], w) => {
+      parts.push(R(2, x - 4, y - 4, 52, 52, 3, { nolab: w ? 1 : 0, lab:[x + 24, y - 2] }));
+      parts.push(R(9, x, y, 21, 20, 1, { nolab: w ? 1 : 0 }), R(9, x + 23, y, 21, 20, 1, { nolab:1 }), R(9, x, y + 22, 21, 20, 1, { nolab:1 }), R(9, x + 23, y + 22, 21, 20, 1, { nolab:1 }));
+      parts.push(R(5, x - 8, y + 46, 60, 7, 2, { nolab:1 }));
+    });
+    parts.push(R(10, 154, 292, 62, 8, 2, { lab:[185, 296] }));
+    parts.push(P(3, 'M160,300 L210,300 L252,400 L118,400 Z', [185, 360]));
+    // fences and flowers
+    parts.push(R(2, 8, 318, 118, 8, 1, { lab:[20, 322] }), R(2, 244, 318, 148, 8, 1, { nolab:1 }));
+    for (let i = 0; i < 6; i++) { const x = 12 + i * 19; parts.push(P(5, 'M' + x + ',346 L' + x + ',306 L' + (x + 6) + ',298 L' + (x + 12) + ',306 L' + (x + 12) + ',346 Z', [x + 6, 330], { nolab: i ? 1 : 0 })); }
+    for (let i = 0; i < 8; i++) { const x = 250 + i * 18; parts.push(P(5, 'M' + x + ',346 L' + x + ',306 L' + (x + 6) + ',298 L' + (x + 12) + ',306 L' + (x + 12) + ',346 Z', [x + 6, 330], { nolab:1 })); }
+    [[30, 360, 1], [60, 366, 7], [96, 360, 6], [290, 364, 7], [330, 360, 1], [368, 366, 6]].forEach(([x, y, n], i) => {
+      parts.push(C(4, x, y + 8, 12, { nolab:1 }), C(n, x, y, 7, { nolab: i % 3 ? 1 : 0 }));
+    });
+    return {
+      id:'house', en:'House', pa:'ਘਰ', roman:'Ghar', parts,
+      det: rays(344, 56, 36, 48, 12).concat(['M185,124 V152', 'M171,138 H199', 'M185,226 V292', 'M168,246 H180 V280 H168 Z', 'M190,246 H202 V280 H190 Z']),
+      soft:['M96,140 L274,140', 'M110,128 L260,128', 'M124,116 L246,116', 'M138,104 L232,104', 'M96,152 L120,152 M250,152 L274,152', 'M92,200 H100 M92,230 H100 M92,260 H100 M270,214 H278 M270,244 H278 M270,274 H278',
+        'M240,96 C236,80 250,72 244,58 C240,48 252,40 248,30', 'M20,300 l6,-10 l6,10 M80,290 l6,-10 l6,10 M360,296 l6,-10 l6,10', 'M330,250 C334,264 336,280 338,296']
+    };
+  }
+
+  function cakePic() {
+    const parts = [ R(7, 0, 0, 400, 300, 0, { lab:[30, 30] }) ];
+    // bunting
+    for (let i = 0; i < 9; i++) { const t = (i + .5) / 9, x = 400 * t, y = 24 + 64 * 4 * t * (1 - t) * .7; const n = [1, 3, 5, 4, 6, 2, 9, 1, 3][i];
+      parts.push(P(n, 'M' + f(x - 15) + ',' + f(y - 3) + ' L' + f(x + 15) + ',' + f(y + 3) + ' L' + f(x) + ',' + f(y + 34) + ' Z', [f(x), f(y + 12)], { nolab: i % 2 ? 1 : 0 })); }
+    // balloons
+    parts.push(E(1, 52, 130, 26, 32), P(1, 'M46,162 L58,162 L52,170 Z', [52, 165], { nolab:1 }), E(5, 350, 124, 26, 32), P(5, 'M344,156 L356,156 L350,164 Z', [350, 159], { nolab:1 }), E(3, 318, 96, 20, 25, 0, { nolab:1 }));
+    parts.push(P(8, 'M0,300 L400,300 L400,400 L0,400 Z', [30, 380]));
+    let cloth = 'M0,296 L400,296 L400,326'; for (let i = 10; i > 0; i--) { const a = i * 40, b = (i - 1) * 40; cloth += ' Q' + (a - 20) + ',350 ' + b + ',326'; } parts.push(P(9, cloth + ' Z', [30, 312]));
+    parts.push(E(10, 200, 318, 150, 18, 0, { lab:[70, 318] }), E(9, 200, 314, 138, 13, 0, { nolab:1 }));
+    // three tiers with dripping icing, berries and sprinkles
+    parts.push(R(2, 80, 236, 240, 80, 10, { lab:[112, 290] }), P(7, drips(80, 320, 242, 8), [120, 250], { nolab:0 }));
+    parts.push(R(7, 110, 168, 180, 72, 10, { lab:[134, 222] }), P(3, drips(110, 290, 174, 6), [150, 182]));
+    parts.push(R(1, 140, 108, 120, 64, 10, { lab:[166, 156] }), P(9, drips(140, 260, 114, 4), [170, 122]));
+    [100, 130, 160, 240, 270, 300].forEach((x, i) => parts.push(C(1, x, 232, 7, { nolab: i ? 1 : 0 })));
+    [130, 150, 250, 270].forEach((x, i) => parts.push(C(6, x, 166, 6, { nolab: i ? 1 : 0 })));
+    // candles and flames
+    [166, 200, 234].forEach((x, i) => {
+      parts.push(R(5, x - 6, 72, 12, 38, 3, { nolab: i ? 1 : 0, lab:[x, 92] }));
+      parts.push(P(2, 'M' + x + ',68 C' + (x - 11) + ',56 ' + (x - 6) + ',42 ' + x + ',34 C' + (x + 6) + ',42 ' + (x + 11) + ',56 ' + x + ',68 Z', [x, 54], { nolab: i ? 1 : 0 }));
+      parts.push(P(3, 'M' + x + ',66 C' + (x - 5) + ',60 ' + (x - 3) + ',52 ' + x + ',46 C' + (x + 3) + ',52 ' + (x + 5) + ',60 ' + x + ',66 Z', [x, 58], { nolab:1 }));
+    });
+    const sprinkles = []; for (let i = 0; i < 26; i++) { const x = 90 + (i * 37) % 220, y = 262 + (i * 13) % 44; sprinkles.push('M' + x + ',' + y + ' l' + (i % 2 ? 5 : -4) + ',' + (i % 3 ? 3 : -3)); }
+    for (let i = 0; i < 14; i++) { const x = 118 + (i * 29) % 164, y = 196 + (i * 11) % 34; sprinkles.push('M' + x + ',' + y + ' l' + (i % 2 ? 4 : -4) + ',3'); }
+    return {
+      id:'cake', en:'Cake', pa:'ਕੇਕ', roman:'Cake', parts,
+      det:['M0,24 Q200,140 400,24', 'M52,170 C60,200 40,230 52,262', 'M350,164 C342,200 360,236 350,270', 'M318,121 C312,150 330,170 320,200'],
+      soft: sprinkles.concat(['M160,84 l12,-6 M160,96 l12,-6 M194,84 l12,-6 M194,96 l12,-6 M228,84 l12,-6 M228,96 l12,-6', 'M40,116 q6,-10 16,-12', 'M338,110 q6,-10 16,-12'])
+    };
+  }
+
+  function carPic() {
+    const parts = [ R(9, 0, 0, 400, 250, 0, { lab:[30, 110] }) ];
+    parts.push(C(3, 60, 56, 26), P(7, cloud(176, 52, .9), [176, 46]), P(7, cloud(322, 70, .7), [322, 64], { nolab:1 }));
+    parts.push(P(6, 'M0,240 L70,150 L120,200 L180,118 L250,210 L304,156 L400,236 Z', [250, 200]), P(9, 'M163,142 L180,118 L198,142 L188,138 L180,146 L172,138 Z', [180, 134], { nolab:1 }), P(9, 'M57,166 L70,150 L84,168 L76,164 L70,170 L64,164 Z', [70, 162], { nolab:1 }));
+    parts.push(R(4, 0, 236, 400, 46, 0, { lab:[30, 258] }));
+    [[24, 236], [376, 234]].forEach(([x, y], i) => { parts.push(R(8, x - 4, y - 30, 8, 30, 1, { nolab:1 }), C(4, x, y - 40, 20, { nolab: i ? 1 : 0 })); });
+    parts.push(R(10, 0, 280, 400, 120, 0, { lab:[30, 380] }));
+    for (let i = 0; i < 6; i++) parts.push(R(3, 8 + i * 70, 364, 40, 8, 2, { nolab: i ? 1 : 0 }));
+    // the car
+    parts.push(P(1, 'M126,244 L164,198 Q170,190 184,190 L264,190 Q278,190 286,198 L326,244 Z', [304, 228]));
+    parts.push(P(1, 'M40,304 Q38,264 62,254 L120,242 L330,242 Q364,246 370,268 L372,304 Z', [70, 278]));
+    parts.push(P(9, 'M142,238 L172,204 Q176,198 184,198 L220,198 L220,238 Z', [190, 222]), P(9, 'M232,238 L232,198 L262,198 Q270,198 276,204 L306,238 Z', [258, 222]));
+    parts.push(P(3, 'M48,274 L364,274 L366,284 L46,284 Z', [300, 279]));
+    parts.push(P(3, 'M350,256 Q366,258 370,272 L350,272 Z', [358, 264], { nolab:1 }), R(2, 40, 258, 10, 16, 2, { nolab:1 }));
+    parts.push(R(10, 194, 252, 18, 6, 3, { nolab:1 }), R(10, 266, 252, 18, 6, 3, { nolab:1 }));
+    parts.push(R(10, 352, 292, 24, 10, 4, { nolab:1 }), R(10, 30, 292, 22, 10, 4, { nolab:1 }));
+    [112, 300].forEach((x, i) => { parts.push(C(10, x, 304, 34, { nolab: i ? 1 : 0, lab:[x, 280] }), C(9, x, 304, 19, { nolab: i ? 1 : 0 }), C(2, x, 304, 7, { nolab:1 })); });
+    [[22, 296, 8], [8, 284, 5]].forEach(([x, y, r]) => parts.push(C(9, x, y, r, { nolab:1 })));
+    return {
+      id:'car', en:'Car', pa:'ਕਾਰ', roman:'Car', parts,
+      det: rays(60, 56, 34, 46, 10).concat(['M226,242 V300', 'M136,242 V296', 'M112,288 L112,320 M96,304 L128,304', 'M300,288 L300,320 M284,304 L316,304']),
+      soft:['M70,262 Q112,236 154,262', 'M258,262 Q300,236 342,262', 'M180,206 L194,232', 'M250,206 L262,230', 'M0,290 H400']
+    };
+  }
+
+  function butterflyPic() {
+    const parts = [ R(9, 0, 0, 400, 400, 0, { lab:[30, 30] }) ];
+    parts.push(P(4, 'M0,334 C100,312 300,312 400,334 L400,400 L0,400 Z', [40, 380]));
+    [[56, 350, 7, 3], [344, 352, 1, 2], [200, 372, 6, 3]].forEach(([x, y, n, cn], k) => {
+      parts.push(P(4, 'M' + (x - 2) + ',' + (y + 40) + ' L' + (x - 2) + ',' + (y + 6) + ' L' + (x + 2) + ',' + (y + 6) + ' L' + (x + 2) + ',' + (y + 40) + ' Z', [x, y + 24], { nolab:1 }));
+      for (let i = 0; i < 6; i++) { const a = (i * 60 - 90) * D; parts.push(P(n, petal(x, y, 4, 20, a, 9), petalLab(x, y, 4, 20, a), { nolab: i ? 1 : 0 })); }
+      parts.push(C(cn, x, y, 6, { nolab:1 }));
+    });
+    const left = [
+      P(6, 'M194,160 C160,96 110,60 66,72 C34,82 34,128 54,160 C74,190 130,204 194,196 Z', [64, 104]),
+      P(7, 'M190,170 C164,128 126,104 96,112 C78,118 78,142 92,160 C110,180 150,188 190,184 Z', [132, 154]),
+      C(3, 88, 84, 9, { nolab:1 }), C(3, 58, 118, 7, { nolab:1 }), C(3, 118, 72, 6, { nolab:1 }), C(5, 124, 140, 10, { lab:[124, 140] }),
+      P(5, 'M194,204 C150,212 96,236 86,280 C78,316 110,336 140,322 C166,310 186,270 196,230 Z', [104, 300]),
+      P(9, 'M190,214 C160,226 126,250 120,278 C116,298 132,306 148,296 C168,282 182,258 190,232 Z', [152, 262]),
+      C(1, 102, 312, 7, { nolab:1 }), C(3, 160, 240, 6, { nolab:1 })
+    ];
+    left.forEach(p => parts.push(p)); left.forEach(p => parts.push(mirrorPart(Object.assign({}, p, { nolab: 1 }))));
+    for (let i = 0; i < 5; i++) parts.push(E(i % 2 ? 3 : 10, 200, 214 + i * 16, 11 - i, 10, 0, { nolab: i ? 1 : 0 }));
+    parts.push(E(8, 200, 186, 14, 20), C(8, 200, 158, 13, { nolab:1 }));
+    parts.push(C(1, 165, 102, 5, { nolab:1 }), C(1, 235, 102, 5, { nolab:1 }));
+    const veins = ['M192,176 C150,140 110,110 80,96', 'M190,186 C150,170 110,160 70,150', 'M192,212 C160,240 130,270 112,300'];
+    return {
+      id:'butterfly', en:'Butterfly', pa:'ਤਿੱਤਲੀ', roman:'Tittli', parts,
+      det:['M195,148 C188,128 176,112 166,104', 'M205,148 C212,128 224,112 234,104'],
+      soft: veins.concat(veins.map(mirror)),
+      top: eye(194, 156, 4) + eye(206, 156, 4) + '<path d="M195,164 Q200,168 205,164" stroke="#2b2418" stroke-width="1.6" fill="none"/>'
+    };
+  }
+
+  function peacockPic() {
+    const parts = [ R(9, 0, 0, 400, 400, 0, { lab:[30, 30] }) ];
+    parts.push(P(4, 'M0,352 C120,334 280,334 400,352 L400,400 L0,400 Z', [40, 384]));
+    const ox = 200, oy = 300, n = 11, angs = Array.from({ length: n }, (_, i) => -165 + i * 150 / (n - 1));
+    const order = angs.map((a, i) => [a, i]).sort((p, q) => Math.abs(q[0] + 90) - Math.abs(p[0] + 90));
+    order.forEach(([a, i]) => parts.push(P(4, petal(ox, oy, 18, 196, a * D, 24), petalLab(ox, oy, 60, 140, a * D), { nolab: i === 5 || i === 1 || i === 9 ? 0 : 1 })));
+    angs.forEach((a, i) => { if (i === 5) return; const [x, y] = pt(ox, oy, 168, a * D).map(f);
+      parts.push(E(3, x, y, 15, 19, a + 90, { nolab: i === 4 ? 0 : 1 }), E(9, x, y, 10, 13, a + 90, { nolab: i === 4 ? 0 : 1, lab:[x, y + 5] }), C(5, x, y + 2, 5, { nolab:1 })); });
+    parts.push(P(5, 'M200,332 C168,332 158,298 170,268 C178,248 186,238 190,214 C192,198 188,180 190,164 C192,148 212,146 214,162 C216,182 210,202 214,222 C220,252 240,272 236,302 C232,324 220,332 200,332 Z', [204, 300]));
+    parts.push(P(8, 'M188,252 C174,272 174,302 194,324 C210,304 212,274 202,252 Z', [192, 288]));
+    parts.push(C(5, 202, 150, 16, { nolab:1 }), P(3, 'M216,146 L234,153 L216,158 Z', [222, 152], { nolab:1 }));
+    [[190, 108], [201, 102], [213, 108]].forEach(([x, y], i) => parts.push(C(5, x, y, 4.5, { nolab: 1 })));
+    return {
+      id:'peacock', en:'Peacock', pa:'ਮੋਰ', roman:'Mor', parts,
+      det:['M196,136 L190,112', 'M201,134 L201,106', 'M206,136 L212,112', 'M192,330 L188,356 M184,356 H196', 'M208,330 L212,356 M206,356 H218'],
+      soft: angs.map(a => { const [x, y] = pt(ox, oy, 150, a * D); return 'M' + ox + ',' + oy + ' L' + f(x) + ',' + f(y); }).concat(['M192,268 q6,6 12,0', 'M190,284 q6,6 12,0', 'M192,300 q6,6 12,0', 'M196,166 q6,4 14,0']),
+      top: eye(206, 146, 4.5)
+    };
+  }
+
+  function elephantPic() {
+    const parts = [ R(9, 0, 0, 400, 280, 0, { lab:[30, 30] }) ];
+    parts.push(C(2, 64, 60, 24), P(7, cloud(300, 50, .8), [300, 44]));
+    parts.push(P(4, 'M0,276 L400,276 L400,400 L0,400 Z', [30, 384]));
+    // palm tree
+    parts.push(P(8, 'M36,292 C40,240 48,190 64,146 L74,150 C60,194 52,242 50,292 Z', [52, 250]));
+    [-170, -130, -95, -55, -15].forEach((a, i) => parts.push(P(4, petal(70, 146, 0, 62, a * D, 18), petalLab(70, 146, 0, 62, a * D), { nolab: i === 2 ? 0 : 1 })));
+    parts.push(C(8, 64, 152, 7, { nolab:1 }), C(8, 76, 156, 7, { nolab:1 }));
+    // elephant
+    parts.push(R(6, 116, 250, 34, 76, 10, { nolab:1 }), R(6, 236, 250, 34, 76, 10, { nolab:1 }));
+    parts.push(E(6, 200, 222, 108, 72, 0, { lab:[150, 270] }));
+    parts.push(R(6, 146, 258, 36, 80, 12, { nolab:1 }), R(6, 266, 258, 36, 80, 12, { nolab:1 }));
+    parts.push(P(6, 'M340,202 C358,224 362,258 354,286 C350,300 366,306 374,294 L380,298 C374,316 340,318 336,294 C334,264 334,238 316,214 Z', [352, 262], { nolab:1 }));
+    parts.push(C(6, 300, 188, 52, { lab:[318, 200] }));
+    parts.push(P(3, 'M330,224 C340,240 354,246 366,242 C354,236 342,228 336,214 Z', [350, 236], { nolab:1 }));
+    parts.push(P(7, 'M282,158 C248,148 232,190 240,224 C246,250 276,256 292,238 C302,220 302,184 282,158 Z', [266, 206]));
+    parts.push(P(2, 'M290,140 C304,132 322,138 330,150 L316,166 C308,158 298,156 286,158 Z', [308, 150]));
+    parts.push(P(1, 'M126,166 C160,150 236,150 256,166 L252,236 C216,252 160,252 132,238 Z', [192, 196]));
+    parts.push(P(3, 'M132,226 C162,240 220,240 253,224 L252,240 C216,256 162,256 132,242 Z', [192, 240]));
+    for (let i = 0; i < 6; i++) { const x = 140 + i * 21, y = 246 + Math.sin(i / 5 * Math.PI) * 6; parts.push(P(2, 'M' + (x - 6) + ',' + f(y) + ' L' + (x + 6) + ',' + f(y) + ' L' + x + ',' + f(y + 14) + ' Z', [x, f(y + 5)], { nolab:1 })); }
+    [[166, 196], [194, 192], [222, 196]].forEach(([x, y], i) => parts.push(P(5, star(x, y, 11, 5), [x, y], { nolab: i === 1 ? 0 : 1 })));
+    return {
+      id:'elephant', en:'Elephant', pa:'ਹਾਥੀ', roman:'Haathi', parts,
+      det:['M94,214 C80,230 82,250 76,262', 'M150,332 q8,-6 16,0 M166,332 q8,-6 16,0', 'M270,332 q8,-6 16,0 M286,332 q8,-6 16,0', 'M128,320 q6,-5 12,0', 'M246,320 q6,-5 12,0'],
+      soft:['M344,250 q8,2 14,-2', 'M342,266 q8,2 14,-2', 'M344,282 q8,2 12,-2', 'M258,194 q10,8 24,6', 'M0,300 q20,-6 40,0 M300,310 q20,-6 40,0 M120,370 q20,-6 40,0'],
+      top: eye(322, 178, 6)
+    };
+  }
+
+  const PICS = [flowerPic(), fishPic(), housePic(), cakePic(), carPic(), butterflyPic(), peacockPic(), elephantPic()];
 
   /* ── tiny helpers ───────────────────────────────────────────────── */
   const $ = id => document.getElementById(id);
@@ -568,8 +717,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
     const base = 'class="' + cls + '" data-i="' + p.i + '" data-n="' + p.n + '"' + (extra || '');
     if (p.s === 'circle') return '<circle ' + base + ' cx="' + p.v[0] + '" cy="' + p.v[1] + '" r="' + p.v[2] + '"/>';
     if (p.s === 'ellipse') {
-      const rot = p.v[4] ? ' transform="rotate(' + p.v[4] + ' ' + p.v[0] + ' ' + p.v[1] + ')"' : '';
-      return '<ellipse ' + base + ' cx="' + p.v[0] + '" cy="' + p.v[1] + '" rx="' + p.v[2] + '" ry="' + p.v[3] + '"' + rot + '/>';
+      const [cx, cy, rx, ry, rot] = p.v;
+      if (!rot) return '<ellipse ' + base + ' cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '"/>';
+      // a rotated ellipse as a path, so CSS transforms on parts never move it
+      const t = rot * Math.PI / 180, dx = rx * Math.cos(t), dy = rx * Math.sin(t), r2 = v => Math.round(v * 100) / 100;
+      return '<path ' + base + ' d="M' + r2(cx + dx) + ',' + r2(cy + dy) + ' A' + rx + ',' + ry + ' ' + rot + ' 1 1 ' + r2(cx - dx) + ',' + r2(cy - dy) + ' A' + rx + ',' + ry + ' ' + rot + ' 1 1 ' + r2(cx + dx) + ',' + r2(cy + dy) + ' Z"/>';
     }
     if (p.s === 'rect') {
       return '<rect ' + base + ' x="' + p.v[0] + '" y="' + p.v[1] + '" width="' + p.v[2] + '" height="' + p.v[3] + '" rx="' + (p.v[4] || 0) + '"/>';
@@ -582,22 +734,20 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
     const parts = pic.parts.map((p, i) => (p.i = i, p));
     const fills = parts.map(p => shapeEl(p, 'part')).join('');
     const ink = parts.map(p => shapeEl(p, 'part')).join('');
-    const nums = opts.hideNums ? '' : parts.map(p =>
-      '<g class="num" data-i="' + p.i + '"><circle cx="' + p.lab[0] + '" cy="' + p.lab[1] + '" r="13.5"/>' +
+    const nums = opts.hideNums ? '' : parts.filter(p => !p.nolab).map(p =>
+      '<g class="num" data-i="' + p.i + '"><circle cx="' + p.lab[0] + '" cy="' + p.lab[1] + '" r="9.5"/>' +
       '<text x="' + p.lab[0] + '" y="' + p.lab[1] + '">' + p.n + '</text></g>'
     ).join('');
+    const lines = (arr, cls) => (arr || []).map(d => '<path' + (cls ? ' class="' + cls + '"' : '') + ' d="' + d + '"/>').join('');
     return '' +
       '<svg class="art' + (opts.cls ? ' ' + opts.cls : '') + '" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" aria-label="' + pic.en + ' colouring picture">' +
-        '<defs>' +
-          '<filter id="wob' + (opts.k || '') + '" x="-12%" y="-12%" width="124%" height="124%">' +
-            '<feTurbulence type="fractalNoise" baseFrequency="0.016" numOctaves="2" seed="9" result="n"/>' +
-            '<feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G"/>' +
-          '</filter>' +
-        '</defs>' +
+        '<defs><clipPath id="clip' + (opts.k || '') + '"><rect x="0" y="0" width="400" height="400" rx="26"/></clipPath></defs>' +
+        '<g clip-path="url(#clip' + (opts.k || '') + ')">' +
         '<g class="fills">' + fills + '</g>' +
-        '<g class="ink" filter="url(#wob' + (opts.k || '') + ')">' + ink + '</g>' +
-        (pic.det ? '<g class="det">' + pic.det.split(' M').map((seg, i) => '<path d="' + (i ? 'M' : '') + seg + '"/>').join('') + '</g>' : '') +
-        (FACES[pic.id] ? '<g class="faces">' + FACES[pic.id] + '</g>' : '') +
+        '<g class="ink">' + ink + '</g>' +
+        '<g class="det">' + lines(pic.det) + lines(pic.soft, 'soft') + '</g>' +
+        (pic.top ? '<g class="faces">' + pic.top + '</g>' : '') +
+        '</g>' +
         '<g class="nums">' + nums + '</g>' +
         '<g class="fx"></g>' +
       '</svg>';
@@ -772,13 +922,13 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   function tryFill(el, ev) {
     if (state.done) return;
     const idx = +el.dataset.i;
-    if (state.filled[idx]) { sfx.tap(); return; }
+    if (state.filled[idx] === state.sel) { sfx.tap(); return; }
     fill(idx, el, ev);
   }
 
   function fill(idx, el, ev) {
-    state.filled[idx] = true;
-    state.history.push(idx);
+    state.history.push({ idx, prev: state.filled[idx] || 0 });
+    state.filled[idx] = state.sel;
     const c = byNum(state.sel);
     el.style.fill = c.hex;
     el.classList.add('just');
@@ -804,16 +954,16 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   /* take the last colour back off the paper */
   function undo() {
     if (state.done || !state.history.length) return;
-    const idx = state.history.pop();
-    delete state.filled[idx];
+    const h = state.history.pop(), idx = h.idx;
+    if (h.prev) state.filled[idx] = h.prev; else delete state.filled[idx];
     const el = $('paper').querySelector('.fills .part[data-i="' + idx + '"]');
     if (el) {
-      el.style.fill = '';
+      el.style.fill = h.prev ? byNum(h.prev).hex : '';
       el.classList.add('just');
       setTimeout(() => el.classList.remove('just'), 460);
     }
     const badge = $('paper').querySelector('.num[data-i="' + idx + '"]');
-    if (badge) badge.classList.remove('filled');
+    if (badge && !h.prev) badge.classList.remove('filled');
     updateProgress();
     updateUndo();
     sfx.tap();

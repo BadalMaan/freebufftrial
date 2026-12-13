@@ -526,6 +526,35 @@ button{font:inherit;cursor:pointer;color:inherit}
   .card{padding:10px 16px 8px}
   .hero h1{margin:8px 0 10px}
 }
+
+/* ================= simple & light ================= */
+#home .hero p,#home .hero-badges,#home .eyebrow,#home .hint,#home .bar .tag{display:none!important}
+#home .home-grid{align-items:center}
+#home .hero h1{margin:0}
+#home .names{grid-template-columns:1fr 1fr}
+#home .names label{font-size:0}
+#home .names input{padding:9px 11px}
+#home .sections small{display:none}
+#play .scale-wrap,#play .turn,#play .scene-veil{display:none!important}
+#play.has-3d .word-line:before{display:none}
+#play.has-3d .word-line{background:#ffffffeb;border-radius:22px;padding:12px 30px 10px;margin:0 auto;width:fit-content;max-width:92vw;box-shadow:0 14px 30px -14px #1d355766}
+#play.has-3d .word{color:#1d3557;text-shadow:none}
+#play.has-3d .word-sub{color:#6b84a3;text-shadow:none}
+#play.has-3d .reveal,#play .reveal{color:#2f74d6;text-shadow:none;opacity:1}
+/* who is playing: a simple list down the left side */
+#play .score-rail{position:absolute;left:16px;top:78px;z-index:6;flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;padding:0;gap:8px;width:200px}
+#play .score{padding:8px 12px 8px 8px;border-radius:16px;background:#ffffffeb;border:2px solid #fff}
+#play .score .score-avatar{width:36px;height:36px;font-size:12px}
+#play .score .score-meta b{font-size:14px;max-width:96px}
+#play .score .score-meta small{font-size:10px;letter-spacing:.6px;color:#e08a12}
+#play .score .score-meta small:empty{display:none}
+#play .score .score-points{font-size:22px;margin-left:auto}
+#play .score.on{transform:scale(1.05);transform-origin:left center;border-color:#ffb02e;background:#fff8e6;box-shadow:0 14px 28px #f0a12e40}
+@media (max-width:760px){
+  #play .score-rail{position:relative;left:auto;top:auto;width:auto;flex-direction:row;flex-wrap:wrap;justify-content:center;padding:4px 10px;gap:6px}
+  #play .score .score-points{font-size:16px}
+  #play .score .score-meta b{font-size:12px;max-width:70px}
+}
 </style>
 </head>
 <body>
@@ -621,7 +650,7 @@ button{font:inherit;cursor:pointer;color:inherit}
       </div>
       <div class="word-line">
         <div class="word" id="cardWord">Apple</div>
-        <div class="word-sub"><span id="cardNum">01</span> · SAY IT IN PUNJABI</div>
+        <div class="word-sub">CARD <span id="cardNum">01</span></div>
         <div class="answer-line hidden" id="answer"><span></span></div>
         <button id="btnReveal" class="reveal">SHOW PUNJABI</button>
       </div>
@@ -636,7 +665,7 @@ button{font:inherit;cursor:pointer;color:inherit}
     <div class="wawa" id="wawa"></div>
   </div>
   <div class="actions" id="actions">
-    <button id="btnYes" class="yes">✓ CORRECT <small id="yesPts">+10</small></button>
+    <button id="btnYes" class="yes">✓ RIGHT <small id="yesPts">+10</small></button>
     <button id="btnNo" class="no">✗ NOT YET</button>
   </div>
   <div class="turn">
@@ -1025,7 +1054,7 @@ button{font:inherit;cursor:pointer;color:inherit}
       el.innerHTML = '<span class="score-avatar"></span><span class="score-meta"><b></b><small>TURN</small></span><span class="score-points"></span>';
       el.querySelector('.score-avatar').textContent = initials(playerName(i));
       el.querySelector('.score-meta b').textContent = playerName(i);
-      el.querySelector('.score-meta small').textContent = i === state.turn ? 'YOUR TURN' : 'WAITING';
+      el.querySelector('.score-meta small').textContent = i === state.turn ? '🎤 YOUR TURN' : '';
       el.querySelector('.score-points').textContent = fmtPts(pts);
       wrap.appendChild(el);
     });

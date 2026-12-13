@@ -19,18 +19,70 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* ══ before the start: plain white, names only ═══════════ */
-  .start { position: fixed; inset: 0; z-index: 40; background: #fff; display: none; place-items: center; }
+  /* ══ start screen: light, illustrated ═══════════════════ */
+  .start {
+    position: fixed; inset: 0; z-index: 40; display: none; place-items: center; overflow: hidden;
+    background:
+      radial-gradient(60% 50% at 18% 10%, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 70%),
+      linear-gradient(180deg, #dff1ff 0%, #f3f9ff 52%, #fff8ee 100%);
+  }
+  .start::before {
+    content: ''; position: absolute; left: -5%; right: -5%; bottom: -1px; height: 22vh;
+    border-radius: 50% 50% 0 0 / 30px 30px 0 0;
+    background: linear-gradient(180deg, #a6dc78 0%, #84c75a 40%, #6fb548 100%);
+    box-shadow: inset 0 6px 0 rgba(255, 255, 255, .35);
+  }
+  .start::after {
+    content: ''; position: absolute; left: 50%; bottom: 0; width: 4px; height: 22vh; transform: translateX(-50%);
+    background: rgba(255, 255, 255, .85);
+  }
   body.menu .start { display: grid; }
   body.menu .bar, body.menu .board { display: none; }
-  .start__pick { display: grid; gap: 16px; width: min(380px, 84vw); }
-  .start__pick button {
-    border: 2px solid #e9edf3; background: #fff; border-radius: 16px; padding: 22px 18px; cursor: pointer;
-    font-family: inherit; font-size: clamp(17px, 2.6vh, 22px); font-weight: 800; color: #0f172a; letter-spacing: .2px;
-    transition: border-color .15s, transform .12s, box-shadow .15s;
+  .start__in { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2vh, 22px); width: min(860px, 94vw); }
+  .start__title { margin: 0; text-align: center; line-height: .95; }
+  .start__title b {
+    display: block; font-size: clamp(40px, 9vh, 92px); font-weight: 800; letter-spacing: -.01em;
+    text-shadow: 0 4px 0 rgba(15, 23, 42, .08);
   }
-  .start__pick button:hover { transform: translateY(-2px); border-color: #bbdefb; box-shadow: 0 12px 24px -16px rgba(15, 23, 42, .5); }
-  .start__pick button:active { transform: translateY(0); }
+  .start__title .t-blue { color: #1f6fd0; }
+  .start__title .t-of { color: #f2a516; font-size: .62em; vertical-align: .18em; padding: 0 .1em; }
+  .start__title .t-red { color: #e0342f; }
+  .start__title small {
+    display: inline-block; margin-top: 6px; padding: 4px 16px; border-radius: 999px; background: #fff;
+    font-family: "Noto Sans Gurmukhi", sans-serif; font-size: clamp(15px, 2.6vh, 22px); font-weight: 700; color: #6b4a1e;
+    box-shadow: 0 4px 12px -6px rgba(107, 74, 30, .45);
+  }
+  .start__art { --hh: clamp(54px, min(17vh, 19vw), 150px); position: relative; height: calc(var(--hh) * 1.02); display: flex; justify-content: center; }
+  .start__art .world { position: relative; left: auto; transform: none; transition: none; }
+  .start__pick { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 2vw, 22px); width: 100%; }
+  .start__pick button {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px;
+    border: 0; border-radius: 22px; padding: clamp(14px, 2.4vh, 24px) 14px; cursor: pointer; color: #fff;
+    font-family: inherit; font-size: clamp(17px, 2.7vh, 24px); font-weight: 800; letter-spacing: .2px;
+    transition: transform .14s, box-shadow .14s;
+  }
+  .start__pick button[data-mode="arrange"] { background: linear-gradient(160deg, #3d8fe8, #1f6fd0); box-shadow: 0 7px 0 #17539c, 0 18px 30px -14px rgba(23, 83, 156, .7); }
+  .start__pick button[data-mode="find"] { background: linear-gradient(160deg, #ff6f5e, #e0342f); box-shadow: 0 7px 0 #a8221e, 0 18px 30px -14px rgba(168, 34, 30, .7); }
+  .start__pick button:hover { transform: translateY(-3px); }
+  .start__pick button:active { transform: translateY(5px); box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+  .demo { display: flex; align-items: center; gap: 6px; font-family: "Noto Sans Gurmukhi", sans-serif; }
+  .demo i {
+    font-style: normal; display: grid; place-items: center; min-width: clamp(30px, 5vh, 42px); height: clamp(32px, 5.4vh, 46px); padding: 0 6px;
+    border-radius: 10px; background: #fff; color: #17324f; font-size: clamp(17px, 3vh, 25px); font-weight: 700;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .18);
+  }
+  .demo i:nth-child(1) { transform: rotate(-6deg); } .demo i:nth-child(2) { transform: rotate(5deg); } .demo i:nth-child(3) { transform: rotate(-3deg); }
+  .demo .arr { font-family: "Onest", sans-serif; font-size: 22px; opacity: .9; }
+  .demo .ok { background: #fff6c9; color: #1a7a33; }
+  .demo .glass { font-size: clamp(22px, 4vh, 32px); }
+  .demo i.hit { background: #fff6c9; color: #1a7a33; outline: 3px solid #ffd54a; }
+  .cloud { position: absolute; z-index: 1; width: 120px; height: 36px; border-radius: 40px; background: #fff; opacity: .9; animation: drift 38s linear infinite; }
+  .cloud::before, .cloud::after { content: ''; position: absolute; background: #fff; border-radius: 50%; }
+  .cloud::before { width: 54px; height: 54px; left: 18px; top: -26px; }
+  .cloud::after { width: 40px; height: 40px; left: 60px; top: -18px; }
+  .cloud.c1 { top: 9%; left: 6%; } .cloud.c2 { top: 16%; right: 8%; transform: scale(.75); animation-duration: 46s; } .cloud.c3 { top: 4%; left: 58%; transform: scale(.55); animation-duration: 52s; }
+  @keyframes drift { 50% { translate: 40px 0; } }
+  @media (max-width: 560px) { .start__pick { grid-template-columns: 1fr; } }
 
   /* ══ top bar ═════════════════════════════════════════════ */
   .bar {
@@ -82,14 +134,14 @@
     position: relative; flex: 1 1 auto; min-height: 0;
     display: flex; flex-direction: column;
     background: #fff; overflow: hidden;
-    --hh: 180px; --pull: 0px;
+    --hh: 180px; --pull: 0px; --winx: 120px;
   }
   .bg { position: absolute; inset: 0; pointer-events: none; }
   .half { position: absolute; top: 0; bottom: 0; width: 50.1%; }
   .half--blue { left: 0; background: linear-gradient(100deg, #eaf3ff 0%, #f6faff 62%, #ffffff 100%); }
   .half--red { right: 0; background: linear-gradient(260deg, #ffeeeb 0%, #fff7f5 62%, #ffffff 100%); }
   .center-line {
-    position: absolute; left: 50%; top: calc(var(--hh) * 1.02); bottom: 4%; width: 2px; transform: translateX(-50%);
+    position: absolute; left: 50%; top: calc(var(--hh) * 1.12); bottom: 4%; width: 2px; transform: translateX(-50%);
     background-image: repeating-linear-gradient(#cfd8e3 0 8px, rgba(0, 0, 0, 0) 8px 16px);
   }
 
@@ -186,82 +238,133 @@
 
   .loading { font-size: 12px; font-weight: 800; color: #b0bec5; letter-spacing: 1.4px; }
 
-  /* ══ stage: the pullers ══════════════════════════════════ */
+  /* ══ stage: a grass field and the pullers ═════════════════ */
   .stage {
-    position: relative; flex: 0 0 auto; height: calc(var(--hh) + clamp(4px, 1.2vh, 14px));
+    position: relative; flex: 0 0 auto; height: calc(var(--hh) * 1.08 + clamp(4px, 1.2vh, 14px));
+    background: linear-gradient(180deg, #e3f3ff 0%, #f2f9ff 55%, #f7fbf2 100%);
   }
+  .turf {
+    position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--hh) * .2);
+    background:
+      linear-gradient(rgba(255, 255, 255, .92), rgba(255, 255, 255, .92)) calc(50% - var(--winx)) 0 / 3px 100% no-repeat,
+      linear-gradient(rgba(255, 255, 255, .92), rgba(255, 255, 255, .92)) calc(50% + var(--winx)) 0 / 3px 100% no-repeat,
+      linear-gradient(#ffffff, #ffffff) 50% 0 / 5px 100% no-repeat,
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 40px, rgba(0, 0, 0, .03) 40px 80px),
+      linear-gradient(180deg, #a9dd7d 0%, #8acb5e 45%, #74b94b 100%);
+    box-shadow: inset 0 4px 0 rgba(255, 255, 255, .35);
+  }
+  .turf::before {
+    /* a muddy patch in the middle, where the feet slide */
+    content: ''; position: absolute; left: 50%; top: 22%; width: calc(var(--winx) * 1.3); height: 46%;
+    transform: translateX(-50%); border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(150, 104, 56, .55), rgba(150, 104, 56, .2) 70%, rgba(150, 104, 56, 0));
+  }
+  .flagpost {
+    position: absolute; bottom: calc(var(--hh) * .14); width: 3px; height: calc(var(--hh) * .34); background: #8d6e63; border-radius: 2px;
+  }
+  .flagpost::after {
+    content: ''; position: absolute; top: 0; left: 3px; width: calc(var(--hh) * .14); height: calc(var(--hh) * .09);
+    clip-path: polygon(0 0, 100% 50%, 0 100%); animation: pennant 1.6s ease-in-out infinite; transform-origin: left center;
+  }
+  .flagpost--b { left: calc(50% - var(--winx) - 1px); } .flagpost--b::after { background: #1f6fd0; }
+  .flagpost--r { left: calc(50% + var(--winx) - 1px); } .flagpost--r::after { background: #e0342f; left: auto; right: 3px; clip-path: polygon(100% 0, 0 50%, 100% 100%); transform-origin: right center; }
+  @keyframes pennant { 50% { transform: scaleX(.8) skewY(-6deg); } }
+
   .world {
-    position: absolute; left: 50%; bottom: 0;
-    display: flex; align-items: flex-end; justify-content: center;
+    position: absolute; left: 50%; bottom: calc(var(--hh) * .02);
+    display: flex; align-items: flex-end; justify-content: center; gap: calc(var(--hh) * .5);
     transform: translateX(calc(-50% + var(--pull)));
     transition: transform .8s cubic-bezier(.22, .9, .3, 1);
     will-change: transform;
   }
-  .team-figures { display: flex; align-items: flex-end; }
-  .hero { position: relative; z-index: 2; width: calc(var(--hh) * .72); height: var(--hh); margin-left: calc(var(--hh) * -.09); }
+  .team-figures { position: relative; z-index: 2; display: flex; align-items: flex-end; }
+  .hero { position: relative; z-index: 2; width: calc(var(--hh) * .72); height: var(--hh); margin-left: calc(var(--hh) * -.04); }
   .hero:first-child { margin-left: 0; }
-  .hero svg { display: block; width: 100%; height: 100%; overflow: visible; transform: rotate(var(--tilt, 0deg)); transform-origin: bottom center; }
+  .hero svg { display: block; width: 100%; height: 100%; overflow: visible; transform: rotate(var(--tilt, 0deg)); transform-origin: 70% 95%; }
 
   /* the bob runs on its own composited layer: the artwork inside never
      repaints, which is what made six pullers stutter on a school laptop */
   .hero__bob {
-    width: 100%; height: 100%;
+    width: 100%; height: 100%; transform-origin: 70% 95%;
     transform: translateZ(0); will-change: transform;
     animation: bob 1.15s ease-in-out infinite; animation-delay: var(--d, 0s);
   }
   @keyframes bob {
     0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-    50% { transform: translate3d(0, -3px, 0) rotate(-1.2deg); }
+    50% { transform: translate3d(-1px, 1px, 0) rotate(-2deg); }
   }
 
   /* the team that just won a pull digs in harder */
-  .team-figures.lean .hero__bob { animation: lean 1.15s ease-in-out infinite; }
+  .team-figures.lean .hero__bob { animation: lean .5s ease-in-out infinite; }
   @keyframes lean {
-    0%, 100% { transform: translate3d(0, 0, 0) rotate(-1deg); }
-    50% { transform: translate3d(0, -3px, 0) rotate(-4.5deg); }
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); }
+    50% { transform: translate3d(-3px, 1px, 0) rotate(-7deg); }
   }
-  .team-figures.dragged { animation: dragged .6s ease-out; }
-  @keyframes dragged { 45% { transform: translateX(10px) rotate(2deg); } }
+  /* the losers stumble forward towards the middle */
+  .team-figures.dragged .hero__bob { animation: dragged .6s ease-out; }
+  @keyframes dragged { 40% { transform: translate3d(4px, -2px, 0) rotate(7deg); } }
+  /* dust kicked up by the feet */
+  .hero::after {
+    content: ''; position: absolute; left: 55%; bottom: 0; width: calc(var(--hh) * .5); height: calc(var(--hh) * .2);
+    border-radius: 50%; pointer-events: none; opacity: 0;
+    background: radial-gradient(closest-side, rgba(176, 134, 86, .7), rgba(176, 134, 86, .3) 55%, rgba(176, 134, 86, 0));
+  }
+  .team-figures.dragged .hero::after, .team-figures.lean .hero::after { animation: dust .75s ease-out; }
+  @keyframes dust {
+    0% { opacity: .95; transform: translate(-30%, 10%) scale(.35); }
+    100% { opacity: 0; transform: translate(-75%, -40%) scale(1.25); }
+  }
 
-  /* after the last pull: winners hop, losers go limp */
+  /* after the last pull: winners hop, losers sit down */
   .team-figures.win .hero__bob { animation: winHop .66s cubic-bezier(.3, .9, .35, 1) infinite; animation-delay: var(--d, 0s); }
   @keyframes winHop {
-    0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-    35% { transform: translate3d(0, -20px, 0) rotate(3deg); }
-    65% { transform: translate3d(0, -4px, 0) rotate(-1deg); }
+    0%, 100% { transform: translate3d(0, 0, 0) rotate(8deg); }
+    35% { transform: translate3d(0, -20px, 0) rotate(12deg); }
+    65% { transform: translate3d(0, -4px, 0) rotate(9deg); }
   }
   .team-figures.lose .hero__bob { animation: slump .55s ease-out forwards; }
-  @keyframes slump { to { transform: translate3d(0, 5px, 0) rotate(6deg); } }
-  .world.strain { animation: strain .45s ease-out; }
-  @keyframes strain { 30% { transform: translateX(calc(-50% + var(--pull))) rotate(-.5deg); } }
+  @keyframes slump { to { transform: translate3d(6px, 6px, 0) rotate(16deg); } }
+  .world.strain .rope-line { animation: ropeShake .45s ease-out; }
+  @keyframes ropeShake { 20% { transform: translateY(-2px); } 45% { transform: translateY(2px); } 70% { transform: translateY(-1px); } }
 
-  /* one continuous rope: the ends hang down to the floor behind each team */
-  .rope {
-    position: absolute; left: calc(var(--hh) * -.5); width: calc(100% + var(--hh));
-    bottom: calc(var(--hh) * .01); height: calc(var(--hh) * .34);
-    display: block; z-index: 3; overflow: visible; pointer-events: none;
+  /* one thick braided rope at hand height, the spare ends lying on the grass */
+  .rope-line {
+    position: absolute; z-index: 1; left: calc(var(--hh) * -.06); right: calc(var(--hh) * -.06);
+    --rt: max(7px, calc(var(--hh) * .058));
+    bottom: calc(var(--hh) * .409 - var(--rt) / 2); height: var(--rt); border-radius: 99px;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, .38), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .22)),
+      repeating-linear-gradient(118deg, #e7c48a 0 3px, #c4914f 3px 6px, #9d6a31 6px 8px);
+    box-shadow: 0 2px 3px rgba(60, 40, 16, .3);
   }
-  .rope path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-  .rope .cord { stroke: #101010; stroke-width: 4; }
-  .rope .cord--shine { stroke: rgba(255, 255, 255, .22); stroke-width: 1.2; }
+  .rope-tail {
+    position: absolute; z-index: 1; bottom: 0; width: calc(var(--hh) * .55); height: calc(var(--hh) * .45);
+    overflow: visible; pointer-events: none;
+  }
+  .rope-tail--l { right: calc(100% + var(--hh) * .06 - 2px); }
+  .rope-tail--r { left: calc(100% + var(--hh) * .06 - 2px); transform: scaleX(-1); }
+  .rope-tail .c1 { fill: none; stroke: #b07c3e; stroke-linecap: round; }
+  .rope-tail .c2 { fill: none; stroke: #e7c48a; stroke-linecap: butt; stroke-dasharray: 3 4; }
 
+  /* the red marker tied to the middle of the rope */
   .knot {
-    position: absolute; left: 50%; bottom: calc(var(--hh) * .325); z-index: 4;
-    width: 9px; height: 9px; min-width: 7px; min-height: 7px;
-    transform: translate(-50%, 50%); border-radius: 50%; background: #111;
+    position: absolute; left: 50%; z-index: 3; bottom: calc(var(--hh) * .409);
+    width: max(10px, calc(var(--hh) * .075)); height: max(10px, calc(var(--hh) * .075));
+    transform: translate(-50%, 50%); border-radius: 40%; background: radial-gradient(circle at 35% 35%, #ff6f61, #c62828);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
   }
   .knot::after {
-    content: ''; position: absolute; left: 50%; top: 7px;
-    width: calc(var(--hh) * .105); min-width: 14px; height: calc(var(--hh) * .1); min-height: 13px;
-    background: linear-gradient(180deg, #ef5350, #b71c1c);
-    clip-path: polygon(0 0, 100% 0, 0 100%);
-    transform-origin: left top;
+    content: ''; position: absolute; left: 50%; top: 70%;
+    width: calc(var(--hh) * .1); min-width: 12px; height: calc(var(--hh) * .2); min-height: 22px;
+    background: linear-gradient(90deg, #e53935 0 33%, #ffffff 33% 66%, #e53935 66%);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+    transform: translateX(-50%); transform-origin: top center;
     animation: flag 1.4s ease-in-out infinite;
   }
-  @keyframes flag { 50% { transform: rotate(-9deg) scaleX(.92); } }
+  @keyframes flag { 50% { transform: translateX(-50%) rotate(-10deg) scaleX(.9); } }
 
   .pull-banner {
-    position: absolute; left: 50%; top: calc(var(--hh) + 44px); z-index: 9; pointer-events: none;
+    position: absolute; left: 50%; top: calc(var(--hh) * 1.08 + 46px); z-index: 9; pointer-events: none;
     transform: translate(-50%, -50%) scale(.76); opacity: 0;
     font-weight: 800; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap;
     font-size: clamp(16px, min(5.2vw, 6vh), 58px);
@@ -360,9 +463,14 @@
 <body class="menu">
 
 <div class="start" id="startScreen">
+  <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i>
+  <div class="start__in">
+  <h1 class="start__title"><b><span class="t-blue">Tug</span> <span class="t-of">of</span> <span class="t-red">War</span></b><small>ਰੱਸਾ-ਕਸ਼ੀ</small></h1>
+  <div class="start__art" id="startArt"></div>
   <div class="start__pick">
-    <button type="button" data-mode="arrange">Arrange the Letters</button>
-    <button type="button" data-mode="find">Find the Word</button>
+    <button type="button" data-mode="arrange"><span class="demo"><i>ਲ</i><i>ਕ</i><i>ਮ</i><span class="arr">→</span><i class="ok">ਕਮਲ</i></span>Arrange the Letters</button>
+    <button type="button" data-mode="find"><span class="demo"><span class="glass">🔍</span><i>ਘਰ</i><i class="hit">ਕਮਲ</i><i>ਫੁੱਲ</i></span>Find the Word</button>
+  </div>
   </div>
 </div>
 
@@ -399,12 +507,13 @@
 
   <div class="title" aria-hidden="true"><b class="t-blue">Tug</b><b>of</b><b class="t-red">War</b></div>
 
-  <div class="stage">
+  <div class="stage" id="stage">
+    <div class="turf"></div>
+    <i class="flagpost flagpost--b"></i><i class="flagpost flagpost--r"></i>
     <div class="world" id="world">
-      <svg class="rope" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path class="cord" d="M2 98 C 1 62, 5 22, 12 7 L 88 7 C 95 22, 99 62, 98 98"></path>
-        <path class="cord cord--shine" d="M4 96 C 3 62, 6 23, 13 8 L 87 8 C 94 23, 97 62, 96 96"></path>
-      </svg>
+      <div class="rope-line"></div>
+      <svg class="rope-tail rope-tail--l" viewBox="0 0 100 82" aria-hidden="true"><path class="c1" stroke-width="7" d="M102 8.5 C 70 8.5, 52 16, 42 40 C 34 60, 40 74, 62 75 C 84 76, 90 68, 76 64 C 60 60, 30 70, 6 76"></path><path class="c2" stroke-width="7" d="M102 8.5 C 70 8.5, 52 16, 42 40 C 34 60, 40 74, 62 75 C 84 76, 90 68, 76 64 C 60 60, 30 70, 6 76"></path></svg>
+      <svg class="rope-tail rope-tail--r" viewBox="0 0 100 82" aria-hidden="true"><path class="c1" stroke-width="7" d="M102 8.5 C 70 8.5, 52 16, 42 40 C 34 60, 40 74, 62 75 C 84 76, 90 68, 76 64 C 60 60, 30 70, 6 76"></path><path class="c2" stroke-width="7" d="M102 8.5 C 70 8.5, 52 16, 42 40 C 34 60, 40 74, 62 75 C 84 76, 90 68, 76 64 C 60 60, 30 70, 6 76"></path></svg>
       <i class="knot"></i>
       <div class="team-figures blue" id="figBlue"></div>
       <div class="team-figures red" id="figRed"></div>

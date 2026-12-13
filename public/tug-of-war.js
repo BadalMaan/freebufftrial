@@ -246,71 +246,75 @@
     const skin = SKINS[i % SKINS.length];
     const skinDark = SKIN_DARK[i % SKIN_DARK.length];
     const pid = 'tee' + (++heroId);
+    const hair = ['#1b1b1b', '#3b2416', '#1b1b1b', '#5a3a1e'][i % 4];
+    const girl = i === 1;
+    /* a side-on puller facing right: leaning far back, front heel dug in,
+       both arms straight out, fists closed round the rope at y=104 */
     return `<svg viewBox="0 0 130 176" aria-hidden="true">
       <defs>
-        <pattern id="${pid}" width="16" height="18" patternUnits="userSpaceOnUse">
-          <rect width="16" height="18" fill="${t.shirt}"></rect>
-          <path d="M4 2 q4.5 4.5 0 9 q-4.5 -4.5 0 -9z" fill="${t.pattern}" opacity=".95"></path>
-          <path d="M12 10 q4.5 4.5 0 9 q-4.5 -4.5 0 -9z" fill="${t.pattern}" opacity=".95"></path>
-          <circle cx="8" cy="14" r="1.5" fill="${t.dot}" opacity=".9"></circle>
+        <pattern id="${pid}" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)">
+          <rect width="14" height="14" fill="${t.shirt}"></rect>
+          <rect y="9" width="14" height="3" fill="${t.pattern}" opacity=".55"></rect>
         </pattern>
+        <linearGradient id="${pid}s" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".22"></stop><stop offset=".6" stop-color="#000" stop-opacity="0"></stop></linearGradient>
       </defs>
-      <ellipse cx="74" cy="170" rx="44" ry="5.5" fill="rgba(15,23,42,.12)"></ellipse>
-      <g class="fig">
-        <!-- far leg + shoe -->
-        <g class="leg leg--far">
-        <path d="M57 106 C 49 122, 44 136, 42 151" stroke="#0f1524" stroke-width="13.5" fill="none" stroke-linecap="round"></path>
-        <rect x="23" y="149" width="35" height="15" rx="7.5" fill="${t.shoeDark}"></rect>
-        <rect x="23" y="158" width="35" height="5" rx="2.5" fill="#ffffff" opacity=".85"></rect>
-        </g>
-        <!-- far arm behind the body -->
-        <path d="M60 80 C 74 95, 86 106, 95 110" stroke="${t.dark}" stroke-width="10" fill="none" stroke-linecap="round"></path>
-        <circle cx="97" cy="111" r="5.6" fill="${skinDark}"></circle>
-        <!-- near leg + shoe -->
-        <g class="leg leg--near">
-        <path d="M68 106 C 79 122, 84 136, 86 151" stroke="#1b2438" stroke-width="15" fill="none" stroke-linecap="round"></path>
-        <rect x="69" y="149" width="37" height="16" rx="8" fill="${t.shoe}"></rect>
-        <rect x="69" y="158" width="37" height="6" rx="3" fill="#ffffff" opacity=".9"></rect>
-        </g>
-        <!-- torso -->
-        <path d="M50 63 C 44 83, 46 97, 52 110 L80 112 C 80 93, 77 73, 69 59 Z" fill="url(#${pid})" stroke="${t.trim}" stroke-width="2.4" stroke-linejoin="round"></path>
-        <path d="M52 63 C 46 83, 48 97, 54 110 L65 111 C 61 92, 61 73, 66 61 Z" fill="rgba(0,0,0,.12)"></path>
-        <path d="M62 60 q5 7 11 3" stroke="#ffffff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".55"></path>
-        <path d="M53 105 L79 107" stroke="${t.trim}" stroke-width="3" opacity=".45"></path>
-        <!-- near arm -->
-        <path d="M64 70 C 76 82, 87 94, 94 102" stroke="url(#${pid})" stroke-width="15" fill="none" stroke-linecap="round"></path>
-        <path d="M92 100 L107 112" stroke="${skin}" stroke-width="10.5" fill="none" stroke-linecap="round"></path>
-        <circle cx="109" cy="114" r="6.8" fill="${skin}"></circle>
-        <path d="M105 109 q5 3 1 7" stroke="${skinDark}" stroke-width="1.7" fill="none" stroke-linecap="round" opacity=".65"></path>
-        <path d="M61 88 C 72 101, 82 111, 89 117" stroke="url(#${pid})" stroke-width="14" fill="none" stroke-linecap="round"></path>
-        <path d="M87 116 L100 122" stroke="${skin}" stroke-width="10" fill="none" stroke-linecap="round"></path>
-        <circle cx="102" cy="124" r="6.4" fill="${skin}"></circle>
-        <path d="M98 120 q5 2 2 6" stroke="${skinDark}" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".6"></path>
-        <!-- head -->
-        <rect x="49" y="50" width="12" height="14" rx="4" fill="${skin}"></rect>
-        <circle cx="48" cy="40" r="17" fill="${skin}"></circle>
-        <circle cx="34" cy="42" r="4.4" fill="${skin}"></circle>
-        <path d="M31 36 q0 -18 17 -18 q11 0 15 9 q-10 -5 -18 1 q-8 6 -14 8z" fill="${t.hair}"></path>
-        <path d="M28 29 q1 -19 20 -19 q19 0 20 19 z" fill="#1b2030"></path>
-        <rect x="27" y="26" width="42" height="7" rx="3.5" fill="#0d111c"></rect>
-        <path d="M37 19 q4 -6 9 -1 M49 15 q4 -5 9 0" stroke="#ffffff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".5"></path>
-        <!-- face -->
-        <path d="M52 32 q6 -3 10 0" stroke="#1b1b1b" stroke-width="1.9" fill="none" stroke-linecap="round"></path>
-        <ellipse cx="55.5" cy="39.5" rx="3.3" ry="4" fill="#ffffff"></ellipse>
-        <circle cx="56.6" cy="40" r="2.2" fill="#1b1b1b"></circle>
-        <path d="M62 42 q3.5 4 0 6.5" stroke="${skinDark}" stroke-width="2.2" fill="none" stroke-linecap="round"></path>
-        <path d="M53 50 q5 4 9 0" stroke="#a1583f" stroke-width="2.3" fill="none" stroke-linecap="round"></path>
-        <circle cx="51" cy="46" r="3.8" fill="#ef8f7a" opacity=".26"></circle>
+      <ellipse cx="72" cy="170" rx="52" ry="5" fill="rgba(40,60,20,.22)"></ellipse>
+      <!-- far arm (behind the body), hand further along the rope -->
+      <path d="M40 72 L60 86" stroke="${t.dark}" stroke-width="11" stroke-linecap="round" fill="none"></path>
+      <path d="M58 85 L98 103" stroke="${skinDark}" stroke-width="8.5" stroke-linecap="round" fill="none"></path>
+      <!-- far leg: knee bent, pushing back -->
+      <path d="M52 112 L40 136 L32 158" stroke="#1d2740" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"></path>
+      <path d="M18 156 q2 -6 12 -6 l10 1 q5 1 5 7 v4 h-27 z" fill="${t.shoeDark}"></path>
+      <rect x="18" y="160" width="27" height="4" rx="2" fill="#fff" opacity=".85"></rect>
+      <!-- near leg: straight and braced, heel in the grass -->
+      <path d="M60 110 L82 130 L100 152" stroke="#26314d" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" fill="none"></path>
+      <g transform="rotate(-24 103 158)">
+        <path d="M92 152 q2 -6 12 -6 l12 1 q8 2 8 9 v4 h-32 z" fill="${t.shoe}"></path>
+        <rect x="92" y="156" width="32" height="5" rx="2.5" fill="#fff" opacity=".9"></rect>
       </g>
+      <!-- shorts -->
+      <path d="M44 104 q10 -6 24 -2 l4 12 q-14 8 -28 2 z" fill="#26314d"></path>
+      <!-- torso, leaning back from the hips -->
+      <path d="M46 114 C 36 100, 26 88, 22 76 Q 24 60, 42 60 C 52 76, 62 92, 70 106 Q 60 116, 46 114 Z" fill="url(#${pid})" stroke="${t.trim}" stroke-width="2.2" stroke-linejoin="round"></path>
+      <path d="M46 114 C 36 100, 26 88, 22 76 Q 24 60, 42 60 C 52 76, 62 92, 70 106 Q 60 116, 46 114 Z" fill="url(#${pid}s)"></path>
+      <!-- head, chin up, gritted teeth -->
+      <rect x="30" y="52" width="11" height="12" rx="4" fill="${skin}" transform="rotate(-30 35 58)"></rect>
+      <circle cx="31" cy="42" r="16" fill="${skin}"></circle>
+      <path d="M15 40 q-1 -20 18 -20 q14 1 15 12 q-8 -5 -15 -2 q-7 3 -10 14 z" fill="${hair}"></path>
+      ${girl ? `<path d="M16 36 q-12 6 -10 22 q4 -6 9 -8 z" fill="${hair}"></path><circle cx="15" cy="34" r="3.2" fill="${t.pattern}"></circle>` : ''}
+      <path d="M16 32 q16 -9 32 -1" stroke="${t.shirt}" stroke-width="5" fill="none" stroke-linecap="round"></path>
+      <circle cx="24" cy="45" r="3.6" fill="${skinDark}"></circle>
+      <path d="M38 35 l7 2.5" stroke="#1b1b1b" stroke-width="2.2" stroke-linecap="round"></path>
+      <ellipse cx="41" cy="40.5" rx="2.6" ry="3" fill="#fff"></ellipse>
+      <circle cx="42" cy="40.7" r="1.7" fill="#1b1b1b"></circle>
+      <path d="M46 44 q2.5 3 -.5 5" stroke="${skinDark}" stroke-width="2" fill="none" stroke-linecap="round"></path>
+      <path d="M36 50.5 h9 q0 4 -4.5 4 q-4.5 0 -4.5 -4 z" fill="#fff" stroke="#8a3b2a" stroke-width="1.4" stroke-linejoin="round"></path>
+      <path d="M38.5 50.6 v3.4 M41.2 50.6 v3.8" stroke="#c9b9b0" stroke-width=".8"></path>
+      <circle cx="35" cy="47" r="3.4" fill="#ef8f7a" opacity=".3"></circle>
+      <path d="M17 50 q-2 4 0 6" stroke="#7fc7ff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"></path>
+      <!-- near arm, straight to the rope -->
+      <path d="M42 70 L60 84" stroke="url(#${pid})" stroke-width="13" stroke-linecap="round" fill="none"></path>
+      <path d="M58 83 L80 101" stroke="${skin}" stroke-width="9.5" stroke-linecap="round" fill="none"></path>
+      <!-- fists wrapped round the rope -->
+      <rect x="92" y="96.5" width="12" height="15" rx="5" fill="${skinDark}"></rect>
+      <path d="M95 99 v10 M98.5 99 v10" stroke="rgba(0,0,0,.18)" stroke-width="1"></path>
+      <rect x="75" y="96" width="13" height="16" rx="5.5" fill="${skin}"></rect>
+      <path d="M78.5 98.5 v11 M82 98.5 v11 M85.2 99 v9.5" stroke="${skinDark}" stroke-width="1.1" opacity=".8"></path>
     </svg>`;
   }
 
+  function heroRow(side, n) {
+    return Array.from({ length: n }, (_, i) => `<div class="hero" style="--d:${(i * 0.21).toFixed(2)}s;--tilt:${i % 2 ? -1.5 : -3}deg;${side === 'red' ? 'transform:scaleX(-1)' : ''}"><div class="hero__bob">${heroSVG(side, i)}</div></div>`).join('');
+  }
+
   function buildTeams() {
-    const row = (side) => [0, 1, 2]
-      .map((i) => `<div class="hero" style="--d:${(i * 0.34).toFixed(2)}s;--tilt:${i % 2 ? -5 : -6.5}deg;${side === 'red' ? 'transform:scaleX(-1)' : ''}"><div class="hero__bob">${heroSVG(side, i)}</div></div>`)
-      .join('');
-    $('#figBlue').innerHTML = row('blue');
-    $('#figRed').innerHTML = row('red');
+    $('#figBlue').innerHTML = heroRow('blue', 3);
+    $('#figRed').innerHTML = heroRow('red', 3);
+    const art = $('#startArt');
+    if (art) {
+      const tail = $('.rope-tail--l').outerHTML + $('.rope-tail--r').outerHTML;
+      art.innerHTML = `<div class="world"><div class="rope-line"></div>${tail}<i class="knot"></i><div class="team-figures blue">${heroRow('blue', 2)}</div><div class="team-figures red">${heroRow('red', 2)}</div></div>`;
+    }
   }
 
   /* ── state ────────────────────────────────────────────────── */
@@ -616,9 +620,10 @@
     const W = board.clientWidth;
     const H = board.clientHeight;
     if (!W || !H) return;
-    const hh = Math.max(44, Math.min(H * 0.34, W / 4.7, 260));
+    const hh = Math.max(44, Math.min(H * 0.3, W / (W < 700 ? 5.4 : 6.4), 230));
     state.hh = hh;
     board.style.setProperty('--hh', `${hh.toFixed(1)}px`);
+    board.style.setProperty('--winx', `${(WIN_AT * stepPx()).toFixed(1)}px`);
     applyRope(false);
   }
 
