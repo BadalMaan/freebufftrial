@@ -42,8 +42,8 @@ const MAPS = [
   { id: 'beach', name: 'Beach' },
 ];
 
-const NG = 5;            // gates before the finish
-const GAP = 48;          // distance between gates
+const NG = 9;            // gates before the finish
+const GAP = 52;          // distance between gates
 const X0 = 40;           // first gate
 const LANE = 3.6;
 const FINX = X0 + (NG - 1) * GAP + 42;
@@ -122,6 +122,7 @@ function instances(geo, mat, list) {
 /* spots beside the road: x along the track, z away from it */
 function scatter(r, n, zMin, zMax, both = true, side = 1) {
   const out = [];
+  n = Math.round(n * ROAD_LEN / 484);   // same density however long the track is
   for (let i = 0; i < n; i++) {
     const s = both ? (r() < 0.5 ? -1 : 1) : side;
     out.push({ x: ROAD_START - 40 + r() * (ROAD_LEN + 120), z: s * (zMin + r() * (zMax - zMin)), s: 0.7 + r() * 0.7, ry: r() * Math.PI * 2 });
@@ -277,7 +278,7 @@ function mountains(r, n, zMin, zMax, colorFn, hMin, hMax, rMin, rMax, sides = [-
     }
     g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const s = sides[i % sides.length];
-    g.applyMatrix4(M4(-200 + r() * 760, h / 2 - 2, s * (zMin + r() * (zMax - zMin)), 1, 1, 1, r() * 6));
+    g.applyMatrix4(M4(-200 + r() * (ROAD_LEN + 400), h / 2 - 2, s * (zMin + r() * (zMax - zMin)), 1, 1, 1, r() * 6));
     g.computeVertexNormals();
     geos.push(g);
   }
@@ -338,7 +339,7 @@ const MAP_BUILD = {
     deck.position.set(ROAD_START + ROAD_LEN / 2, -0.9, 0); g.add(deck);
     rails(g, '#f2f2f2');
     const red = std('#e2553b', { roughness: 0.5 });
-    const towersX = [-50, 110, 270, 430];
+    const towersX = []; for (let tx = -50; tx < ROAD_END + 120; tx += 160) towersX.push(tx);
     towersX.forEach((tx) => {
       [-10.2, 10.2].forEach((z) => { const l = new THREE.Mesh(new THREE.BoxGeometry(2, 52, 2), red); l.position.set(tx, 10, z); g.add(l); });
       [12, 28, 34].forEach((y) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 22), red); b.position.set(tx, y, 0); g.add(b); });
@@ -358,10 +359,10 @@ const MAP_BUILD = {
     for (let x = ROAD_START; x < ROAD_END; x += 40) { if (towersX.some((t) => Math.abs(t - x) < 20)) continue; const p = new THREE.Mesh(new THREE.CylinderGeometry(2, 2.6, 15, 10), std('#cfc6b8')); p.position.set(x, -9, 0); g.add(p); }
     // islands, a lighthouse and boats
     const isl = [];
-    for (let i = 0; i < 14; i++) isl.push({ x: -200 + r() * 800, z: (r() < 0.5 ? -1 : 1) * (150 + r() * 300), s: 20 + r() * 40 });
+    for (let i = 0; i < 22; i++) isl.push({ x: -200 + r() * (ROAD_LEN + 400), z: (r() < 0.5 ? -1 : 1) * (150 + r() * 300), s: 20 + r() * 40 });
     isl.forEach((p) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), std(r() < 0.5 ? '#7cc35b' : '#5aab4a', { flatShading: true })); m.scale.set(p.s * 1.6, p.s * 0.35, p.s); m.position.set(p.x, -16, p.z); g.add(m); });
     const boat = prefab([[new THREE.BoxGeometry(6, 1.2, 2.2), '#ffffff', M4(0, 0.6, 0)], [new THREE.BoxGeometry(2.4, 1, 1.6), '#ffd54a', M4(-0.6, 1.6, 0)], [new THREE.ConeGeometry(1.6, 5, 3), '#ffffff', M4(1, 4, 0, 1, 1, 0.12)]]);
-    const boats = []; for (let i = 0; i < 12; i++) boats.push({ x: -150 + r() * 600, y: -16, z: (r() < 0.5 ? -1 : 1) * (40 + r() * 150), s: 1.2 + r(), ry: r() * 6 });
+    const boats = []; for (let i = 0; i < 18; i++) boats.push({ x: -150 + r() * (ROAD_LEN + 200), y: -16, z: (r() < 0.5 ? -1 : 1) * (40 + r() * 150), s: 1.2 + r(), ry: r() * 6 });
     const bm = instances(boat, flat(), boats.map((p) => M4(p.x, p.y, p.z, p.s, p.s, p.s, p.ry))); g.add(bm);
     g.add(mountains(r, 12, 420, 700, (f) => (f > 0.8 ? '#e9f3f7' : f > 0.4 ? '#8fb6a0' : '#79a988'), 80, 170, 70, 130));
   },
@@ -381,7 +382,7 @@ const MAP_BUILD = {
       for (let x = ROAD_START - 40; x < ROAD_END + 40; x += 18 + r() * 8) {
         [-1, 1].forEach((s) => { if (r() < 0.55) list.push({ x: x + r() * 6, z: s * (24 + r() * 26 + k * 4) }); });
       }
-      const far = []; for (let i = 0; i < 30; i++) far.push({ x: -200 + r() * 800, z: (r() < 0.5 ? -1 : 1) * (110 + r() * 160) });
+      const far = []; for (let i = 0; i < 30; i++) far.push({ x: -200 + r() * (ROAD_LEN + 400), z: (r() < 0.5 ? -1 : 1) * (110 + r() * 160) });
       const all = list.filter(() => r() < 0.45).concat(far.slice(0, 8));
       const im = new THREE.InstancedMesh(new THREE.BoxGeometry(sz[0], sz[1], sz[2]), std(0xffffff, { map: winTex, roughness: 0.6, metalness: 0.05 }), all.length);
       all.forEach((p, i) => { im.setMatrixAt(i, M4(p.x, sz[1] / 2, p.z)); im.setColorAt(i, new THREE.Color(pal[(i + k) % pal.length])); });
@@ -399,12 +400,12 @@ const MAP_BUILD = {
     g.add(groundPlane('#f2cf95', 'rgba(214,160,92,.7)'));
     shoulders(g, '#e8bf80');
     const geos = [];
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 40; i++) {
       const h = 18 + r() * 40, rad = 14 + r() * 30, s = r() < 0.5 ? -1 : 1;
       const parts = [];
       const layers = 4;
       for (let k = 0; k < layers; k++) parts.push([new THREE.CylinderGeometry(rad * (1 - k * 0.06), rad * (1.04 - k * 0.06), h / layers, 9), ['#d9824a', '#e7a064', '#c96f3d', '#efb37a'][k], M4(0, h / layers * (k + 0.5), 0)]);
-      const g2 = prefab(parts); g2.applyMatrix4(M4(-150 + r() * 700, 0, s * (60 + r() * 260), 1, 1, 1, r() * 6)); geos.push(g2);
+      const g2 = prefab(parts); g2.applyMatrix4(M4(-150 + r() * (ROAD_LEN + 300), 0, s * (60 + r() * 260), 1, 1, 1, r() * 6)); geos.push(g2);
     }
     g.add(new THREE.Mesh(mergeGeometries(geos), flat()));
     placeInstanced(g, cactus(), scatter(r, 70, 14, 70).map((p) => ({ ...p, s: p.s * 0.9 })));
@@ -590,6 +591,7 @@ const sfx = {
   open: () => noise(0.5, 0.18, 900),
   good: () => { tone(523, 1046, 0.18, 'triangle', 0.14); tone(784, 1568, 0.25, 'triangle', 0.12, 0.12); },
   crash: () => { noise(0.6, 0.45, 2600); tone(180, 50, 0.5, 'square', 0.12); },
+  shuffle: () => [0, 1, 2, 3].forEach((i) => tone(500 + i * 120, 700 + i * 120, 0.08, 'triangle', 0.06, i * 0.09)),
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, f, 0.3, 'triangle', 0.14, i * 0.14)),
 };
 
@@ -704,11 +706,74 @@ function driveTo(car, x, z, dur, e = ease.io, reverse = false) {
   }, e);
 }
 
+function driveAlong(car, pts, dur, e = ease.io) {
+  const o = car.obj;
+  const curve = new THREE.CatmullRomCurve3([o.position.clone(), ...pts.map(([x, z]) => new THREE.Vector3(x, 0, z))], false, 'centripetal');
+  const tan = new THREE.Vector3();
+  return tween(dur, (k) => {
+    const q = curve.getPointAt(Math.min(1, k)); o.position.set(q.x, 0, q.z);
+    curve.getTangentAt(Math.min(0.999, k), tan);
+    o.rotation.y = THREE.MathUtils.clamp(Math.atan2(-tan.z, tan.x), -0.7, 0.7);
+    if (k >= 1) o.rotation.y = 0;
+  }, e);
+}
+
+/* ── fair randomness: a fresh, even shuffle every time ────────────── */
+function rand() { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; }
+function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+
+/* ── road blocks between the gates: always in view, the cars steer round them ── */
+const BLOCKS = {
+  cones(x, z) {
+    const g = new THREE.Group(), cone = prefab([[new THREE.ConeGeometry(0.45, 1.3, 12), '#ff6d1f', M4(0, 0.75, 0)], [new THREE.CylinderGeometry(0.3, 0.36, 0.22, 12), '#ffffff', M4(0, 0.75, 0)], [new THREE.BoxGeometry(1, 0.12, 1), '#ff6d1f', M4(0, 0.06, 0)]]);
+    [-2.2, 0, 2.2].forEach((dx, i) => { const m = new THREE.Mesh(cone, flat({ flatShading: false })); m.position.set(x + dx, 0, z + (i - 1) * 0.9); g.add(m); });
+    return g;
+  },
+  barrels(x, z) {
+    const g = new THREE.Group();
+    const cols = ['#e53935', '#1e88e5', '#e53935'];
+    [[-1, -0.7], [0.4, 0.8], [1.6, -0.5]].forEach(([dx, dz], i) => {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.5, 16), std(cols[i], { roughness: 0.4, metalness: 0.3 }));
+      b.position.set(x + dx, 0.75, z + dz); g.add(b);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.15, 16), std('#ffffff')); ring.position.set(x + dx, 1.05, z + dz); g.add(ring);
+    });
+    return g;
+  },
+  barrier(x, z) {
+    const g = new THREE.Group();
+    const board = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1, 3.2), [hazard, hazard, std('#ffffff'), std('#ffffff'), hazard, hazard]);
+    board.position.set(x, 1.1, z); g.add(board);
+    [-1.3, 1.3].forEach((dz) => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.2), std('#e9e9e9')); leg.position.set(x, 0.35, z + dz); g.add(leg); });
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffb300' })); lamp.position.set(x, 1.8, z); g.add(lamp);
+    animated.push((t) => { lamp.visible = Math.sin(t * 8) > 0; });
+    return g;
+  },
+  tyres(x, z) {
+    const g = new THREE.Group(), tyre = new THREE.TorusGeometry(0.55, 0.24, 8, 18), m = std('#26292e', { roughness: 0.9 });
+    [[0, 0, 0], [0, 0.42, 0], [0, 0.84, 0], [1.3, 0, 0.6], [1.3, 0.42, 0.6], [-1.2, 0, 0.5]].forEach(([dx, dy, dz]) => { const t = new THREE.Mesh(tyre, m); t.rotation.x = Math.PI / 2; t.position.set(x + dx, 0.25 + dy, z + dz); g.add(t); });
+    return g;
+  },
+};
+function buildBlocks() {
+  const g = new THREE.Group();
+  G.sections = [];
+  const kinds = Object.keys(BLOCKS);
+  for (let i = 0; i < NG; i++) {
+    const x = gateX(i) + 14;
+    const blocked = new Set(shuffle([0, 1, 2, 3]).slice(0, rand() < 0.5 ? 1 : 2));
+    blocked.forEach((l) => g.add(BLOCKS[kinds[Math.floor(rand() * kinds.length)]](x, laneZ(l))));
+    G.sections.push({ x, blocked });
+  }
+  return g;
+}
+
 /* ── game state ───────────────────────────────────────────────────── */
-const G = { players: [], turn: -1, phase: 'idle', running: false, gateTypes: [], clock: 0, shake: 0, camPos: new THREE.Vector3(), camLook: new THREE.Vector3(), focus: null, winner: null };
+const G = { players: [], turn: -1, phase: 'idle', running: false, clock: 0, shake: 0, camPos: new THREE.Vector3(), camLook: new THREE.Vector3(), focus: null, winner: null, sections: [], shotView: null };
+const HAZARD_DMG = 15, SHOT_DMG = 20, BONUS = 15;
 
 function parkSpots() {
-  // waiting cars line up behind their next gate; the car whose turn it is waits at the front
+  // waiting cars line up in the two outside lanes behind their next gate, leaving the middle free;
+  // the car whose turn it is waits in the middle at the front
   const groups = new Map();
   G.players.forEach((p, i) => {
     if (p.finished) return;
@@ -721,7 +786,7 @@ function parkSpots() {
     let k = 0;
     list.forEach((i) => {
       if (i === G.turn && G.phase !== 'idle') { spots[i] = { x: gx - 9, z: 0 }; return; }
-      spots[i] = { x: gx - 15 - Math.floor(k / 4) * 6.5, z: laneZ(k % 4) }; k++;
+      spots[i] = { x: gx - 15 - Math.floor(k / 2) * 6.5, z: laneZ(k % 2 ? 3 : 0) }; k++;
     });
   });
   return spots;
@@ -764,6 +829,8 @@ function renderHud() {
     d.style.top = `${3 - (seen[v] - 1) * 7}px`;
     d.style.zIndex = i === G.turn ? 5 : 1;
   });
+  const cur = G.players[G.turn];
+  $('#turnStreak').textContent = cur && cur.streak ? '🔥'.repeat(Math.min(cur.streak, 4)) : '';
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -771,21 +838,30 @@ function popText(text, cls, worldPos) {
   const v = worldPos.clone().project(camera);
   const el = document.createElement('div');
   el.className = 'pop ' + cls; el.textContent = text;
-  el.style.left = `${(v.x + 1) / 2 * innerWidth}px`; el.style.top = `${(1 - v.y) / 2 * innerHeight}px`;
+  el.style.left = `${THREE.MathUtils.clamp((v.x + 1) / 2 * innerWidth, 90, innerWidth - 90)}px`;
+  el.style.top = `${THREE.MathUtils.clamp((1 - v.y) / 2 * innerHeight, 120, innerHeight - 120)}px`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 1400);
 }
 
 function lanesOn(on) { $('#lanes').classList.toggle('off', !on); }
 
-async function nextTurn() {
+/* the doors spin before every choice: the hazards behind them are rolled again each time */
+async function shuffleDoors(gate) {
+  sfx.shuffle();
+  await Promise.all(gate.shutters.map((s, i) => wait(i * 0.08).then(() => tween(0.55, (k) => { s.rotation.y = k * Math.PI * 2; }, ease.io)).then(() => { s.rotation.y = 0; })));
+}
+
+function advance() {
   if (!G.running) return;
-  const n = G.players.length;
-  let next = G.turn;
-  next = (next + 1) % n;
-  G.turn = next;
+  beginTurn((G.turn + 1) % G.players.length);
+}
+
+async function beginTurn(i) {
+  if (!G.running) return;
+  G.turn = i;
   G.phase = 'move';
-  const p = G.players[next];
+  const p = G.players[i];
   $('#turn').hidden = false;
   $('#turn').style.setProperty('--c', p.color);
   $('#turnName').textContent = p.name;
@@ -803,8 +879,10 @@ async function nextTurn() {
     p.out = false; p.power = 40;
     renderHud();
     await wait(0.5);
-    return nextTurn();
+    return advance();
   }
+  await shuffleDoors(gates[p.p]);
+  if (!G.running) return;
   G.phase = 'choose';
   lanesOn(true);
 }
@@ -814,60 +892,156 @@ async function choose(lane) {
   G.phase = 'reveal';
   lanesOn(false);
   sfx.tap();
-  const p = G.players[G.turn], gi = p.p, gate = gates[gi], gx = gate.x;
-  // two hazard lanes, two clear lanes — rolled fresh every turn
-  const lanes = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
-  const bad = new Set(lanes.slice(0, 2));
-  const type = G.gateTypes[gi];
+  const p = G.players[G.turn], gi = p.p, gate = gates[gi], gx = gate.x, z = laneZ(lane);
+  // a brand-new layout for this try: 2 hazard lanes out of 4, any 2, and any hazard
+  const isBad = shuffle([0, 1, 2, 3]).slice(0, 2).includes(lane);
+  const type = OB_TYPES[Math.floor(rand() * OB_TYPES.length)];
   obstacleTick = [];
   obstacleGroup.clear();
-  let hitX = gx + 1;
-  for (let l = 0; l < 4; l++) {
-    const o = bad.has(l) ? OBSTACLES[type](gx, laneZ(l)) : safeMarks(gx, laneZ(l));
-    obstacleGroup.add(o.g); obstacleTick.push(o.tick);
-    if (l === lane && o.hit) hitX = o.hit;
+  let pop = null, hitX = gx + 1;
+  if (isBad) {
+    const o = OBSTACLES[type](gx, z);
+    pop = new THREE.Group(); pop.position.set(gx + 3.5, 0, z);
+    o.g.position.set(-(gx + 3.5), 0, -z);
+    pop.add(o.g); pop.scale.set(1, 0.001, 1); pop.visible = false;
+    obstacleGroup.add(pop);
+    // each hazard's motion is timed from its pop so it strikes just as the car arrives
+    const off = { crusher: 0.78, hammer: 0.68, spikes: 0.09 }[type] || 0;
+    let t0 = null;
+    obstacleTick.push((t, dt) => { if (!pop.visible) return; if (t0 == null) t0 = t; o.tick(t - t0 + off, dt); });
+    hitX = o.hit;
   }
-  // steer into the chosen lane while the shutters roll up
-  const steer = driveTo(p, gx - 8, laneZ(lane), 0.6);
+  const door = gate.shutters[lane];
   sfx.open();
-  await Promise.all([steer, ...gate.shutters.map((s, i) => wait(i * 0.06).then(() => tween(0.6, (k) => { s.scale.y = 1 - k * 0.94; }, ease.out)))]);
-  await wait(0.45);
+  await Promise.all([driveTo(p, gx - 8, z, 0.6), tween(0.6, (k) => { door.scale.y = 1 - k * 0.94; }, ease.out)]);
+  await wait(0.3);
   if (!G.running) return;
   sfx.rev();
-  if (!bad.has(lane)) {
-    // clear lane: drive on through the gate
+  if (!isBad) {
+    // clear lane: race on through the gate, round the road blocks, to the next gate
     const last = gi === NG - 1;
-    const target = last ? FINX + 30 : gateX(gi + 1) - 9;
-    popText('SAFE!', 'good', new THREE.Vector3(gx + 2, 3, laneZ(lane)));
+    const sec = G.sections[gi];
+    let fl = lane;
+    if (sec.blocked.has(lane)) {
+      const free = [0, 1, 2, 3].filter((l) => !sec.blocked.has(l)).sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane) || rand() - 0.5);
+      fl = free[0];
+    }
+    const zf = laneZ(fl);
+    const end = last ? FINX + 30 : gateX(gi + 1) - 9;
+    const pts = [[gx + 5, z], [sec.x - 5, zf], [sec.x + 5, zf], [sec.x + 13, 0], [end, 0]];
+    G.driving = true;
+    const drive = driveAlong(p, pts, last ? 3 : 2.6, ease.io);
+    await wait(0.5);
+    popText('SAFE!', 'good', new THREE.Vector3(gx + 2, 3, z));
     sfx.good();
     p.p += 1;
-    G.speedLines = 1;
-    await driveTo(p, target, 0, last ? 2.2 : 1.8, ease.io);
-    if (last) { p.finished = true; G.winner = G.turn; return endRace(); }
-  } else {
-    // hazard: crash, lose power, bounce back
-    await driveTo(p, hitX - 2.2, laneZ(lane), 0.45, ease.in);
-    const dmg = 15 + Math.floor(Math.random() * 4);
-    p.power = Math.max(0, p.power - dmg);
-    const at = new THREE.Vector3(hitX - 0.4, 1.2, laneZ(lane));
-    sparks(at, 90, type === 'fire' ? ['#ff6a00', '#ffd54a', '#ff3b30'] : undefined);
-    puff(at.clone(), '#8b939c', 3);
-    sfx.crash();
-    G.shake = 0.6;
-    popText(`−${dmg}%`, 'bad', at.clone().add(new THREE.Vector3(0, 2.5, 0)));
+    p.streak = (p.streak || 0) + 1;
     renderHud();
-    const body = p.obj.userData.body;
-    tween(0.7, (k) => { body.rotation.z = Math.sin(k * Math.PI * 3) * 0.12 * (1 - k); body.rotation.x = Math.sin(k * Math.PI * 4) * 0.08 * (1 - k); });
-    await tween(0.8, (k) => { p.obj.position.x = hitX - 2.2 - k * 8; p.obj.rotation.y = Math.sin(k * Math.PI) * 0.5 * (lane < 2 ? 1 : -1); }, ease.out);
-    p.obj.rotation.y = 0;
-    if (p.power <= 0) { p.out = true; popText('0% · PIT STOP', 'bad', p.obj.position.clone().add(new THREE.Vector3(0, 3, 0))); }
+    await drive;
+    G.driving = false;
+    tween(0.45, (k) => { door.scale.y = 0.06 + k * 0.94; }, ease.in);
+    if (last) { p.finished = true; G.winner = G.turn; return endRace(); }
+    // rewards for a run of safe gates
+    if (p.streak % 4 === 0) {
+      const before = p.power;
+      p.power = Math.min(100, p.power + BONUS);
+      popText(`+${p.power - before || 0}% ❤️`, 'good', p.obj.position.clone().add(new THREE.Vector3(0, 3, 0)));
+      sfx.good(); renderHud();
+      await wait(1);
+    }
+    if (p.streak % 3 === 0) await shootTurn(G.turn);
+    obstacleGroup.clear(); obstacleTick = [];
+    // no hit yet: the same player goes again
+    return beginTurn(G.turn);
   }
+  // hazard: it springs out of the road right in front of the car and hits it
+  const drive = driveTo(p, hitX - 2.2, z, 0.6, ease.in);
+  await wait(0.3);
+  pop.visible = true;
+  noise(0.25, 0.35, 500); tone(300, 90, 0.25, 'square', 0.1);
+  puff(new THREE.Vector3(gx + 3.5, 0.5, z), '#b9a58a', 4, 0.8, 1);
+  const backOut = (k) => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
+  tween(0.28, (k) => { pop.scale.y = Math.max(0.001, k); }, backOut);
+  await drive;
+  p.streak = 0;
+  hurt(p, HAZARD_DMG, new THREE.Vector3(hitX - 0.4, 1.2, z), type === 'fire' ? ['#ff6a00', '#ffd54a', '#ff3b30'] : undefined);
+  await tween(0.8, (k) => { p.obj.position.x = hitX - 2.2 - k * 8; p.obj.rotation.y = Math.sin(k * Math.PI) * 0.5 * (lane < 2 ? 1 : -1); }, ease.out);
+  p.obj.rotation.y = 0;
+  await tween(0.35, (k) => { pop.scale.y = Math.max(0.001, 1 - k); }, ease.in);
   renderHud();
-  await wait(0.4);
-  // roll the shutters back down and clear the hazards
-  await Promise.all(gate.shutters.map((s) => tween(0.45, (k) => { s.scale.y = 0.06 + k * 0.94; }, ease.in)));
+  await wait(0.3);
+  await tween(0.45, (k) => { door.scale.y = 0.06 + k * 0.94; }, ease.in);
   obstacleGroup.clear(); obstacleTick = [];
-  nextTurn();
+  advance();
+}
+
+function hurt(p, dmg, at, colors) {
+  p.power = Math.max(0, p.power - dmg);
+  sparks(at, 90, colors);
+  puff(at.clone(), '#8b939c', 3);
+  sfx.crash();
+  G.shake = 0.6;
+  popText(`−${dmg}%`, 'bad', at.clone().add(new THREE.Vector3(0, 2.5, 0)));
+  const body = p.obj.userData.body;
+  tween(0.7, (k) => { body.rotation.z = Math.sin(k * Math.PI * 3) * 0.12 * (1 - k); body.rotation.x = Math.sin(k * Math.PI * 4) * 0.08 * (1 - k); });
+  if (p.power <= 0 && !p.out) { p.out = true; setTimeout(() => popText('0% · PIT STOP', 'bad', p.obj.position.clone().add(new THREE.Vector3(0, 3, 0))), 700); }
+  renderHud();
+}
+
+/* ── 3 safe gates in a row: shoot another car ─────────────────────── */
+function pickTarget(si) {
+  return new Promise((res) => {
+    const list = $('#shootList');
+    list.innerHTML = G.players.map((q, i) => (i === si || q.finished ? '' : `<button data-t="${i}" style="--c:${q.color}"><img src="${CARS[q.car].img}" alt=""><b>${esc(q.name)}</b><span>${q.power}%</span></button>`)).join('');
+    $('#shoot').hidden = false;
+    list.onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; sfx.tap(); $('#shoot').hidden = true; res(+b.dataset.t); };
+  });
+}
+async function shootTurn(si) {
+  const s = G.players[si];
+  if (!G.players.some((q, i) => i !== si && !q.finished)) return;
+  G.phase = 'shoot';
+  popText('🔫 SHOOT!', 'good', s.obj.position.clone().add(new THREE.Vector3(0, 3, 0)));
+  const ti = await pickTarget(si);
+  if (!G.running) return;
+  const t = G.players[ti];
+  // a little blaster pops up on the roof and turns to the target
+  const gun = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.3, 14), darkMetal);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.5, 10), darkMetal); barrel.rotation.z = -Math.PI / 2; barrel.position.set(0.75, 0.2, 0);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.18, 10), std(s.color)); tip.rotation.z = -Math.PI / 2; tip.position.set(1.45, 0.2, 0);
+  gun.add(base, barrel, tip);
+  gun.position.y = (s.obj.userData.h || 1.2) + 0.05; gun.scale.setScalar(0.01);
+  s.obj.add(gun);
+  const sp = s.obj.position, tp = t.obj.position;
+  const far = sp.distanceTo(tp) > 30;
+  G.shotView = { a: s, b: t, mode: far ? 'a' : 'mid' };
+  gun.rotation.y = Math.atan2(-(tp.z - sp.z), tp.x - sp.x);
+  await tween(0.35, (k) => gun.scale.setScalar(Math.max(0.01, k)), ease.out);
+  await wait(0.8);
+  const from = new THREE.Vector3(), to = new THREE.Vector3();
+  const shots = [];
+  for (let n = 0; n < 6; n++) {
+    shots.push(wait(n * 0.13).then(() => {
+      tip.getWorldPosition(from);
+      to.copy(t.obj.position).add(new THREE.Vector3((rand() - 0.5) * 1.2, 0.7 + rand() * 0.5, (rand() - 0.5) * 1));
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe066' }));
+      b.scale.set(4, 1, 1); b.position.copy(from); fx.group.add(b);
+      const a = from.clone(), c = to.clone();
+      b.rotation.y = Math.atan2(-(c.z - a.z), c.x - a.x);
+      puff(from.clone(), '#ffd54a', 1.2, 0.3, 0);
+      tone(1100, 220, 0.12, 'square', 0.07);
+      return tween(far ? 1.9 : Math.max(0.25, a.distanceTo(c) / 60), (k) => b.position.lerpVectors(a, c, k), ease.lin).then(() => { fx.group.remove(b); sparks(c, 25); });
+    }));
+  }
+  if (far) wait(0.75).then(() => { if (G.shotView) G.shotView.mode = 'b'; });
+  await Promise.all(shots);
+  hurt(t, SHOT_DMG, t.obj.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
+  await wait(1.1);
+  await tween(0.3, (k) => gun.scale.setScalar(Math.max(0.01, 1 - k)), ease.in);
+  s.obj.remove(gun);
+  G.shotView = null;
+  await wait(0.5);
 }
 
 function endRace() {
@@ -888,9 +1062,20 @@ function endRace() {
   setTimeout(() => { $('#result').hidden = false; }, 1400);
 }
 
+function goFull() {
+  try {
+    const d = document; let pd = null;
+    try { if (window.parent !== window) pd = window.parent.document; } catch (e) { pd = null; }
+    if (d.fullscreenElement || d.webkitFullscreenElement || (pd && (pd.fullscreenElement || pd.webkitFullscreenElement))) return;
+    const el = d.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) { const r = req.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); }
+  } catch (e) { /* full screen is optional */ }
+}
+
 async function startRace() {
   ac();
-  $('#setup').hidden = true; $('#result').hidden = true; $('#loading').hidden = false;
+  goFull();
+  $('#setup').hidden = true; $('#result').hidden = true; $('#shoot').hidden = true; $('#loading').hidden = false;
   const ids = setup.cars.slice(0, setup.count);
   const prog = ids.map(() => 0);
   const bar = $('#loadBar');
@@ -903,34 +1088,33 @@ async function startRace() {
   }
   if (G.players.length) G.players.forEach((p) => p.obj.removeFromParent());
   buildWorld(setup.map);
+  world.add(buildBlocks());
   G.players = ids.map((carIndex, i) => {
     const obj = buildCar(srcs[i]);
     const tag = nameTag(setup.names[i], COLORS[i]); tag.position.y = (obj.userData.h || 1.3) + 0.9; obj.add(tag); obj.userData.tag = tag;
     scene.add(obj);
-    return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, obj };
+    return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, obj };
   });
-  // a different hazard behind every gate
-  const t = [...OB_TYPES].sort(() => Math.random() - 0.5);
-  G.gateTypes = Array.from({ length: NG }, (_, i) => t[i % t.length]);
-  G.turn = -1; G.phase = 'idle'; G.winner = null; G.running = true;
+  G.turn = -1; G.phase = 'idle'; G.winner = null; G.running = true; G.shotView = null;
   $('#lanes').style.visibility = '';
   $('#track').dataset.built = '';
   // start grid
   G.players.forEach((p, i) => { p.obj.position.set(16 - Math.floor(i / 4) * 7, 0, laneZ(i % 4)); p.obj.rotation.y = 0; });
   G.focus = G.players[0];
-  G.camPos.set(FINX + 40, 60, -90); G.camLook.set(gateX(0), 0, 0);
+  G.camPos.set(gateX(3), 60, -90); G.camLook.set(gateX(0), 0, 0);
   camera.position.copy(G.camPos);
   $('#loading').hidden = true; $('#hud').hidden = false; $('#turn').hidden = true;
   renderHud();
   lanesOn(false);
   running = true;
   await wait(1.6);
-  nextTurn();
+  advance();
 }
 function quitRace() {
-  G.running = false; G.phase = 'idle';
+  G.driving = false;
+  G.running = false; G.phase = 'idle'; G.shotView = null;
   tweens.length = 0;
-  $('#hud').hidden = true; $('#result').hidden = true; $('#setup').hidden = false;
+  $('#hud').hidden = true; $('#result').hidden = true; $('#shoot').hidden = true; $('#setup').hidden = false;
   running = false;
   renderSetup();
 }
@@ -985,7 +1169,7 @@ $('#quit').addEventListener('click', quitRace);
 $('#again').addEventListener('click', startRace);
 $('#newRace').addEventListener('click', quitRace);
 $('#lanes').addEventListener('click', (e) => { const b = e.target.closest('[data-lane]'); if (b) choose(+b.dataset.lane); });
-addEventListener('keydown', (e) => { if (/^[1-4]$/.test(e.key) && !$('#hud').hidden) choose(+e.key - 1); });
+addEventListener('keydown', (e) => { if (/^[1-4]$/.test(e.key) && !$('#hud').hidden && $('#shoot').hidden) choose(+e.key - 1); });
 // tap a shutter in the 3D view
 const ray = new THREE.Raycaster();
 renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -1022,10 +1206,29 @@ function frame(now) {
     if (p.out && Math.random() < dt * 6) puff(p.obj.position.clone().add(new THREE.Vector3(1.6, 1, 0)), '#6b7280', 2, 1.8, 2);
   });
   // chase camera
-  if (G.focus) {
+  if (G.shotView) {
+    const A = G.shotView.a.obj.position, B = G.shotView.b.obj.position;
+    const mid = A.clone().add(B).multiplyScalar(0.5), d = A.distanceTo(B);
+    const dir = B.clone().sub(A).setY(0).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
+    if (side.z > 0) side.negate();
+    const mode = G.shotView.mode, k = 1 - Math.exp(-dt * (mode === 'b' ? 4 : 2.6));
+    if (mode === 'a') {        // behind the shooter, looking down the line of fire
+      G.camPos.lerp(tmpV.copy(A).addScaledVector(dir, -8).addScaledVector(side, 3).setY(4.5), k);
+      G.camLook.lerp(A.clone().addScaledVector(dir, 10).setY(1), k);
+    } else if (mode === 'b') { // beside the target, as the bullets arrive
+      G.camPos.lerp(tmpV.copy(B).addScaledVector(dir, -9).addScaledVector(side, 7).setY(4.2), k);
+      G.camLook.lerp(B.clone().setY(1), k);
+    } else {
+      G.camPos.lerp(tmpV.set(mid.x - 4, 5 + d * 0.32, mid.z - 12 - d * 0.55), k);
+      G.camLook.lerp(new THREE.Vector3(mid.x, 0.8, mid.z), k);
+    }
+    camera.position.copy(G.camPos);
+    if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt); camera.position.x += (Math.random() - 0.5) * G.shake; camera.position.y += (Math.random() - 0.5) * G.shake; }
+    camera.lookAt(G.camLook);
+  } else if (G.focus) {
     const o = G.focus.obj.position;
     const wide = innerWidth / innerHeight < 1;
-    const target = G.phase === 'over' ? tmpV.set(o.x + 8, 2.6, o.z - 7) : tmpV.set(o.x - (wide ? 19 : 15), wide ? 10.5 : 7.2, o.z * 0.35);
+    const target = G.phase === 'over' ? tmpV.set(o.x + 8, 2.6, o.z - 7) : tmpV.set(o.x - (wide ? 19 : 15), G.driving ? (wide ? 13 : 11.5) : (wide ? 10.5 : 7.2), o.z * 0.35);
     const k = 1 - Math.exp(-dt * (G.phase === 'idle' ? 1.2 : 2.6));
     G.camPos.lerp(target, k);
     const wide2 = wide;
@@ -1055,7 +1258,6 @@ if (QS.has('thumb')) {
   document.body.innerHTML = ''; document.body.appendChild(stage);
   const i = +QS.get('shot');
   buildWorld(i);
-  G.gateTypes = OB_TYPES;
   Promise.all([0, 1, 2].map((k) => loadCar([3, 0, 7][k]))).then((srcs) => {
     srcs.forEach((s, k) => { const c = buildCar(s); c.position.set(gateX(0) - 10 - k * 6, 0, laneZ([1, 2, 0][k])); scene.add(c); });
     camera.position.set(gateX(0) - 32, 9, -14); camera.lookAt(gateX(0) + 10, 2, 4);
@@ -1064,3 +1266,4 @@ if (QS.has('thumb')) {
 } else {
   renderSetup();
 }
+if (QS.has('debug')) Object.assign(window, { __G: G, __shoot: shootTurn });
