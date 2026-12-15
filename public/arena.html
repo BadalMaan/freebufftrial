@@ -639,6 +639,17 @@
     #selectScreen .p-preview{height:min(46vh,560px)!important}
   }
 </style>
+
+<style id="select-always-fits">
+  /* The picker must always show: when the screen is short it scrolls instead of clipping. */
+  #selectScreen{overflow-y:auto!important;overflow-x:hidden!important;justify-content:flex-start!important;gap:6px}
+  #selectScreen > *{flex-shrink:0!important}
+  #selectScreen main{flex:1 0 auto!important;min-height:auto!important;height:auto!important}
+  #selectScreen main > div{justify-content:flex-start!important;gap:8px;min-height:auto!important;overflow:visible!important}
+  #selectScreen .p-preview{height:clamp(120px,calc(100vh - 470px),560px)!important;height:clamp(120px,calc(100dvh - 470px),560px)!important;margin:0!important}
+  #selectScreen .char-pick{min-height:80px}
+  @media (max-width:767px){#selectScreen .p-preview{height:clamp(140px,30vh,250px)!important}}
+</style>
 </head>
 <body class="w-screen h-dvh overflow-hidden bg-slate-100 text-slate-900 flex flex-col">
 
@@ -902,6 +913,13 @@
   </section>
 
   <script>
+    if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+        r = Math.min(Array.isArray(r) ? r[0] : (r || 0), Math.abs(w) / 2, Math.abs(h) / 2);
+        this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+        this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); return this;
+      };
+    }
     // =========================================================================
     // =========================================================================
     // 1. AUDIO IS OFF
@@ -2192,6 +2210,19 @@ const p1NameInput = document.getElementById('p1NameInput');
         grid: 'rgba(120,80,40,.14)', ring1: 'rgba(31,167,201,.45)', ring2: 'rgba(255,255,255,.85)',
         three: { hemiSky: '#f2fbff', hemiGround: '#b89a72', key: '#fff6e2', rim: '#c9f0ff', exposure: 1.14 }
       },
+      {
+        id: 'temple', name: 'CHERRY BLOSSOM', scene: 'sakura',
+        image: '/images/arena/sakura-bg.webp', swatch: 'url(/images/arena/sakura-bg.webp) center/cover',
+        floor: ['#f3ebe2', '#eee3d8', '#dccfc2'], edge: ['rgba(255,255,255,.92)', 'rgba(255,200,220,.7)', 'rgba(140,100,90,0)'],
+        grid: 'rgba(140,110,100,.14)', ring1: 'rgba(228,107,142,.42)', ring2: 'rgba(255,255,255,.85)',
+        three: { hemiSky: '#fff8fb', hemiGround: '#bfaea4', key: '#fff6ee', rim: '#ffd8e8', exposure: 1.14 }
+      },
+      {
+        id: 'space', name: 'SKY CASTLE', scene: 'skycastle',
+        image: '/images/arena/skycastle-bg.webp', swatch: 'url(/images/arena/skycastle-bg.webp) center/cover',
+        floor: ['#fbfcff', '#eef2f9', '#e3e8f2'], edge: ['rgba(255,255,255,.95)', 'rgba(255,225,150,.7)', 'rgba(120,130,160,0)'],
+        grid: 'rgba(214,170,70,.18)', ring1: 'rgba(227,179,65,.45)', ring2: 'rgba(255,255,255,.85)',
+        three: { hemiSky: '#ffffff', hemiGround: '#aab4c8', key: '#fffaf0', rim: '#d8ecff', exposure: 1.12 }
       }
     ];
     // v2 because the photographic terrace is now the default arena; a theme
@@ -2247,7 +2278,7 @@ const p1NameInput = document.getElementById('p1NameInput');
       applyArenaTheme(arenaTheme.id, false);
       if (cycle) cycle.textContent = '\u{1F3A8} ' + arenaTheme.name;
     }
-    buildThemeChips();
+    try { buildThemeChips(); } catch (err) { console.error(err); }
 
     // ---- photographic arenas -------------------------------------------------
     // A painted arena costs a full paint plus two blur passes at boot. A photo is
@@ -4334,11 +4365,15 @@ const p1NameInput = document.getElementById('p1NameInput');
 
     let lastFrameTime = performance.now();
     function mainLoop(now) {
+      try { frameStep(now); } catch (err) { console.error(err); }
+      requestAnimationFrame(mainLoop);
+    }
+    function frameStep(now) {
       // Falls and recoils stay near real time down to ~10 fps; the cinematic
       // phase clocks are wall-clock driven independently.
       const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
       lastFrameTime = now;
-      if (document.hidden) { lastFrameTime = now; requestAnimationFrame(mainLoop); return; }
+      if (document.hidden) { lastFrameTime = now; return; }
       game.time += dt;
       trackQuality(dt);
       updateBootChip();
@@ -4352,8 +4387,6 @@ const p1NameInput = document.getElementById('p1NameInput');
         if (window.gsh3dReady) publish3DFrame();
         if (needsBattleRepaint()) renderBattleArena();
       }
-
-      requestAnimationFrame(mainLoop);
     }
 
     // =========================================================================
@@ -4460,8 +4493,8 @@ const p1NameInput = document.getElementById('p1NameInput');
 
     window.addEventListener('resize', resizeAllCanvases);
     const hudHeaderEl = arenaScreen.querySelector('header');
-    if (hudHeaderEl && 'ResizeObserver' in window) new ResizeObserver(syncHudMetrics).observe(hudHeaderEl);
-    syncHudMetrics();
+    try { if (hudHeaderEl && 'ResizeObserver' in window) new ResizeObserver(syncHudMetrics).observe(hudHeaderEl); } catch (err) { console.error(err); }
+    try { syncHudMetrics(); } catch (err) { console.error(err); }
 
     // ---- Boot chip: the GLB downloads are the only slow part of this page, so
     // show real bytes received instead of an apparently frozen screen.
@@ -4486,11 +4519,10 @@ const p1NameInput = document.getElementById('p1NameInput');
       : [game.p1.characterId, game.p2.characterId]);
     // Which power sits in which slot this round (diagnostic only).
     window.gshSlots = () => [game.p1.slots.map((p) => p.id), game.p2.slots.map((p) => p.id)];
-    buildSuitPills();
-    setMode('1v1');
-    syncNamesFromInputs();
-    renderSlotButtons();
-    resizeAllCanvases();
+    // Each start-up step runs on its own: one browser quirk must never leave the
+    // picker empty or the ENTER button dead.
+    [buildSuitPills, () => setMode('1v1'), syncNamesFromInputs, renderSlotButtons, resizeAllCanvases]
+      .forEach((step) => { try { step(); } catch (err) { console.error(err); } });
     requestAnimationFrame(mainLoop);
   </script>
 

@@ -30,7 +30,7 @@ const CARS = [
   { id: 'mercedes-g-wagon', name: 'G-Wagon', credit: '“Mercedes-Benz G-Class G63 AMG” by pranav27 · CC BY 4.0' },
   { id: 'tesla-model-3', name: 'Tesla', credit: '“Tesla M3 model” by wintrez · CC BY 4.0' },
 ];
-CARS.forEach((c) => { c.url = `/models/cars-lite/${c.id}.glb`; c.img = `/images/race-cars/${c.id}.png`; });
+CARS.forEach((c) => { c.url = `/models/cars-race/${c.id}.glb`; c.img = `/images/race-cars/${c.id}.png`; });
 
 const COLORS = ['#2f7cf6', '#ef4444', '#16a34a', '#f59e0b', '#9333ea', '#ec4899'];
 const MAPS = [
@@ -42,8 +42,8 @@ const MAPS = [
   { id: 'beach', name: 'Beach' },
 ];
 
-const NG = 9;            // gates before the finish
-const GAP = 52;          // distance between gates
+const NG = 7;            // levels (gates) before the finish
+const GAP = 84;          // a full stretch of road between levels
 const X0 = 40;           // first gate
 const LANE = 3.6;
 const FINX = X0 + (NG - 1) * GAP + 42;
@@ -61,7 +61,7 @@ const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(setup))
 
 /* ── renderer ─────────────────────────────────────────────────────── */
 const stage = $('#stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: QS.has('thumb') || QS.has('shot') });
+const renderer = new THREE.WebGLRenderer({ antialias: (devicePixelRatio || 1) < 2, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: QS.has('thumb') || QS.has('shot') });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
@@ -75,9 +75,21 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(52, 1, 0.3, 1600);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
+// resolution follows the frame rate: it steps down as soon as frames run slow
+// and only creeps back up after a long smooth stretch
+const PR_MAX = Math.min(devicePixelRatio || 1, WEAK ? 1 : 1.5), PR_MIN = Math.min(PR_MAX, 0.6);
+let prNow = PR_MAX;
+const perf = { t: 0, n: 0, good: 0 };
+function trackPerf(rawDt) {
+  perf.t += rawDt; perf.n++;
+  if (perf.t < 1) return;
+  const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
+  if (fps < 48 && prNow > PR_MIN) { prNow = Math.max(PR_MIN, prNow - 0.2); perf.good = 0; resize(); }
+  else if (fps > 58 && prNow < PR_MAX && ++perf.good >= 6) { prNow = Math.min(PR_MAX, prNow + 0.1); perf.good = 0; resize(); }
+}
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, WEAK ? 1 : 1.6));
+  renderer.setPixelRatio(prNow);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = w / h < 1 ? 70 : 52;
@@ -209,6 +221,7 @@ function buildGates() {
     x.fillStyle = c; x.font = '900 140px Onest, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), w / 2, 200);
     x.fillStyle = '#fff'; x.font = '900 120px Onest, sans-serif'; x.fillText('?', w / 2, 380);
   }));
+  const shutterMat = shutterTex.map((t) => std(0xffffff, { map: t, roughness: 0.5 }));
   for (let i = 0; i < NG; i++) {
     const gx = gateX(i), gr = new THREE.Group();
     [-8.9, 8.9].forEach((z) => {
@@ -225,10 +238,11 @@ function buildGates() {
     for (let l = 0; l < 4; l++) {
       const s = new THREE.Group();
       const geo = new THREE.PlaneGeometry(3.4, 6.2); geo.translate(0, -3.1, 0);
-      const face = new THREE.Mesh(geo, std(0xffffff, { map: shutterTex[l], roughness: 0.5 }));
-      face.rotation.y = -Math.PI / 2; face.position.x = -0.12;
-      const back = new THREE.Mesh(new THREE.BoxGeometry(0.2, 6.2, 3.4).translate(0, -3.1, 0), std(SHUTTER_COLS[l], { roughness: 0.6 }));
-      s.add(face, back);
+      // face and backing in one mesh: one draw call per door
+      geo.rotateY(-Math.PI / 2); geo.translate(-0.12, 0, 0);
+      const box = new THREE.BoxGeometry(0.2, 6.2, 3.4).translate(0, -3.1, 0);
+      const face = new THREE.Mesh(mergeGeometries([geo.toNonIndexed(), box.toNonIndexed()]), shutterMat[l]);
+      s.add(face);
       s.position.set(gx, 6.45, laneZ(l));
       s.userData = { lane: l, gate: i };
       face.userData = s.userData;
@@ -440,7 +454,7 @@ const MAP_BUILD = {
     const sand = groundPlane('#f6e0b0', 'rgba(220,180,120,.6)', 1400); sand.position.z = 640; g.add(sand);
     const beachStrip = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_LEN + 800, 70), std('#f8e6bd', { roughness: 1 })); beachStrip.rotation.x = -Math.PI / 2; beachStrip.position.set(150, -0.05, -40); g.add(beachStrip);
     g.add(water('#36c0e0', -0.4, 2600, 1300, -720));
-    const foam = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_LEN + 800, 3), std('#ffffff', { transparent: true, opacity: 0.75 })); foam.rotation.x = -Math.PI / 2; foam.position.set(150, -0.3, -74); g.add(foam);
+    const foam = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_LEN + 800, 3), std('#ffffff', { transparent: true, opacity: 0.75 })); foam.rotation.x = -Math.PI / 2; foam.position.set(150, -0.3, -74); foam.userData.dyn = true; g.add(foam);
     animated.push((t) => { foam.position.z = -74 + Math.sin(t * 0.8) * 1.4; });
     placeInstanced(g, palmTree(), scatter(r, 50, 12, 30, false, -1).concat(scatter(r, 60, 14, 90, false, 1)));
     const umb = ['#ff5d5d', '#ffd54a', '#4fc3ff', '#ff7eb3'].map((c) => prefab([[new THREE.CylinderGeometry(0.08, 0.08, 3.2, 5), '#ffffff', M4(0, 1.6, 0)], [new THREE.ConeGeometry(2, 0.9, 10), c, M4(0, 3.2, 0)], [new THREE.BoxGeometry(1, 0.15, 2.2), '#ffffff', M4(1.4, 0.3, 0)]]));
@@ -466,6 +480,39 @@ function buildWorld(mapIndex) {
   obstacleGroup = new THREE.Group(); world.add(obstacleGroup);
   fx.group = new THREE.Group(); world.add(fx.group);
   scene.add(world);
+}
+
+/* everything that never moves, merged into one mesh per material: a few dozen
+   draw calls for the whole map instead of hundreds */
+function mergeStatic(root, skip) {
+  root.updateMatrixWorld(true);
+  const buckets = new Map(), drop = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || o.renderOrder || o.userData.dyn) return;
+    for (let a = o; a && a !== root; a = a.parent) if (skip.includes(a) || a.userData.lane != null || a.userData.dyn) return;
+    let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) geo.deleteAttribute(k);
+    geo.morphAttributes = {};
+    geo.applyMatrix4(o.matrixWorld);
+    const m = o.material;
+    // look-alike materials share one bucket even when they were made separately
+    const key = [m.type, m.color && m.color.getHex(), m.map && m.map.uuid, m.emissiveMap && m.emissiveMap.uuid, m.emissive && m.emissive.getHex(), m.emissiveIntensity,
+      m.roughness, m.metalness, m.transparent, m.opacity, m.vertexColors, m.flatShading, m.side, m.depthWrite, Object.keys(geo.attributes).sort().join()].join('|');
+    if (!buckets.has(key)) buckets.set(key, { mat: o.material, geos: [] });
+    buckets.get(key).geos.push(geo); drop.push(o);
+  });
+  drop.forEach((o) => o.removeFromParent());
+  const out = new THREE.Group(); out.name = 'merged';
+  root.updateMatrixWorld(true);
+  buckets.forEach(({ mat, geos }) => {
+    const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos);
+    if (!merged) return;
+    out.add(new THREE.Mesh(merged, mat));
+  });
+  // the merged pieces are already in world space
+  const inv = root.matrixWorld.clone().invert(); out.children.forEach((m) => m.geometry.applyMatrix4(inv));
+  root.add(out);
 }
 
 /* ── cars ─────────────────────────────────────────────────────────── */
@@ -744,7 +791,7 @@ const BLOCKS = {
     const board = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1, 3.2), [hazard, hazard, std('#ffffff'), std('#ffffff'), hazard, hazard]);
     board.position.set(x, 1.1, z); g.add(board);
     [-1.3, 1.3].forEach((dz) => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.2), std('#e9e9e9')); leg.position.set(x, 0.35, z + dz); g.add(leg); });
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffb300' })); lamp.position.set(x, 1.8, z); g.add(lamp);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffb300' })); lamp.position.set(x, 1.8, z); lamp.userData.dyn = true; g.add(lamp);
     animated.push((t) => { lamp.visible = Math.sin(t * 8) > 0; });
     return g;
   },
@@ -846,12 +893,6 @@ function popText(text, cls, worldPos) {
 
 function lanesOn(on) { $('#lanes').classList.toggle('off', !on); }
 
-/* the doors spin before every choice: the hazards behind them are rolled again each time */
-async function shuffleDoors(gate) {
-  sfx.shuffle();
-  await Promise.all(gate.shutters.map((s, i) => wait(i * 0.08).then(() => tween(0.55, (k) => { s.rotation.y = k * Math.PI * 2; }, ease.io)).then(() => { s.rotation.y = 0; })));
-}
-
 function advance() {
   if (!G.running) return;
   beginTurn((G.turn + 1) % G.players.length);
@@ -881,8 +922,6 @@ async function beginTurn(i) {
     await wait(0.5);
     return advance();
   }
-  await shuffleDoors(gates[p.p]);
-  if (!G.running) return;
   G.phase = 'choose';
   lanesOn(true);
 }
@@ -893,9 +932,9 @@ async function choose(lane) {
   lanesOn(false);
   sfx.tap();
   const p = G.players[G.turn], gi = p.p, gate = gates[gi], gx = gate.x, z = laneZ(lane);
-  // a brand-new layout for this try: 2 hazard lanes out of 4, any 2, and any hazard
-  const isBad = shuffle([0, 1, 2, 3]).slice(0, 2).includes(lane);
-  const type = OB_TYPES[Math.floor(rand() * OB_TYPES.length)];
+  // this player's own fixed road: one safe door per level
+  const isBad = lane !== p.safe[gi];
+  const type = p.traps[gi][lane];
   obstacleTick = [];
   obstacleGroup.clear();
   let pop = null, hitX = gx + 1;
@@ -1072,6 +1111,15 @@ function goFull() {
   } catch (e) { /* full screen is optional */ }
 }
 
+/* every player's road is decided before the race starts and never changes while
+   it runs: one safe door per level (e.g. 1 3 2 1 4 2 3), and a fixed trap behind
+   each of the other doors. It is never shown; a new race rolls a new one. */
+function makePlan() {
+  const safe = Array.from({ length: NG }, () => Math.floor(rand() * 4));
+  const traps = safe.map(() => [0, 1, 2, 3].map(() => OB_TYPES[Math.floor(rand() * OB_TYPES.length)]));
+  return { safe, traps };
+}
+
 async function startRace() {
   ac();
   goFull();
@@ -1089,11 +1137,12 @@ async function startRace() {
   if (G.players.length) G.players.forEach((p) => p.obj.removeFromParent());
   buildWorld(setup.map);
   world.add(buildBlocks());
+  mergeStatic(world, [obstacleGroup, fx.group]);
   G.players = ids.map((carIndex, i) => {
     const obj = buildCar(srcs[i]);
     const tag = nameTag(setup.names[i], COLORS[i]); tag.position.y = (obj.userData.h || 1.3) + 0.9; obj.add(tag); obj.userData.tag = tag;
     scene.add(obj);
-    return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, obj };
+    return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, obj, ...makePlan() };
   });
   G.turn = -1; G.phase = 'idle'; G.winner = null; G.running = true; G.shotView = null;
   $('#lanes').style.visibility = '';
@@ -1185,8 +1234,9 @@ let running = false, last = performance.now();
 const tmpV = new THREE.Vector3();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const rawDt = (now - last) / 1000, dt = Math.min(0.1, rawDt); last = now;
   if (!running) return;
+  if (rawDt < 0.5) trackPerf(rawDt);
   G.clock += dt;
   for (let i = tweens.length - 1; i >= 0; i--) {
     const tw = tweens[i]; tw.t += dt;
@@ -1266,4 +1316,4 @@ if (QS.has('thumb')) {
 } else {
   renderSetup();
 }
-if (QS.has('debug')) Object.assign(window, { __G: G, __shoot: shootTurn });
+if (QS.has('debug')) Object.assign(window, { __G: G, __shoot: shootTurn, __r: renderer, __scene: scene });

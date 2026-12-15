@@ -115,7 +115,7 @@
   #side.open #drawerBtn{left:-46px}
 
   /* sheets */
-  .overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(220,236,252,.94);transition:opacity .3s;overflow:auto}
+  .overlay{position:fixed;inset:0;z-index:20;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:16px;background:rgba(220,236,252,.94);transition:opacity .3s;overflow:auto}
   .overlay.solid{background:linear-gradient(160deg,#e8f4ff,#fdf6e9)}
   .overlay.hidden{opacity:0;pointer-events:none}
   .sheet{width:min(620px,100%);background:#fff;border-radius:28px;padding:26px;box-shadow:0 30px 70px -20px rgba(15,50,90,.45);text-align:center;margin:auto}
@@ -136,6 +136,11 @@
   .seekPick button .nm{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .seekPick button.on{background:linear-gradient(135deg,#fff3c4,#ffe08a);box-shadow:0 0 0 3px #f5b301 inset}
   .bigEmoji{font-size:64px;line-height:1;margin-bottom:6px}
+  #setup .count{margin-bottom:14px}
+  .nameRow .seekBtn{flex:0 0 auto;width:40px;height:40px;border-radius:12px;font-size:19px;background:#e9eff6;filter:grayscale(1);opacity:.55;transition:all .2s}
+  .nameRow .seekBtn.on{background:linear-gradient(135deg,#fff3c4,#ffd54a);filter:none;opacity:1;box-shadow:0 0 0 2px #f5b301 inset}
+  .nameRow.isSeeker{box-shadow:0 0 0 3px #f5b301 inset;background:#fffaf0}
+  #roles .seekPick{margin-bottom:4px}
   .passAv{width:86px;height:86px;border-radius:26px;margin:0 auto 12px;display:grid;place-items:center;font-size:46px;background:linear-gradient(150deg,var(--c1),var(--c2));box-shadow:0 14px 30px -10px var(--c2)}
   .rules{margin-top:16px;display:grid;gap:8px;text-align:left}
   .rules div{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:#f6f9fc;font-weight:700;font-size:14px}
@@ -164,7 +169,7 @@
     .chip{padding:7px 10px;font-size:12px}
     .tag .num{width:38px;height:38px;font-size:21px}.tag.house .num{width:42px;height:42px;font-size:23px}
     .tag .sub{font-size:9.5px}
-    .names{grid-template-columns:1fr}
+    .names{grid-template-columns:minmax(0,1fr)}
     .sheet{padding:20px}.sheet h2{font-size:28px}
   }
   @media (orientation:landscape) and (max-height:560px){
@@ -220,11 +225,7 @@
 <!-- setup -->
 <div class="overlay solid" id="setup">
   <div class="sheet">
-    <div class="bigEmoji">🏘️</div>
-    <h2>House Hide &amp; Seek</h2>
-    <div class="lbl">How many players?</div>
     <div class="count" id="countBtns"></div>
-    <div class="lbl">Player names</div>
     <div class="names" id="nameRows"></div>
     <button class="btn primary go" id="startBtn">Start 🏠</button>
   </div>
@@ -233,17 +234,9 @@
 <!-- choose seeker / round start -->
 <div class="overlay solid hidden" id="roles">
   <div class="sheet">
-    <h2 id="rolesTitle">Round 1</h2>
-    <p class="sub">Who is the seeker? 🔍 Everyone else hides.</p>
-    <div class="lbl">Seeker</div>
+    <h2 id="rolesTitle" hidden>Round 1</h2>
     <div class="seekPick" id="seekPick"></div>
-    <div class="rules">
-      <div><b>🏠</b>Hiders pick a house, then a spot inside it</div>
-      <div><b>🔫</b>Seeker gets 2 bullets in each house</div>
-      <div><b>⭐</b>Each hider found = 1 point for the seeker</div>
-      <div><b>🏆</b>Most hiders found wins</div>
-    </div>
-    <button class="btn primary go" id="hideGoBtn">Start hiding 🙈</button>
+    <button class="btn primary go" id="hideGoBtn">Start 🙈</button>
   </div>
 </div>
 
@@ -1202,11 +1195,13 @@ function fade(mid) { return new Promise(res => { const f = $('fade'); f.classLis
 /* ---- setup ---- */
 function renderSetup() {
   const cb = $('countBtns'); cb.innerHTML = '';
-  for (let i = 2; i <= 6; i++) { const b = document.createElement('button'); b.textContent = i; b.className = i === state.count ? 'on' : ''; b.onclick = () => { state.count = i; ensurePlayers(i); Sound.tick(); renderSetup(); }; cb.appendChild(b); }
+  for (let i = 2; i <= 6; i++) { const b = document.createElement('button'); b.textContent = i; b.className = i === state.count ? 'on' : ''; b.onclick = () => { state.count = i; ensurePlayers(i); if (state.seeker >= i) state.seeker = 0; Sound.tick(); renderSetup(); }; cb.appendChild(b); }
   ensurePlayers(state.count);
   const nr = $('nameRows'); nr.innerHTML = '';
   state.players.forEach((p, i) => { const st = ST(i), row = document.createElement('label'); row.className = 'nameRow'; row.style.setProperty('--c1', st.c1); row.style.setProperty('--c2', st.c2);
-    row.innerHTML = `<span class="av">${st.emoji}</span><input maxlength="14" />`; const inp = row.querySelector('input'); inp.value = p.name;
+    const sk = i === state.seeker; row.classList.toggle('isSeeker', sk);
+    row.innerHTML = `<span class="av">${st.emoji}</span><input maxlength="14" /><button type="button" class="seekBtn${sk ? ' on' : ''}" aria-label="Seeker">🔍</button>`; const inp = row.querySelector('input'); inp.value = p.name;
+    row.querySelector('.seekBtn').onclick = (e) => { e.preventDefault(); state.seeker = i; Sound.tick(); renderSetup(); };
     inp.oninput = () => { p.name = inp.value; }; inp.onblur = () => { if (!inp.value.trim()) { p.name = defaultName(i); inp.value = p.name; } }; nr.appendChild(row); });
 }
 
@@ -1246,7 +1241,8 @@ function renderChips() {
 /* ---- round flow ---- */
 function startGame() {
   state.players.forEach((p, i) => { p.name = p.name.trim() || defaultName(i); p.score = 0; });
-  state.round = 0; state.seeker = 0; state.started = true;
+  state.round = 0; state.started = true;
+  if (!(state.seeker >= 0 && state.seeker < state.players.length)) state.seeker = 0;
   const nh = Math.min(5, state.players.length); if (nh !== HOUSES) { HOUSES = nh; buildStreet(); }
   newRound(true);
 }
@@ -1259,7 +1255,10 @@ function newRound(first) {
   if (view.mode !== 'street') goStreet(true);
   hideAllRigs(); actor = null; streetCastList = []; houseDoors.forEach(d => { d.rotation.y = 0; });
   setBar([], []); prompt(''); $('bullets').classList.remove('show'); setLabels([]);
-  renderRoles(); renderPlayers(); show('roles'); setDrawer(false);
+  renderRoles(); renderPlayers(); setDrawer(false);
+  // the first round's seeker was already picked on the start screen
+  if (first) { show(null); $('hideGoBtn').onclick(); return; }
+  show('roles');
 }
 function renderRoles() {
   $('rolesTitle').textContent = `Round ${state.round}`;

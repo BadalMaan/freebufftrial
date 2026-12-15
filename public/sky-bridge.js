@@ -1,8 +1,9 @@
 /* ══════════════════════════════════════════════════════════════════════
    SKY BRIDGE — every player owns a bridge. 2–6 players.
 
-   TURNS      Each player gets their own freshly shuffled bridge. When your
-              turn comes the boards re-deal into YOUR bridge, with the tiles
+   TURNS      Each player gets their own bridge, fixed before the game starts
+              (one safe tile per row) and never changed while it runs. When
+              your turn comes the boards show YOUR bridge, with the tiles
               you already discovered still green and the duds still missing.
               Fall and you keep every step you earned — you restart on your
               last safe tile, and the turn moves on to the next player.
@@ -124,7 +125,7 @@ const HEROES = [
 
 /* one difficulty only: normal mixes the lanes of every row */
 const DIFFICULTIES = {
-  normal: { name: 'NORMAL', note: '2 · 1 · 2 · 2 · 1 · 1 hold', hold: [2, 1, 2, 2, 1, 1] }
+  normal: { name: 'NORMAL', note: 'one safe tile per row', hold: [1, 1, 1, 1, 1, 1] }
 };
 
 /* one power only, and most bridges hide none at all */
@@ -415,9 +416,21 @@ const EARTH_TEX = earthTexture();
 /* ── renderer / scene ────────────────────────────────────── */
 const canvas = $('#scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+// resolution follows the frame rate: down quickly when frames run slow, back up
+// only after a long smooth stretch
+const PR_MAX = Math.min(window.devicePixelRatio || 1, 1.5), PR_MIN = Math.min(PR_MAX, 0.6);
+let prNow = PR_MAX;
+const perf = { t: 0, n: 0, good: 0 };
+function trackPerf(rawDt){
+  perf.t += rawDt; perf.n++;
+  if (perf.t < 1) return;
+  const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
+  if (fps < 48 && prNow > PR_MIN){ prNow = Math.max(PR_MIN, prNow - 0.2); perf.good = 0; resize(); }
+  else if (fps > 58 && prNow < PR_MAX && ++perf.good >= 6){ prNow = Math.min(PR_MAX, prNow + 0.1); perf.good = 0; resize(); }
+}
+renderer.setPixelRatio(prNow);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
 if ('toneMapping' in renderer){
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -460,7 +473,7 @@ scene.add(new THREE.AmbientLight('#fff3e2', 0.3));
 const sun = new THREE.DirectionalLight('#fff4d9', 1.9);
 sun.position.set(34, 46, 26);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.left = -46;
 sun.shadow.camera.right = 46;
 sun.shadow.camera.top = 46;
@@ -719,41 +732,20 @@ function paintBridge(p){
   }));
 }
 
-/* the boards fold away and re-deal as the next player's own bridge */
+/* the bridge stays where it is: the boards just take on this player's own
+   bridge, which was fixed before the game began and never changes */
 async function dealBridge(p){
   const list = tiles.flat();
-  let t0 = performance.now();
+  paintBridge(p);
+  const t0 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t0) / beat(190));
-    list.forEach((t) => {
-      t.group.position.y = -3.4 * k * k;
-      t.group.scale.setScalar(Math.max(0.02, 1 - k));
-    });
+    const k = Math.min(1, (performance.now() - t0) / beat(140));
+    const s = 1 - Math.sin(k * Math.PI) * 0.06;
+    list.forEach((t) => { if (t.group.visible) t.group.scale.setScalar(s); });
     await frame();
     if (k >= 1) break;
   }
-
-  paintBridge(p);
-
-  t0 = performance.now();
-  while (true){
-    const el = (performance.now() - t0) / (1000 * PACE);
-    let done = true;
-    list.forEach((t) => {
-      const local = clamp((el - t.seq * 0.02) / 0.34, 0, 1);
-      if (local < 1) done = false;
-      const e = easeOut(local);
-      t.group.position.y = -3.4 * (1 - e);
-      t.group.scale.setScalar(0.12 + 0.88 * e);
-    });
-    await frame();
-    if (done) break;
-  }
-
-  list.forEach((t) => {
-    t.group.position.y = 0;
-    t.group.scale.setScalar(1);
-  });
+  list.forEach((t) => { t.group.position.y = 0; t.group.scale.setScalar(1); });
 }
 
 /* ── the house island, far behind (scenery) ──────────────── */
@@ -3907,6 +3899,7 @@ $('#again').addEventListener('click', () => { hide('result'); startGame(); });
 function resize(){
   const w = window.innerWidth;
   const h = window.innerHeight;
+  renderer.setPixelRatio(prNow);
   renderer.setSize(w, h, false);
   camera.aspect = w / Math.max(1, h);
   camera.fov = camera.aspect < 1 ? 66 : 55;
@@ -3921,8 +3914,10 @@ let elapsed = 0;
 function tick(){
   requestAnimationFrame(tick);
   const now = performance.now();
-  const dt = Math.min(0.05, (now - lastT) / 1000);
+  const rawDt = (now - lastT) / 1000;
+  const dt = Math.min(0.05, rawDt);
   lastT = now;
+  if (rawDt < 0.5 && !document.hidden) trackPerf(rawDt);
   elapsed += dt;
 
   drifters.forEach((d) => {
