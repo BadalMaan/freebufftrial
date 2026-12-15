@@ -51,6 +51,17 @@
     width: min(980px, 100%); background: #fff; border-radius: 26px; padding: clamp(14px, 2.4vh, 22px);
     box-shadow: 0 20px 44px -22px rgba(20, 60, 120, .45);
   }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .modes button { border: 0; border-radius: 18px; padding: 10px 12px; background: #eef5fd; color: #2a5b8f; box-shadow: 0 4px 0 #d3e4f6;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; font-family: inherit; }
+  .modes b { font-size: 22px; font-weight: 900; letter-spacing: .06em; }
+  .modes i { display: flex; gap: 5px; }
+  .modes s { width: 16px; height: 24px; border-radius: 5px; background: #ef4444; }
+  .modes s:nth-child(2) { background: #f5a30b; } .modes s:nth-child(3) { background: #1e88e5; } .modes s:nth-child(4) { background: #22a855; }
+  .modes button.on { background: linear-gradient(160deg, #ffb547, #ff8a1f); color: #fff; box-shadow: 0 4px 0 #c9620b; }
+  .modes button.on s { box-shadow: 0 0 0 2px #fff; }
+  .lanes.three { grid-template-columns: repeat(3, 1fr); width: min(480px, 92vw); }
+  .lanes.three button[data-lane="3"] { display: none; }
   .count { display: flex; gap: 10px; justify-content: center; margin-bottom: 14px; }
   .count button {
     width: 54px; height: 54px; border-radius: 16px; border: 0; background: #eef5fd; color: #2a5b8f;
@@ -226,6 +237,7 @@
 <section id="setup">
   <h1 class="logo"><b>CAR <span>RACE</span></b></h1>
   <div class="card">
+    <div class="modes" id="modes"></div>
     <div class="count" id="count"></div>
     <div class="players" id="players"></div>
   </div>

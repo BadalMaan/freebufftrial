@@ -43,17 +43,19 @@ const MAPS = [
 ];
 
 const NG = 7;            // levels (gates) before the finish
-const GAP = 84;          // a full stretch of road between levels
+const GAP = 150;         // a long run of open road between levels
 const X0 = 40;           // first gate
-const LANE = 3.6;
+// Easy: 3 doors (1 trap). Hard: 4 doors (2 traps). Set before a world is built.
+let LANES = 4, LANE = 3.6;
+function setLanes(n) { LANES = n; LANE = 14.4 / n; }
 const FINX = X0 + (NG - 1) * GAP + 42;
 const ROAD_START = -90, ROAD_END = FINX + 120, ROAD_LEN = ROAD_END - ROAD_START;
 const gateX = (i) => X0 + i * GAP;
-const laneZ = (i) => (i - 1.5) * LANE;
+const laneZ = (i) => (i - (LANES - 1) / 2) * LANE;
 
 /* ── saved setup ──────────────────────────────────────────────────── */
 const SAVE_KEY = 'gp-car-race-v1';
-const setup = Object.assign({ count: 2, names: [], cars: [0, 1, 2, 3, 4, 5], map: 0 }, (() => {
+const setup = Object.assign({ count: 2, names: [], cars: [0, 1, 2, 3, 4, 5], map: 0, mode: 'easy' }, (() => {
   try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; }
 })());
 for (let i = 0; i < 6; i++) if (!setup.names[i]) setup.names[i] = 'Player ' + (i + 1);
@@ -72,7 +74,7 @@ const GPU = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
 const WEAK = /mali|powervr|adreno[^0-9]*[2-6]\d\d|intel.*(hd|uhd)|swiftshader|llvmpipe|software|videocore/i.test(GPU) || (navigator.hardwareConcurrency || 8) <= 4;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(52, 1, 0.3, 1600);
+const camera = new THREE.PerspectiveCamera(52, 1, 0.3, 1000);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
 // resolution follows the frame rate: it steps down as soon as frames run slow
@@ -149,14 +151,15 @@ let obstacleGroup = null, obstacleTick = [];
 const animated = [];       // per-frame updaters for the map (water, flags)
 
 function skyDome(top, mid, bottom) {
-  const geo = new THREE.SphereGeometry(1400, 32, 16);
+  const geo = new THREE.SphereGeometry(950, 32, 16);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: new THREE.Color(top) }, mid: { value: new THREE.Color(mid) }, bottom: { value: new THREE.Color(bottom) } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
     fragmentShader: 'uniform vec3 top, mid, bottom; varying vec3 vP; void main(){ float h = vP.y; vec3 c = h > 0. ? mix(mid, top, pow(clamp(h*1.6,0.,1.), .8)) : mix(mid, bottom, clamp(-h*4.,0.,1.)); gl_FragColor = vec4(c,1.); }',
   });
-  const m = new THREE.Mesh(geo, mat); m.position.x = 150; m.renderOrder = -10;
+  const m = new THREE.Mesh(geo, mat); m.position.x = 150; m.renderOrder = -10; m.frustumCulled = false;
+  m.onBeforeRender = (r, sc, cam) => { m.position.set(cam.position.x, 0, cam.position.z); };
   return m;
 }
 
@@ -168,7 +171,7 @@ function roadTexture(base, line = '#ffffff') {
     const vy = (z) => (z + 8) / 16 * h;   // texture v runs across the road
     x.fillStyle = line;
     [-7.2, 7.2].forEach((z) => x.fillRect(0, vy(z) - 5, w, 10));
-    [-3.6, 0, 3.6].forEach((z) => { for (let u = 0; u < w; u += 128) x.fillRect(u, vy(z) - 3.5, 70, 7); });
+    for (let k = 1; k < LANES; k++) { const z = -7.2 + k * LANE; for (let u = 0; u < w; u += 128) x.fillRect(u, vy(z) - 3.5, 70, 7); }
   }, true);
 }
 
@@ -235,12 +238,12 @@ function buildGates() {
     sg.rotation.y = -Math.PI / 2; sg.position.set(gx - 0.75, 9.0, 0); gr.add(sg);
     const sgb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.2, 4.2), frame); sgb.position.set(gx - 0.5, 9.0, 0); gr.add(sgb);
     const shutters = [];
-    for (let l = 0; l < 4; l++) {
+    for (let l = 0; l < LANES; l++) {
       const s = new THREE.Group();
-      const geo = new THREE.PlaneGeometry(3.4, 6.2); geo.translate(0, -3.1, 0);
+      const geo = new THREE.PlaneGeometry(LANE - 0.2, 6.2); geo.translate(0, -3.1, 0);
       // face and backing in one mesh: one draw call per door
       geo.rotateY(-Math.PI / 2); geo.translate(-0.12, 0, 0);
-      const box = new THREE.BoxGeometry(0.2, 6.2, 3.4).translate(0, -3.1, 0);
+      const box = new THREE.BoxGeometry(0.2, 6.2, LANE - 0.2).translate(0, -3.1, 0);
       const face = new THREE.Mesh(mergeGeometries([geo.toNonIndexed(), box.toNonIndexed()]), shutterMat[l]);
       s.add(face);
       s.position.set(gx, 6.45, laneZ(l));
@@ -807,7 +810,7 @@ function buildBlocks() {
   const kinds = Object.keys(BLOCKS);
   for (let i = 0; i < NG; i++) {
     const x = gateX(i) + 14;
-    const blocked = new Set(shuffle([0, 1, 2, 3]).slice(0, rand() < 0.5 ? 1 : 2));
+    const blocked = new Set(shuffle([...Array(LANES).keys()]).slice(0, LANES === 3 || rand() < 0.5 ? 1 : 2));
     blocked.forEach((l) => g.add(BLOCKS[kinds[Math.floor(rand() * kinds.length)]](x, laneZ(l))));
     G.sections.push({ x, blocked });
   }
@@ -833,7 +836,7 @@ function parkSpots() {
     let k = 0;
     list.forEach((i) => {
       if (i === G.turn && G.phase !== 'idle') { spots[i] = { x: gx - 9, z: 0 }; return; }
-      spots[i] = { x: gx - 15 - Math.floor(k / 2) * 6.5, z: laneZ(k % 2 ? 3 : 0) }; k++;
+      spots[i] = { x: gx - 15 - Math.floor(k / 2) * 6.5, z: laneZ(k % 2 ? LANES - 1 : 0) }; k++;
     });
   });
   return spots;
@@ -910,7 +913,7 @@ async function beginTurn(i) {
   G.focus = p;
   renderHud();
   lanesOn(false);
-  await arrangeCars(0.9);
+  await arrangeCars(0.7);
   if (!G.running) return;
   if (p.out) {
     // pit stop: this turn is spent repairing, then back in the race with 40 %
@@ -927,13 +930,14 @@ async function beginTurn(i) {
 }
 
 async function choose(lane) {
+  if (lane >= LANES) return;
   if (G.phase !== 'choose' || !G.running) return;
   G.phase = 'reveal';
   lanesOn(false);
   sfx.tap();
   const p = G.players[G.turn], gi = p.p, gate = gates[gi], gx = gate.x, z = laneZ(lane);
-  // this player's own fixed road: one safe door per level
-  const isBad = lane !== p.safe[gi];
+  // this player's own fixed road: the trap doors on each level were decided before the race
+  const isBad = p.bad[gi].includes(lane);
   const type = p.traps[gi][lane];
   obstacleTick = [];
   obstacleGroup.clear();
@@ -962,14 +966,16 @@ async function choose(lane) {
     const sec = G.sections[gi];
     let fl = lane;
     if (sec.blocked.has(lane)) {
-      const free = [0, 1, 2, 3].filter((l) => !sec.blocked.has(l)).sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane) || rand() - 0.5);
+      const free = [...Array(LANES).keys()].filter((l) => !sec.blocked.has(l)).sort((a, b) => Math.abs(a - lane) - Math.abs(b - lane) || rand() - 0.5);
       fl = free[0];
     }
     const zf = laneZ(fl);
     const end = last ? FINX + 30 : gateX(gi + 1) - 9;
     const pts = [[gx + 5, z], [sec.x - 5, zf], [sec.x + 5, zf], [sec.x + 13, 0], [end, 0]];
     G.driving = true;
-    const drive = driveAlong(p, pts, last ? 3 : 2.6, ease.io);
+    const runLen = end - gx;
+    const drive = driveAlong(p, pts, 1.3 + runLen / 62, ease.io);
+    G.runUntil = G.clock + 1.3 + runLen / 62;
     await wait(0.5);
     popText('SAFE!', 'good', new THREE.Vector3(gx + 2, 3, z));
     sfx.good();
@@ -1115,10 +1121,67 @@ function goFull() {
    it runs: one safe door per level (e.g. 1 3 2 1 4 2 3), and a fixed trap behind
    each of the other doors. It is never shown; a new race rolls a new one. */
 function makePlan() {
-  const safe = Array.from({ length: NG }, () => Math.floor(rand() * 4));
-  const traps = safe.map(() => [0, 1, 2, 3].map(() => OB_TYPES[Math.floor(rand() * OB_TYPES.length)]));
-  return { safe, traps };
+  const nBad = LANES === 3 ? 1 : 2;
+  const bad = Array.from({ length: NG }, () => shuffle([...Array(LANES).keys()]).slice(0, nBad));
+  const traps = bad.map(() => [...Array(LANES).keys()].map(() => OB_TYPES[Math.floor(rand() * OB_TYPES.length)]));
+  return { bad, traps };
 }
+
+/* the map is built (and its shaders warmed up) while the players are still
+   choosing, so RACE starts at once; only the road blocks are new each race */
+let worldKey = '', baseAnimated = 0, blocksGroup = null, prepTimer = 0;
+const wantKey = () => setup.map + '|' + setup.mode;
+function prepareWorld() {
+  clearTimeout(prepTimer);
+  if (worldKey === wantKey()) return;
+  setLanes(setup.mode === 'hard' ? 4 : 3);
+  blocksGroup = null;
+  buildWorld(setup.map);
+  mergeStatic(world, [obstacleGroup, fx.group]);
+  baseAnimated = animated.length;
+  worldKey = wantKey();
+  try { camera.position.set(gateX(0) - 20, 8, 0); camera.lookAt(gateX(0), 2, 0); renderer.compile(scene, camera); } catch (e) { /* warm-up is optional */ }
+}
+function schedulePrepare(ms = 450) {
+  clearTimeout(prepTimer);
+  prepTimer = setTimeout(() => { if (!G.running && !$('#setup').hidden) warmUp(); }, ms);
+}
+/* each car is built once and kept, so a new race reuses it */
+const builtCars = new Map();
+function carObj(i, src) {
+  let o = builtCars.get(i);
+  if (!o) { o = buildCar(src); builtCars.set(i, o); }
+  if (o.userData.tag) { o.remove(o.userData.tag); o.userData.tag.material.map.dispose(); o.userData.tag.material.dispose(); o.userData.tag = null; }
+  o.rotation.set(0, 0, 0); o.userData.body.rotation.set(0, 0, 0); o.userData.body.position.set(0, 0, 0);
+  return o;
+}
+/* while the players are still choosing: build the map, build the chosen cars,
+   and draw one hidden frame so every shader and texture is ready for RACE */
+let warming = null;
+async function warmUp() {
+  if (warming) return warming;
+  warming = (async () => {
+    prepareWorld();
+    const ids = setup.cars.slice(0, setup.count);
+    let srcs;
+    try { srcs = await Promise.all(ids.map((i) => loadCar(i))); } catch (e) { return; }
+    if (G.running || $('#setup').hidden || worldKey !== wantKey()) return;
+    const objs = ids.map((i, k) => carObj(i + ':' + k, srcs[k]));
+    objs.forEach((o, k) => { o.position.set(gateX(0) - 12 - k * 5, 0, 0); scene.add(o); });
+    camera.position.set(gateX(0) - 34, 8, 0); camera.lookAt(gateX(0), 2, 0);
+    try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (e) { /* optional */ }
+    if (!G.running) { try { renderer.render(scene, camera); } catch (e) { /* optional */ } objs.forEach((o) => o.removeFromParent()); }
+  })().finally(() => { warming = null; });
+  return warming;
+}
+function resetWorld() {
+  gates.forEach((g) => g.shutters.forEach((sh) => { sh.scale.y = 1; sh.rotation.y = 0; }));
+  obstacleGroup.clear(); obstacleTick = [];
+  fx.list.forEach((f) => f.done && f.done()); fx.list.length = 0; fx.group.clear();
+  animated.length = baseAnimated;
+  if (blocksGroup) { blocksGroup.removeFromParent(); blocksGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); blocksGroup = null; }
+}
+function preloadCars() { setup.cars.slice(0, setup.count).forEach((c) => loadCar(c).catch(() => {})); }
 
 async function startRace() {
   ac();
@@ -1135,11 +1198,16 @@ async function startRace() {
     $('#loading').hidden = true; $('#setup').hidden = false; return;
   }
   if (G.players.length) G.players.forEach((p) => p.obj.removeFromParent());
-  buildWorld(setup.map);
-  world.add(buildBlocks());
-  mergeStatic(world, [obstacleGroup, fx.group]);
+  builtCars.forEach((o) => o.removeFromParent());
+  prepareWorld();
+  setLanes(setup.mode === 'hard' ? 4 : 3);
+  resetWorld();
+  blocksGroup = buildBlocks();
+  mergeStatic(blocksGroup, []);
+  world.add(blocksGroup);
+  $('#lanes').classList.toggle('three', LANES === 3);
   G.players = ids.map((carIndex, i) => {
-    const obj = buildCar(srcs[i]);
+    const obj = carObj(carIndex + ':' + i, srcs[i]);
     const tag = nameTag(setup.names[i], COLORS[i]); tag.position.y = (obj.userData.h || 1.3) + 0.9; obj.add(tag); obj.userData.tag = tag;
     scene.add(obj);
     return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, obj, ...makePlan() };
@@ -1148,19 +1216,21 @@ async function startRace() {
   $('#lanes').style.visibility = '';
   $('#track').dataset.built = '';
   // start grid
-  G.players.forEach((p, i) => { p.obj.position.set(16 - Math.floor(i / 4) * 7, 0, laneZ(i % 4)); p.obj.rotation.y = 0; });
+  G.players.forEach((p, i) => { p.obj.position.set(16 - Math.floor(i / LANES) * 7, 0, laneZ(i % LANES)); p.obj.rotation.y = 0; });
   G.focus = G.players[0];
-  G.camPos.set(gateX(3), 60, -90); G.camLook.set(gateX(0), 0, 0);
-  camera.position.copy(G.camPos);
+  // the camera starts right behind the first car: no long fly-in
+  G.camPos.set(G.focus.obj.position.x - 15, 7.2, G.focus.obj.position.z * 0.35); G.camLook.set(G.focus.obj.position.x + 14, 2.4, 0);
+  camera.position.copy(G.camPos); camera.lookAt(G.camLook);
   $('#loading').hidden = true; $('#hud').hidden = false; $('#turn').hidden = true;
   renderHud();
   lanesOn(false);
   running = true;
-  await wait(1.6);
+  await wait(0.2);
   advance();
 }
 function quitRace() {
   G.driving = false;
+  setTimeout(() => schedulePrepare(0), 100);
   G.running = false; G.phase = 'idle'; G.shotView = null;
   tweens.length = 0;
   $('#hud').hidden = true; $('#result').hidden = true; $('#shoot').hidden = true; $('#setup').hidden = false;
@@ -1171,6 +1241,8 @@ function quitRace() {
 /* ── setup screen ─────────────────────────────────────────────────── */
 let pickFor = -1;
 function renderSetup() {
+  $('#modes').innerHTML = [['easy', 'EASY', 3], ['hard', 'HARD', 4]].map(([id, label, n]) =>
+    `<button class="${setup.mode === id ? 'on' : ''}" data-mode="${id}"><b>${label}</b><i>${'<s></s>'.repeat(n)}</i></button>`).join('');
   $('#count').innerHTML = [2, 3, 4, 5, 6].map((n) => `<button class="${n === setup.count ? 'on' : ''}" data-n="${n}">${n}</button>`).join('');
   $('#players').innerHTML = Array.from({ length: setup.count }, (_, i) => `
     <div class="pl" style="--c:${COLORS[i]}">
@@ -1193,7 +1265,7 @@ $('#count').addEventListener('click', (e) => {
   for (let i = 0; i < setup.count; i++) {
     if (setup.cars.slice(0, i).includes(setup.cars[i])) setup.cars[i] = CARS.findIndex((_, k) => !setup.cars.slice(0, i).includes(k));
   }
-  save(); renderSetup(); sfx.tap();
+  save(); renderSetup(); sfx.tap(); preloadCars(); schedulePrepare(600);
 });
 $('#players').addEventListener('input', (e) => {
   const i = e.target.dataset.name; if (i == null) return;
@@ -1209,16 +1281,17 @@ $('#cars').addEventListener('click', (e) => {
   if (owner >= 0 && owner !== pickFor) setup.cars[owner] = setup.cars[pickFor];   // swap with the other player
   setup.cars[pickFor] = c;
   save(); $('#picker').hidden = true; renderSetup(); sfx.tap();
-  loadCar(c).catch(() => {});
+  loadCar(c).catch(() => {}); schedulePrepare(300);
 });
 $('#picker').addEventListener('click', (e) => { if (e.target.id === 'picker') $('#picker').hidden = true; });
-$('#maps').addEventListener('click', (e) => { const b = e.target.closest('[data-map]'); if (!b) return; setup.map = +b.dataset.map; save(); renderSetup(); sfx.tap(); });
+$('#maps').addEventListener('click', (e) => { const b = e.target.closest('[data-map]'); if (!b) return; setup.map = +b.dataset.map; save(); renderSetup(); sfx.tap(); schedulePrepare(); });
+$('#modes').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (!b) return; setup.mode = b.dataset.mode; save(); renderSetup(); sfx.tap(); schedulePrepare(); });
 $('#go').addEventListener('click', startRace);
 $('#quit').addEventListener('click', quitRace);
 $('#again').addEventListener('click', startRace);
 $('#newRace').addEventListener('click', quitRace);
 $('#lanes').addEventListener('click', (e) => { const b = e.target.closest('[data-lane]'); if (b) choose(+b.dataset.lane); });
-addEventListener('keydown', (e) => { if (/^[1-4]$/.test(e.key) && !$('#hud').hidden && $('#shoot').hidden) choose(+e.key - 1); });
+addEventListener('keydown', (e) => { if (/^[1-4]$/.test(e.key) && +e.key <= LANES && !$('#hud').hidden && $('#shoot').hidden) choose(+e.key - 1); });
 // tap a shutter in the 3D view
 const ray = new THREE.Raycaster();
 renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -1279,7 +1352,9 @@ function frame(now) {
     const o = G.focus.obj.position;
     const wide = innerWidth / innerHeight < 1;
     const target = G.phase === 'over' ? tmpV.set(o.x + 8, 2.6, o.z - 7) : tmpV.set(o.x - (wide ? 19 : 15), G.driving ? (wide ? 13 : 11.5) : (wide ? 10.5 : 7.2), o.z * 0.35);
-    const k = 1 - Math.exp(-dt * (G.phase === 'idle' ? 1.2 : 2.6));
+    const k = 1 - Math.exp(-dt * (G.driving ? 7 : G.phase === 'idle' ? 1.2 : 2.6));
+    const fovT = (wide ? 70 : 52) + (G.driving ? 10 : 0);
+    if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     G.camPos.lerp(target, k);
     const wide2 = wide;
     const look = G.phase === 'over' ? new THREE.Vector3(o.x - 1, -2.6, o.z + 1) : new THREE.Vector3(o.x + 14, wide ? 0.2 : 2.4, o.z * 0.2);
@@ -1314,6 +1389,9 @@ if (QS.has('thumb')) {
     renderer.render(scene, camera); window.READY = true;
   });
 } else {
+  if (!['easy', 'hard'].includes(setup.mode)) setup.mode = 'easy';
   renderSetup();
+  // cars download and the map is built while names are typed
+  setTimeout(() => { preloadCars(); schedulePrepare(0); }, 250);
 }
 if (QS.has('debug')) Object.assign(window, { __G: G, __shoot: shootTurn, __r: renderer, __scene: scene });
