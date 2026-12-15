@@ -42,14 +42,15 @@ const MAPS = [
   { id: 'beach', name: 'Beach' },
 ];
 
-const NG = 7;            // levels (gates) before the finish
+const NG_MAX = 9;
+let NG = 7;              // levels (gates) before the finish: Easy 9, Hard 7
 const GAP = 150;         // a long run of open road between levels
 const X0 = 40;           // first gate
-// Easy: 3 doors (1 trap). Hard: 4 doors (2 traps). Set before a world is built.
+// Easy: 3 doors (1 trap), 9 levels. Hard: 4 doors (2 traps), 7 levels. Set before a world is built.
 let LANES = 4, LANE = 3.6;
-function setLanes(n) { LANES = n; LANE = 14.4 / n; }
-const FINX = X0 + (NG - 1) * GAP + 42;
-const ROAD_START = -90, ROAD_END = FINX + 120, ROAD_LEN = ROAD_END - ROAD_START;
+let FINX = X0 + (NG - 1) * GAP + 42, PODX = FINX + 95;
+function setLanes(n) { LANES = n; LANE = 14.4 / n; NG = n === 3 ? 9 : 7; FINX = X0 + (NG - 1) * GAP + 42; PODX = FINX + 95; }
+const ROAD_START = -90, ROAD_END = X0 + (NG_MAX - 1) * GAP + 42 + 175, ROAD_LEN = ROAD_END - ROAD_START;
 const gateX = (i) => X0 + i * GAP;
 const laneZ = (i) => (i - (LANES - 1) / 2) * LANE;
 
@@ -468,6 +469,61 @@ const MAP_BUILD = {
   },
 };
 
+/* the winners' podium past the finish line: 1 2 3 on the steps, 4 5 6 in front */
+function numberTex(n, bg, fg = '#ffffff') {
+  return canvasTex(256, 256, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, bg[0]); g.addColorStop(1, bg[1]); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(0, 0, w, 18);
+    x.fillStyle = fg; x.font = '900 190px Onest, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.lineWidth = 14; x.strokeStyle = 'rgba(0,0,0,.18)'; x.strokeText(String(n), w / 2, h / 2 + 12); x.fillText(String(n), w / 2, h / 2 + 12);
+  });
+}
+const PODIUM_BASE = 0.4;
+const PODIUM_STEPS = [{ z: 0, h: 2.7, c: ['#ffe27a', '#f2b300'] }, { z: -6.4, h: 1.9, c: ['#eef3f8', '#aab8c8'] }, { z: 6.4, h: 1.2, c: ['#ffc58f', '#cf7a35'] }];
+const PODIUM_FRONT = [-6.6, 0, 6.6];
+function podiumSpot(r) {
+  if (r < 3) { const st = PODIUM_STEPS[r]; return new THREE.Vector3(PODX, PODIUM_BASE + st.h, st.z); }
+  return new THREE.Vector3(PODX - 11, 0.32, PODIUM_FRONT[r - 3]);
+}
+function buildPodium() {
+  const g = new THREE.Group();
+  const white = std('#ffffff', { roughness: 0.5 }), trim = std('#1e88e5', { roughness: 0.5 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(9.5, PODIUM_BASE, 21), white); base.position.set(PODX, PODIUM_BASE / 2, 0); g.add(base);
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(9.7, 0.12, 21.2), trim); edge.position.set(PODX, PODIUM_BASE - 0.02, 0); g.add(edge);
+  PODIUM_STEPS.forEach((st, i) => {
+    const side = std(st.c[1], { roughness: 0.35, metalness: 0.35 });
+    const front = std(0xffffff, { map: numberTex(i + 1, st.c), roughness: 0.4 });
+    const b = new THREE.Mesh(new THREE.BoxGeometry(6.6, st.h, 5.8), [side, front, std(st.c[0], { roughness: 0.4, metalness: 0.3 }), side, side, side]);
+    b.position.set(PODX, PODIUM_BASE + st.h / 2, st.z); g.add(b);
+  });
+  PODIUM_FRONT.forEach((z, i) => {
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.9, 0.32, 32), [std('#dfe9f3', { roughness: 0.5 }), std(0xffffff, { map: numberTex(i + 4, ['#4fc3ff', '#1e88e5']) }), white]);
+    pad.position.set(PODX - 11, 0.16, z); g.add(pad);
+  });
+  // a big light banner behind the podium
+  const banner = canvasTex(1024, 256, (x, w, h) => {
+    const gr = x.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#4fc3ff'); gr.addColorStop(0.5, '#7b6cff'); gr.addColorStop(1, '#ff6fa8'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 64; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(i * 16, j * 16, 16, 16); x.fillRect(i * 16, h - 32 + j * 16, 16, 16); }
+    x.fillStyle = '#fff'; x.font = '900 128px Onest, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowOffsetY = 6; x.fillText('WINNERS', w / 2, h / 2 + 6);
+    x.shadowColor = 'transparent'; x.fillStyle = '#ffe27a';
+    [[120, 128], [w - 120, 128]].forEach(([cx, cy]) => { x.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 22 : 52, a = -Math.PI / 2 + k * Math.PI / 5; x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } x.fill(); });
+  });
+  const bm = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 24), [white, std(0xffffff, { map: banner }), white, white, white, white]);
+  bm.position.set(PODX + 9, 9.5, 0); g.add(bm);
+  [-11.6, 11.6].forEach((z) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.7, 12.5, 0.7), white); p.position.set(PODX + 9, 6.25, z); g.add(p); });
+  // balloon bunches
+  const bal = ['#ff5d5d', '#ffd54a', '#4fc3ff', '#7bd35a', '#ff7eb3', '#9b7bff'];
+  [-14, 14].forEach((z) => {
+    for (let k = 0; k < 7; k++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), std(bal[(k + (z > 0 ? 3 : 0)) % 6], { roughness: 0.25 }));
+      m.scale.y = 1.2; m.position.set(PODX + 6 + (k % 3) * 1.2, 9 + Math.floor(k / 3) * 1.6 + (k % 2) * 0.5, z + ((k % 3) - 1) * 1.1); g.add(m);
+    }
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 9, 4), std('#ffffff')); st.position.set(PODX + 7.2, 4.5, z); g.add(st);
+  });
+  return g;
+}
+
 function buildWorld(mapIndex) {
   if (world) { scene.remove(world); world.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
   animated.length = 0;
@@ -477,6 +533,7 @@ function buildWorld(mapIndex) {
   MAP_BUILD[map.id](world, r);
   world.add(buildRoad(map.id === 'desert' ? { road: '#6b6a6a' } : map.id === 'snow' ? { road: '#68717d' } : {}));
   world.add(buildGates());
+  world.add(buildPodium());
   const hemi = new THREE.HemisphereLight('#ffffff', map.id === 'jungle' ? '#5d9e4f' : '#d8c8a8', 1.2);
   const sun = new THREE.DirectionalLight('#fff4e0', 2.2); sun.position.set(-60, 120, -40);
   world.add(hemi, sun);
@@ -970,7 +1027,7 @@ async function choose(lane) {
       fl = free[0];
     }
     const zf = laneZ(fl);
-    const end = last ? FINX + 30 : gateX(gi + 1) - 9;
+    const end = last ? FINX - 16 : gateX(gi + 1) - 9;
     const pts = [[gx + 5, z], [sec.x - 5, zf], [sec.x + 5, zf], [sec.x + 13, 0], [end, 0]];
     G.driving = true;
     const runLen = end - gx;
@@ -1042,6 +1099,81 @@ function pickTarget(si) {
     list.onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; sfx.tap(); $('#shoot').hidden = true; res(+b.dataset.t); };
   });
 }
+/* a roof-mounted 6-barrel gun: it rises from the roof, locks on with a laser,
+   and fires a long burst; every round is a tracer with a muzzle flash and a
+   brass shell, and it leaves a real hole where it hits the other car */
+const gunDark = std('#262b33', { metalness: 0.85, roughness: 0.35 });
+const gunSteel = std('#6b7685', { metalness: 0.95, roughness: 0.22 });
+const gunOlive = std('#4d5a3a', { roughness: 0.65, metalness: 0.2 });
+const flashTex = canvasTex(128, 128, (x, w, h) => {
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,235,1)'); g.addColorStop(0.22, 'rgba(255,226,130,.95)'); g.addColorStop(0.55, 'rgba(255,140,40,.35)'); g.addColorStop(1, 'rgba(255,90,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.fillStyle = 'rgba(255,244,200,.95)';
+  for (let i = 0; i < 6; i++) { x.save(); x.translate(64, 64); x.rotate(i * Math.PI / 3 + (i % 2) * 0.2); x.beginPath(); x.moveTo(0, -5); x.lineTo(i % 2 ? 44 : 63, 0); x.lineTo(0, 5); x.fill(); x.restore(); }
+});
+const holeTex = canvasTex(64, 64, (x) => {
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(8,8,8,1)'); g.addColorStop(0.3, 'rgba(22,22,22,.97)'); g.addColorStop(0.42, 'rgba(90,90,90,.85)'); g.addColorStop(0.55, 'rgba(210,210,210,.55)'); g.addColorStop(0.75, 'rgba(60,60,60,.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  x.strokeStyle = 'rgba(30,30,30,.6)'; x.lineWidth = 1.5;
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + Math.random() * 0.4; x.beginPath(); x.moveTo(32 + Math.cos(a) * 9, 32 + Math.sin(a) * 9); x.lineTo(32 + Math.cos(a) * 24, 32 + Math.sin(a) * 24); x.stroke(); }
+});
+const tracerGeo = new THREE.BoxGeometry(0.06, 0.06, 1);
+const tracerMat = new THREE.MeshBasicMaterial({ color: '#ffcf6a', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+const laserMat = new THREE.MeshBasicMaterial({ color: '#ff2a2a', transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+const shellGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.16, 6);
+const shellMat = std('#d9a93a', { metalness: 1, roughness: 0.3 });
+const holeGeo = new THREE.PlaneGeometry(0.26, 0.26);
+const holeMat = new THREE.MeshBasicMaterial({ map: holeTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+
+function buildGun(color) {
+  const g = new THREE.Group();                      // turns left / right
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, 0.2, 20), gunSteel); ring.position.y = 0.1; g.add(ring);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.5, 12), gunDark); post.position.y = 0.45; g.add(post);
+  const pitch = new THREE.Group(); pitch.position.y = 0.74; g.add(pitch);   // tilts up / down
+  const kick = new THREE.Group(); pitch.add(kick);                            // recoil
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.4, 0.42), gunDark); body.position.x = 0.05; kick.add(body);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 0.44), std(color, { roughness: 0.4 })); stripe.position.set(0.05, 0.08, 0); kick.add(stripe);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.12), gunSteel); rail.position.set(0.05, 0.23, 0); kick.add(rail);
+  const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.4, 12), gunSteel); scope.rotation.z = Math.PI / 2; scope.position.set(0.05, 0.33, 0); kick.add(scope);
+  [-0.13, 0.13].forEach((z) => { const h = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.32, 0.07), gunDark); h.position.set(-0.52, -0.05, z); h.rotation.z = 0.35; kick.add(h); });
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.28, 18), gunOlive); drum.rotation.x = Math.PI / 2; drum.position.set(-0.05, -0.08, 0.38); kick.add(drum);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.22), std('#b08a2e', { metalness: 0.8, roughness: 0.4 })); belt.position.set(0.18, 0.02, 0.26); kick.add(belt);
+  const spin = new THREE.Group(); spin.position.x = 0.55; kick.add(spin);   // the barrels spin
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.35, 8), gunSteel);
+    br.rotation.z = Math.PI / 2; br.position.set(0.68, Math.cos(a) * 0.1, Math.sin(a) * 0.1); spin.add(br);
+  }
+  [0.15, 0.9, 1.3].forEach((x) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.07, 16), gunDark); c.rotation.z = Math.PI / 2; c.position.x = x; spin.add(c); });
+  const muzzle = new THREE.Object3D(); muzzle.position.x = 1.95; kick.add(muzzle);
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  flash.position.x = 2.15; flash.visible = false; kick.add(flash);
+  const eject = new THREE.Object3D(); eject.position.set(0.1, 0.05, -0.24); kick.add(eject);
+  return { g, pitch, kick, spin, muzzle, flash, eject };
+}
+function disposeTree(o) { o.traverse((c) => { if (c.geometry && c.geometry !== tracerGeo && c.geometry !== shellGeo && c.geometry !== holeGeo) c.geometry.dispose(); }); }
+function gunshot() { noise(0.09, 0.55, 1100); noise(0.05, 0.3, 3800); tone(170, 42, 0.11, 'square', 0.09); }
+function shell(from, side) {
+  const m = new THREE.Mesh(shellGeo, shellMat); m.position.copy(from); fx.group.add(m);
+  const v = new THREE.Vector3(side.x * 3 + (rand() - 0.5), 3 + rand() * 2, side.z * 3 + (rand() - 0.5)), spinV = 10 + rand() * 20;
+  fx.list.push({ life: 1.6, t: 0, step(dt) {
+    v.y -= 16 * dt; m.position.addScaledVector(v, dt); m.rotation.x += spinV * dt; m.rotation.z += spinV * 0.7 * dt;
+    if (m.position.y < 0.05) { m.position.y = 0.05; v.y = Math.abs(v.y) * 0.35; v.x *= 0.6; v.z *= 0.6; if (Math.abs(v.y) > 1) tone(4200, 3600, 0.04, 'sine', 0.015); }
+  }, done() { fx.group.remove(m); } });
+}
+function bulletHole(t, hit) {
+  const body = t.obj.userData.body;
+  const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(-1, 0, 0);
+  const m = new THREE.Mesh(holeGeo, holeMat);
+  m.position.copy(hit.point).addScaledVector(n, 0.012);
+  scene.add(m); m.lookAt(hit.point.clone().add(n)); m.rotateZ(rand() * 6.28); m.scale.setScalar(0.7 + rand() * 0.6);
+  body.attach(m); m.userData.hole = true;
+  const holes = body.children.filter((c) => c.userData.hole);
+  if (holes.length > 60) body.remove(holes[0]);
+}
+
 async function shootTurn(si) {
   const s = G.players[si];
   if (!G.players.some((q, i) => i !== si && !q.finished)) return;
@@ -1050,61 +1182,226 @@ async function shootTurn(si) {
   const ti = await pickTarget(si);
   if (!G.running) return;
   const t = G.players[ti];
-  // a little blaster pops up on the roof and turns to the target
-  const gun = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.3, 14), darkMetal);
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.5, 10), darkMetal); barrel.rotation.z = -Math.PI / 2; barrel.position.set(0.75, 0.2, 0);
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.18, 10), std(s.color)); tip.rotation.z = -Math.PI / 2; tip.position.set(1.45, 0.2, 0);
-  gun.add(base, barrel, tip);
-  gun.position.y = (s.obj.userData.h || 1.2) + 0.05; gun.scale.setScalar(0.01);
-  s.obj.add(gun);
+  const gun = buildGun(s.color);
+  const roof = (s.obj.userData.h || 1.2);
+  gun.g.position.set(-0.35, roof - 0.9, 0);
+  s.obj.userData.body.add(gun.g);
   const sp = s.obj.position, tp = t.obj.position;
-  const far = sp.distanceTo(tp) > 30;
-  G.shotView = { a: s, b: t, mode: far ? 'a' : 'mid' };
-  gun.rotation.y = Math.atan2(-(tp.z - sp.z), tp.x - sp.x);
-  await tween(0.35, (k) => gun.scale.setScalar(Math.max(0.01, k)), ease.out);
-  await wait(0.8);
-  const from = new THREE.Vector3(), to = new THREE.Vector3();
-  const shots = [];
-  for (let n = 0; n < 6; n++) {
-    shots.push(wait(n * 0.13).then(() => {
-      tip.getWorldPosition(from);
-      to.copy(t.obj.position).add(new THREE.Vector3((rand() - 0.5) * 1.2, 0.7 + rand() * 0.5, (rand() - 0.5) * 1));
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe066' }));
-      b.scale.set(4, 1, 1); b.position.copy(from); fx.group.add(b);
-      const a = from.clone(), c = to.clone();
-      b.rotation.y = Math.atan2(-(c.z - a.z), c.x - a.x);
-      puff(from.clone(), '#ffd54a', 1.2, 0.3, 0);
-      tone(1100, 220, 0.12, 'square', 0.07);
-      return tween(far ? 1.9 : Math.max(0.25, a.distanceTo(c) / 60), (k) => b.position.lerpVectors(a, c, k), ease.lin).then(() => { fx.group.remove(b); sparks(c, 25); });
+  const far = sp.distanceTo(tp) > 26;
+  G.shotView = { a: s, b: t, mode: 'a', roof };
+  // the hatch opens and the gun rises out of the roof
+  noise(0.4, 0.12, 600); tone(180, 420, 0.55, 'sawtooth', 0.035);
+  await tween(0.65, (k) => { gun.g.position.y = roof - 0.9 + k * 0.92; }, ease.out);
+  // turn and lock on: a red laser finds the target
+  const laser = new THREE.Mesh(tracerGeo, laserMat); fx.group.add(laser);
+  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: '#ff2020', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); dot.scale.setScalar(0.5); fx.group.add(dot);
+  const mz = new THREE.Vector3(), aimPt = new THREE.Vector3(), gp = new THREE.Vector3();
+  const tBox = () => new THREE.Box3().setFromObject(t.obj.userData.body);
+  let box = tBox();
+  const aimAngles = (pt) => {
+    gun.pitch.getWorldPosition(gp);
+    const d = pt.clone().sub(gp);
+    return [Math.atan2(-d.z, d.x) - s.obj.rotation.y, Math.atan2(d.y, Math.hypot(d.x, d.z))];
+  };
+  const laserTo = (pt) => {
+    gun.muzzle.getWorldPosition(mz);
+    const len = mz.distanceTo(pt);
+    laser.position.lerpVectors(mz, pt, 0.5); laser.lookAt(pt); laser.scale.set(0.35, 0.35, len);
+    laserMat.opacity = 0.45 + Math.random() * 0.35;
+    dot.position.copy(pt); dot.scale.setScalar(0.45 + Math.random() * 0.2);
+  };
+  box.getCenter(aimPt);
+  const [yaw, pit] = aimAngles(aimPt);
+  tone(300, 600, 0.6, 'sawtooth', 0.025);
+  await tween(0.75, (k) => { gun.g.rotation.y = yaw * k; gun.pitch.rotation.z = pit * k; laserTo(aimPt); }, ease.io);
+  noise(0.05, 0.35, 3000); await wait(0.12); noise(0.05, 0.35, 2400);   // click, clack
+  await tween(0.55, () => laserTo(aimPt), ease.lin);
+  // fire: a long burst
+  const N = 24, RATE = 0.07, ray = new THREE.Raycaster();
+  const side = new THREE.Vector3(), ej = new THREE.Vector3();
+  let spinSpeed = 0;
+  const spinner = { life: 99, t: 0, step(dt) { gun.spin.rotation.x += spinSpeed * dt; if (!G.shotView) this.t = this.life; }, done() {} };
+  fx.list.push(spinner);
+  await tween(0.3, (k) => { spinSpeed = k * 40; laserTo(aimPt); }, ease.in);
+  const rounds = [];
+  for (let n = 0; n < N; n++) {
+    rounds.push(wait(n * RATE).then(async () => {
+      if (!G.running) return;
+      box = tBox();
+      // each round goes to a random spot on the target car; a ray finds the exact point on its body
+      const want = new THREE.Vector3(
+        THREE.MathUtils.lerp(box.min.x, box.max.x, 0.12 + rand() * 0.76),
+        THREE.MathUtils.lerp(box.min.y, box.max.y, 0.25 + rand() * 0.65),
+        THREE.MathUtils.lerp(box.min.z, box.max.z, 0.12 + rand() * 0.76));
+      gun.muzzle.getWorldPosition(mz);
+      const from = mz.clone();
+      ray.set(from, want.clone().sub(from).normalize());
+      const hit = ray.intersectObject(t.obj.userData.body, true).find((h) => h.object.isMesh && !h.object.userData.hole);
+      const end = hit ? hit.point.clone() : want;
+      laserTo(end);
+      // muzzle flash, recoil, brass
+      gun.flash.visible = true; gun.flash.material.rotation = rand() * 6.28; gun.flash.scale.setScalar(0.9 + rand() * 0.8);
+      wait(0.04).then(() => { gun.flash.visible = false; });
+      gun.kick.position.x = -0.12; tween(0.06, (k) => { gun.kick.position.x = -0.12 * (1 - k); }, ease.out);
+      gunshot();
+      if (G.shotView && G.shotView.mode === 'a') G.shake = Math.max(G.shake, 0.12);
+      gun.eject.getWorldPosition(ej);
+      side.set(0, 0, -1).applyQuaternion(gun.g.getWorldQuaternion(new THREE.Quaternion()));
+      shell(ej, side);
+      if (n % 3 === 0) puff(from.clone(), '#d9dde2', 0.9, 0.5, 1.2);
+      // the tracer
+      const tr = new THREE.Mesh(tracerGeo, tracerMat); tr.scale.set(1, 1, 3.2); tr.position.copy(from); tr.lookAt(end); fx.group.add(tr);
+      const dist = from.distanceTo(end);
+      await tween(Math.max(0.04, dist / 240), (k) => tr.position.lerpVectors(from, end, k), ease.lin);
+      fx.group.remove(tr);
+      // impact: sparks, a hole in the body, a shudder
+      sparks(end, 12, ['#fff6c8', '#ffd54a', '#ff9a3c']);
+      if (rand() < 0.5) puff(end.clone(), '#7c8590', 0.9, 0.6, 1.2);
+      if (hit) bulletHole(t, hit);
+      if (rand() < 0.35) tone(2600 + rand() * 1200, 1300, 0.12, 'sine', 0.03); else noise(0.05, 0.25, 4200);
+      const b = t.obj.userData.body;
+      b.rotation.z = (rand() - 0.5) * 0.06; b.rotation.x = (rand() - 0.5) * 0.05;
+      if (G.shotView && G.shotView.mode !== 'a') G.shake = Math.max(G.shake, 0.18);
     }));
   }
-  if (far) wait(0.75).then(() => { if (G.shotView) G.shotView.mode = 'b'; });
-  await Promise.all(shots);
+  // the camera follows the bullets to the target
+  wait(far ? 0.45 : 0.25).then(() => { if (G.shotView) G.shotView.mode = far ? 'b' : 'mid'; });
+  await Promise.all(rounds);
+  laser.visible = false; dot.visible = false;
+  // the last hit: the car is thrown sideways, smoking
   hurt(t, SHOT_DMG, t.obj.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
-  await wait(1.1);
-  await tween(0.3, (k) => gun.scale.setScalar(Math.max(0.01, 1 - k)), ease.in);
-  s.obj.remove(gun);
+  const z0 = t.obj.position.z, dir = z0 > 0 ? -1 : 1;
+  tween(0.9, (k) => { t.obj.rotation.y = Math.sin(k * Math.PI) * 0.45 * dir; t.obj.position.z = z0 + Math.sin(k * Math.PI) * 0.7 * dir; }, ease.out)
+    .then(() => { t.obj.rotation.y = 0; t.obj.position.z = z0; });
+  for (let k = 0; k < 4; k++) puff(t.obj.position.clone().add(new THREE.Vector3(-1.6, 0.3, (k - 1.5) * 0.6)), '#c9ced4', 2.4, 1.2, 1);
+  await tween(0.6, (k) => { spinSpeed = 40 * (1 - k); }, ease.out);
+  await wait(0.8);
+  fx.group.remove(laser); fx.group.remove(dot); dot.material.dispose();
+  await tween(0.45, (k) => { gun.g.rotation.y = yaw * (1 - k); gun.pitch.rotation.z = pit * (1 - k); gun.g.position.y = roof + 0.02 - k * 0.92; }, ease.in);
+  gun.g.removeFromParent(); disposeTree(gun.g); gun.flash.material.dispose();
   G.shotView = null;
-  await wait(0.5);
+  await wait(0.4);
 }
 
-function endRace() {
+/* the finish: the winner races through the line, then every car takes its
+   place on the podium, 6 to 1, and the winner gets the trophy */
+function firework(pos) {
+  const n = 80, cols = [['#ff5d5d', '#ffd54a'], ['#4fc3ff', '#ffffff'], ['#7bd35a', '#ffd54a'], ['#ff7eb3', '#9b7bff']][Math.floor(rand() * 4)];
+  const geo = new THREE.BufferGeometry(), p = new Float32Array(n * 3), col = new Float32Array(n * 3), v = [];
+  for (let i = 0; i < n; i++) {
+    p.set([pos.x, pos.y, pos.z], i * 3);
+    const c = new THREE.Color(cols[i % 2]); col.set([c.r, c.g, c.b], i * 3);
+    const d = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize().multiplyScalar(7 + rand() * 4);
+    v.push(d);
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.7, map: dotTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  fx.group.add(pts);
+  noise(0.5, 0.18, 380); tone(90, 40, 0.4, 'sine', 0.12);
+  fx.list.push({ life: 1.7, t: 0, step(dt) { const a = geo.attributes.position; for (let i = 0; i < n; i++) { v[i].multiplyScalar(1 - dt * 1.6); v[i].y -= 5 * dt; a.array[i * 3] += v[i].x * dt; a.array[i * 3 + 1] += v[i].y * dt; a.array[i * 3 + 2] += v[i].z * dt; } a.needsUpdate = true; pts.material.opacity = 1 - Math.pow(this.t / this.life, 2); }, done() { fx.group.remove(pts); geo.dispose(); pts.material.dispose(); } });
+}
+function confettiRain() {
+  const n = 500, geo = new THREE.BufferGeometry(), p = new Float32Array(n * 3), col = new Float32Array(n * 3), sp = [];
+  const cols = ['#ff5d5d', '#ffd54a', '#4fc3ff', '#7bd35a', '#ff7eb3', '#9b7bff', '#ffffff'];
+  for (let i = 0; i < n; i++) {
+    p.set([PODX - 14 + rand() * 26, rand() * 22, -15 + rand() * 30], i * 3);
+    const c = new THREE.Color(cols[i % cols.length]); col.set([c.r, c.g, c.b], i * 3);
+    sp.push(1.5 + rand() * 2.5);
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.28, vertexColors: true }));
+  fx.group.add(pts);
+  return { pts, step(dt, t) { const a = geo.attributes.position.array; for (let i = 0; i < n; i++) { a[i * 3 + 1] -= sp[i] * dt; a[i * 3 + 2] += Math.sin(t * 2 + i) * dt * 0.8; if (a[i * 3 + 1] < 0.1) a[i * 3 + 1] = 20 + rand() * 4; } geo.attributes.position.needsUpdate = true; }, dispose() { fx.group.remove(pts); geo.dispose(); pts.material.dispose(); } };
+}
+function buildTrophy() {
+  const gold = std('#ffc93a', { metalness: 0.55, roughness: 0.28, emissive: '#7a5200', emissiveIntensity: 0.35 });
+  const g = new THREE.Group();
+  const cup = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.55, 0], [0.55, 0.12], [0.16, 0.22], [0.12, 0.7], [0.3, 0.85], [0.75, 1.15], [0.85, 1.9], [0.8, 1.95], [0.7, 1.3], [0, 1.25]].map(([x, y]) => new THREE.Vector2(x, y)), 32), gold);
+  g.add(cup);
+  [-1, 1].forEach((sd) => { const h = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.07, 10, 24, Math.PI), gold); h.position.set(0, 1.5, sd * 0.85); h.rotation.set(0, Math.PI / 2, -Math.PI / 2 * sd); g.add(h); });
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.25), std('#ffffff', { metalness: 0.6, roughness: 0.2, emissive: '#fff2b0', emissiveIntensity: 0.6 })); star.position.y = 2.3; g.add(star);
+  return g;
+}
+function cineFrame() {
+  // keep the whole podium in view, on wide screens and phones
+  const wide = innerWidth / innerHeight < 1;
+  camera.fov = wide ? 64 : 46; camera.updateProjectionMatrix();
+  const hf = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+  return Math.min(40, Math.max(22, (wide ? 10.2 : 15.5) / Math.tan(hf)));
+}
+async function endRace() {
   G.running = false; G.phase = 'over';
+  const race = G.raceId;
   lanesOn(false);
   renderHud();
   $('#lanes').style.visibility = 'hidden';
-  sfx.win();
-  confetti();
+  $('#turn').hidden = true;
+  const w = G.players[G.winner];
   const order = standings();
-  const w = G.players[order[0]];
+  // 1. full speed through the finish line, seen from beside the line
+  G.cine = { pos: new THREE.Vector3(FINX + 7, 2.2, -12.5), look: () => w.obj.position.clone().add(new THREE.Vector3(0, 1, 0)), kp: 50, kl: 10 };
+  G.camPos.copy(G.cine.pos);
+  sfx.rev();
+  let crossed = false;
+  const x0 = w.obj.position.x;
+  await tween(2.3, (k) => {
+    w.obj.position.x = x0 + (FINX + 62 - x0) * k; w.obj.position.z *= 0.95;
+    if (Math.random() < 0.5) puff(w.obj.position.clone().add(new THREE.Vector3(-2.2, 0.3, (Math.random() - 0.5) * 1.4)), '#e3e6ea', 1.6, 0.8, 0.6);
+    if (!crossed && w.obj.position.x > FINX) {
+      crossed = true;
+      sfx.win(); G.shake = 0.3;
+      [-9, 9].forEach((z) => firework(new THREE.Vector3(FINX, 11, z)));
+      sparks(new THREE.Vector3(FINX + 2, 2, 0), 120, ['#ff5d5d', '#ffd54a', '#4fc3ff', '#7bd35a', '#ff7eb3']);
+      popText('🏁 ' + w.name + '!', 'good', new THREE.Vector3(FINX + 4, 5, 0));
+    }
+  }, (k) => k * (0.75 + 0.25 * k));
+  if (G.raceId !== race) return;
+  // 2. a white flash, and everyone is on the podium
+  const fl = $('#flash'); fl.classList.add('on');
+  await wait(0.35);
+  if (G.raceId !== race) return;
+  $('#hud').hidden = true;
+  fx.list.forEach((f) => f.done && f.done()); fx.list.length = 0;
+  order.forEach((pi, r) => {
+    const p = G.players[pi], at = podiumSpot(r);
+    p.obj.position.copy(at); p.obj.rotation.set(0, Math.PI, 0); p.obj.visible = false;
+    p.obj.userData.body.rotation.set(0, 0, 0);
+  });
+  const d = cineFrame();
+  const tall = innerWidth / innerHeight < 1;
+  G.cine = { pos: new THREE.Vector3(PODX - d - (tall ? 4 : 14), tall ? 13 : 12, 0), look: () => new THREE.Vector3(PODX - (tall ? 3 : 6), tall ? -1.5 : -2.6, 0), kp: 1.2, kl: 3 };
+  G.camPos.set(PODX - d - 20, 12, 0); G.camLook.set(PODX - 5, 1.2, 0);
+  G.party = { w, rain: confettiRain(), trophy: null, next: 0.6 };
+  fl.classList.remove('on');
+  await wait(0.5);
+  // 3. cars drop in, last place first
+  for (let r = order.length - 1; r >= 0; r--) {
+    if (G.raceId !== race) return;
+    const p = G.players[order[r]], at = podiumSpot(r);
+    p.obj.visible = true;
+    tone(300 + (order.length - r) * 90, 500 + (order.length - r) * 120, 0.2, 'triangle', 0.1);
+    await tween(r === 0 ? 0.7 : 0.45, (k) => { p.obj.position.y = at.y + (1 - k) * 9; }, (k) => { const n1 = 7.5625, d1 = 2.75; if (k < 1 / d1) return n1 * k * k; if (k < 2 / d1) return n1 * (k -= 1.5 / d1) * k + 0.75; if (k < 2.5 / d1) return n1 * (k -= 2.25 / d1) * k + 0.9375; return n1 * (k -= 2.625 / d1) * k + 0.984375; });
+    puff(at.clone().add(new THREE.Vector3(0, 0.2, 1.4)), '#ffffff', 2.4, 0.8, 0.8); puff(at.clone().add(new THREE.Vector3(0, 0.2, -1.4)), '#ffffff', 2.4, 0.8, 0.8);
+    noise(0.15, 0.25, 500);
+    popText(r === 0 ? '🥇 ' + p.name : (['🥈', '🥉'][r - 1] || r + 1 + '.') + ' ' + p.name, r === 0 ? 'good' : 'mid', at.clone().add(new THREE.Vector3(0, 3.5, 0)));
+    await wait(r === 0 ? 0.2 : 0.35);
+  }
+  if (G.raceId !== race) return;
+  // 4. the trophy comes down to the winner
+  sfx.win(); confetti();
+  const tr = buildTrophy(); const top = podiumSpot(0).y + (w.obj.userData.h || 1.2) + 1.2;
+  tr.position.set(PODX, top + 8, 0); fx.group.add(tr); G.party.trophy = tr;
+  await tween(1.1, (k) => { tr.position.y = top + 8 * (1 - k); }, ease.out);
+  for (let k = 0; k < 3; k++) firework(new THREE.Vector3(PODX + 4, 13 + k, (k - 1) * 8));
   $('#champ').textContent = w.name;
   $('#champ').style.color = w.color;
   $('#ranks').innerHTML = order.map((i, r) => {
     const p = G.players[i];
-    return `<div style="--c:${p.color}"><span>${['🥇', '🥈', '🥉'][r] || r + 1}</span><img src="${CARS[p.car].img}" alt=""><span>${esc(p.name)}</span><small>${p.finished ? '🏁' : p.power + '%'}</small></div>`;
+    return `<div style="--c:${p.color}"><span>${['🥇', '🥈', '🥉'][r] || r + 1}</span><img src="${CARS[p.car].img}" alt=""><b>${esc(p.name)}</b></div>`;
   }).join('');
-  setTimeout(() => { $('#result').hidden = false; }, 1400);
+  await wait(1.4);
+  if (G.raceId !== race) return;
+  $('#result').hidden = false;
 }
 
 function goFull() {
@@ -1152,7 +1449,8 @@ function carObj(i, src) {
   let o = builtCars.get(i);
   if (!o) { o = buildCar(src); builtCars.set(i, o); }
   if (o.userData.tag) { o.remove(o.userData.tag); o.userData.tag.material.map.dispose(); o.userData.tag.material.dispose(); o.userData.tag = null; }
-  o.rotation.set(0, 0, 0); o.userData.body.rotation.set(0, 0, 0); o.userData.body.position.set(0, 0, 0);
+  o.rotation.set(0, 0, 0); o.userData.body.rotation.set(0, 0, 0); o.userData.body.position.set(0, 0, 0); o.visible = true;
+  o.userData.body.children.filter((c) => c.userData.hole).forEach((c) => o.userData.body.remove(c));
   return o;
 }
 /* while the players are still choosing: build the map, build the chosen cars,
@@ -1179,6 +1477,8 @@ function resetWorld() {
   obstacleGroup.clear(); obstacleTick = [];
   fx.list.forEach((f) => f.done && f.done()); fx.list.length = 0; fx.group.clear();
   animated.length = baseAnimated;
+  if (G.party) { G.party.rain.dispose(); if (G.party.trophy) { G.party.trophy.removeFromParent(); disposeTree(G.party.trophy); } G.party = null; }
+  G.cine = null; $('#flash').classList.remove('on');
   if (blocksGroup) { blocksGroup.removeFromParent(); blocksGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); blocksGroup = null; }
 }
 function preloadCars() { setup.cars.slice(0, setup.count).forEach((c) => loadCar(c).catch(() => {})); }
@@ -1212,7 +1512,7 @@ async function startRace() {
     scene.add(obj);
     return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, obj, ...makePlan() };
   });
-  G.turn = -1; G.phase = 'idle'; G.winner = null; G.running = true; G.shotView = null;
+  G.turn = -1; G.phase = 'idle'; G.winner = null; G.running = true; G.shotView = null; G.raceId = (G.raceId || 0) + 1;
   $('#lanes').style.visibility = '';
   $('#track').dataset.built = '';
   // start grid
@@ -1231,8 +1531,9 @@ async function startRace() {
 function quitRace() {
   G.driving = false;
   setTimeout(() => schedulePrepare(0), 100);
-  G.running = false; G.phase = 'idle'; G.shotView = null;
+  G.running = false; G.phase = 'idle'; G.shotView = null; G.raceId = (G.raceId || 0) + 1;
   tweens.length = 0;
+  resetWorld();
   $('#hud').hidden = true; $('#result').hidden = true; $('#shoot').hidden = true; $('#setup').hidden = false;
   running = false;
   renderSetup();
@@ -1325,19 +1626,42 @@ function frame(now) {
     const b = p.obj.userData.body;
     b.position.y = Math.abs(Math.sin(G.clock * 30 + i)) * 0.015;
     const tg = p.obj.userData.tag;
-    if (tg) { const d = camera.position.distanceTo(p.obj.position); tg.material.opacity = THREE.MathUtils.clamp((d - 9) / 5, 0, 1); const sc = innerWidth / innerHeight < 1 ? 0.3 : 0.2; tg.scale.set(sc, sc / 4, 1); }
+    if (tg) { const d = camera.position.distanceTo(p.obj.position); tg.material.opacity = THREE.MathUtils.clamp((d - 9) / 5, 0, 1); const sc = (innerWidth / innerHeight < 1 ? 0.3 : 0.2) * (G.party ? 0.6 : 1); tg.scale.set(sc, sc / 4, 1); }
     if (p.out && Math.random() < dt * 6) puff(p.obj.position.clone().add(new THREE.Vector3(1.6, 1, 0)), '#6b7280', 2, 1.8, 2);
+    else if (!p.out && !G.party && p.obj.visible && p.power <= 60) {
+      // a damaged car keeps smoking from the bonnet; badly damaged, it burns
+      if (Math.random() < dt * (p.power <= 30 ? 6 : 3)) puff(p.obj.localToWorld(tmpV.set(1.2, (p.obj.userData.h || 1.2) * 0.75, 0)).clone(), p.power <= 30 ? '#4b5058' : '#a3a9b1', 1.5, 1.5, 2.2);
+      if (p.power <= 30 && Math.random() < dt * 5) puff(p.obj.localToWorld(tmpV.set(1.3, (p.obj.userData.h || 1.2) * 0.7, 0)).clone(), '#ff8a2a', 0.8, 0.45, 2.4);
+    }
   });
+  // podium party: fireworks, confetti, the trophy spins and the winner bounces
+  if (G.party) {
+    const P = G.party;
+    P.rain.step(dt, G.clock);
+    if (P.trophy) P.trophy.rotation.y += dt * 1.4;
+    P.next -= dt;
+    if (P.trophy && P.next <= 0) { P.next = 0.7 + rand() * 0.6; firework(new THREE.Vector3(PODX + 3 + rand() * 6, 12 + rand() * 6, (rand() - 0.5) * 24)); }
+    const wb = P.w.obj.userData.body;
+    if (P.trophy) { wb.position.y = Math.abs(Math.sin(G.clock * 4)) * 0.45; wb.rotation.x = Math.sin(G.clock * 4) * 0.05; }
+  }
   // chase camera
-  if (G.shotView) {
+  if (G.cine) {
+    const c = G.cine;
+    G.camPos.lerp(c.pos, 1 - Math.exp(-dt * c.kp));
+    G.camLook.lerp(c.look(), 1 - Math.exp(-dt * c.kl));
+    if (G.party && c.pos.x < PODX - 24) c.pos.x += dt * 0.4;   // a slow push in
+    camera.position.copy(G.camPos);
+    if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt); camera.position.x += (Math.random() - 0.5) * G.shake; camera.position.y += (Math.random() - 0.5) * G.shake; }
+    camera.lookAt(G.camLook);
+  } else if (G.shotView) {
     const A = G.shotView.a.obj.position, B = G.shotView.b.obj.position;
     const mid = A.clone().add(B).multiplyScalar(0.5), d = A.distanceTo(B);
     const dir = B.clone().sub(A).setY(0).normalize(), side = new THREE.Vector3(-dir.z, 0, dir.x);
     if (side.z > 0) side.negate();
     const mode = G.shotView.mode, k = 1 - Math.exp(-dt * (mode === 'b' ? 4 : 2.6));
-    if (mode === 'a') {        // behind the shooter, looking down the line of fire
-      G.camPos.lerp(tmpV.copy(A).addScaledVector(dir, -8).addScaledVector(side, 3).setY(4.5), k);
-      G.camLook.lerp(A.clone().addScaledVector(dir, 10).setY(1), k);
+    if (mode === 'a') {        // over the gunner's shoulder, looking down the line of fire
+      G.camPos.lerp(tmpV.copy(A).addScaledVector(dir, -6.5).addScaledVector(side, 1.8).setY((G.shotView.roof || 1.2) + 2.6), k);
+      G.camLook.lerp(B.clone().setY(1), k);
     } else if (mode === 'b') { // beside the target, as the bullets arrive
       G.camPos.lerp(tmpV.copy(B).addScaledVector(dir, -9).addScaledVector(side, 7).setY(4.2), k);
       G.camLook.lerp(B.clone().setY(1), k);

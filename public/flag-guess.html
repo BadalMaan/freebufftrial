@@ -472,7 +472,7 @@ const WEAK = /mali|powervr|adreno[^0-9]*[2-6]\d\d|intel.*(hd|uhd)|swiftshader|ll
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false });
 renderer.setClearColor(0x000000, 0);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-const QUALITY = { budget: WEAK ? 1800000 : 3600000, scale: 1, min: .6 };
+const QUALITY = { budget: WEAK ? 2600000 : 5200000, scale: 1, min: .8 };
 function pixelRatioFor(w, h) { return Math.min(window.devicePixelRatio || 1, Math.sqrt(QUALITY.budget / Math.max(1, w * h))) * QUALITY.scale; }
 stage.prepend(renderer.domElement);
 
@@ -525,11 +525,14 @@ function loadFlag(flag) {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
-      const c = document.createElement('canvas'); c.width = WEAK ? 768 : 1024; c.height = c.width * .75;
-      const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+      // drawn big from the vector picture, so the flag stays sharp even full screen
+      const c = document.createElement('canvas'); c.width = WEAK ? 1536 : 2048; c.height = c.width * .75;
+      const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
       // a soft cloth texture over the picture
       const g = x.createLinearGradient(0, 0, c.width, 0); g.addColorStop(0, 'rgba(0,0,0,.06)'); g.addColorStop(.06, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+      // send it to the graphics card now, while nothing moves, so raising it later never stutters
+      try { renderer.initTexture(t); } catch (e) { /* uploaded on first use instead */ }
       res(t);
     };
     img.onerror = rej;
@@ -588,12 +591,12 @@ async function raise(mesh) {
 const clock = new THREE.Clock();
 const perf = { acc: 0, n: 0, good: 0, ceil: 1 };
 function adaptQuality(raw) {
-  if (!raw || raw > .25) return;
+  if (!raw || raw > 1 / 15) return;   // one-off hiccups (a picture loading) are not slowness
   perf.acc += raw; perf.n++;
   if (perf.acc < 1) return;
   const avg = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
-  if (avg > 1 / 45 && QUALITY.scale > QUALITY.min) { perf.ceil = QUALITY.scale; perf.good = 0; QUALITY.scale = Math.max(QUALITY.min, QUALITY.scale * .85); resize(); }
-  else if (avg < 1 / 58 && QUALITY.scale < perf.ceil - .01 && ++perf.good >= 5) { perf.good = 0; QUALITY.scale = Math.min(perf.ceil, QUALITY.scale * 1.08); resize(); }
+  if (avg > 1 / 40 && QUALITY.scale > QUALITY.min) { perf.good = 0; QUALITY.scale = Math.max(QUALITY.min, QUALITY.scale * .9); resize(); }
+  else if (avg < 1 / 55 && QUALITY.scale < 1 && ++perf.good >= 3) { perf.good = 0; QUALITY.scale = Math.min(1, QUALITY.scale * 1.1); resize(); }
 }
 let flash = 0;
 function tick() {
@@ -773,7 +776,11 @@ async function newRound() {
     try { tex = await texP; } catch (e) { flag = nextFromDeck(); try { tex = await loadFlag(flag); } catch (_) {} }
   }
   clearTimeout(slow); loaderEl.classList.add('gone');
-  if (current) { holder.remove(current.mesh); current.mesh.geometry.dispose(); current.mesh.material.dispose(); }
+  if (current) {
+    // the old flag leaves the graphics card: memory stays small however long the game runs
+    holder.remove(current.mesh); current.mesh.geometry.dispose(); current.mesh.material.dispose();
+    if (current.flag !== flag) { current.mesh.material.map.dispose(); texCache.delete(current.flag[0]); }
+  }
   if (!tex) { current = null; setTimeout(newRound, 800); return; }
   state.round++;
   setTries(2); state.options = makeOptions(flag);
