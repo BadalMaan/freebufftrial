@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { gate } from './gate.mjs';
+import { boardApi } from './board-api.mjs';
 
 // The Vite build (dist/) is the full platform: dashboard plus both canvas games,
 // because everything in public/ is copied into it. Fall back to public/ when no
@@ -66,6 +67,8 @@ http.createServer((req, res) => {
   try { url = decodeURIComponent((req.url || '/').split('?')[0]); } catch { res.writeHead(400).end(); return; }
   // nothing is served until the site password has been entered on this device
   if (gate(req, res, url)) return;
+  // the leaderboard's shared, permanent scores
+  if (boardApi(req, res, url)) return;
   const file = path.join(root, url === '/' ? home : url);
   if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
   fs.stat(file, (err, st) => {

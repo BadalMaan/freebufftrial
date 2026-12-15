@@ -41,13 +41,14 @@ function readStored<T>(key: string, mirror: string): T | null {
   // An empty or broken primary silently falls back to the mirror, and repairs it.
   if (useful(primary)) return primary
   if (useful(backup)) {
-    writeStored(key, mirror, backup)
+    writeStored(key, mirror, backup, true)
     return backup
   }
   return primary ?? backup
 }
 
-function writeStored(key: string, mirror: string, value: unknown) {
+function writeStored(key: string, mirror: string, value: unknown, fromServer = false) {
+  if (!fromServer) markDirty()
   const text = JSON.stringify(value)
   try {
     localStorage.setItem(key, text)
@@ -70,8 +71,12 @@ export function lastSaved(): number {
   }
 }
 
+/* the teacher's own calendar day (not UTC), so points land on the right date */
+export function dayKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
 function today() {
-  return new Date().toISOString().slice(0, 10)
+  return dayKey(new Date())
 }
 
 function makeId(prefix: string) {
@@ -246,3 +251,231 @@ export function importAll(text: string): boolean {
     return false
   }
 }
+
+
+/* ── server sync ──────────────────────────────────────────────────────
+   The server keeps the one true copy (permanently, with a saved copy for
+   every day). This browser keeps a working copy so the board opens at once
+   and still works if the connection drops; changes are sent to the server a
+   moment after they are made, and again later if sending failed. */
+const TOKENS_KEY = 'gp_tokens_v1'
+const DIRTY_KEY = 'gp_dirty_v1'
+const SYNCED_KEY = 'gp_synced_v1'
+
+export type SyncState = {
+  status: 'local' | 'syncing' | 'saved' | 'offline'
+  storage: 'database' | 'file' | null
+  updatedAt: string | null
+}
+const sync: SyncState = { status: 'local', storage: null, updatedAt: null }
+const listeners = new Set<() => void>()
+let edits = 0
+let pushTimer = 0
+let pushing: Promise<void> | null = null
+
+export function syncState(): SyncState {
+  return { ...sync }
+}
+export function onBoardChange(fn: () => void) {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+const notify = () => listeners.forEach(fn => fn())
+
+function readTokens(): Record<string, string> {
+  return parse<Record<string, string>>(safeGet(TOKENS_KEY)) || {}
+}
+function safeGet(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+function safeSet(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    /* ignore */
+  }
+}
+function markDirty() {
+  edits++
+  safeSet(DIRTY_KEY, '1')
+  window.clearTimeout(pushTimer)
+  pushTimer = window.setTimeout(() => void pushNow(), 700)
+}
+
+type ServerReply = { ok: boolean; storage?: 'database' | 'file'; updatedAt?: string; doc?: { classes: Klass[]; points: Points }; tokens?: Record<string, string>; error?: string }
+
+function takeServer(reply: ServerReply) {
+  if (!reply.doc) return
+  writeStored(CLASS_KEY, CLASS_MIRROR, normalise(reply.doc.classes), true)
+  writeStored(POINTS_KEY, POINTS_MIRROR, reply.doc.points || {}, true)
+  sync.storage = reply.storage || sync.storage
+  sync.updatedAt = reply.updatedAt || sync.updatedAt
+}
+
+async function pushNow(migrate = false): Promise<void> {
+  if (pushing) {
+    await pushing
+    if (safeGet(DIRTY_KEY) !== '1') return
+  }
+  const sentAt = edits
+  sync.status = 'syncing'
+  notify()
+  pushing = (async () => {
+    try {
+      const res = await fetch('/api/board/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ doc: { classes: classes(), points: readPoints() }, tokens: readTokens(), migrate }),
+      })
+      const reply = (await res.json()) as ServerReply
+      if (!res.ok || !reply.ok) throw new Error(reply.error || String(res.status))
+      safeSet(TOKENS_KEY, JSON.stringify({ ...readTokens(), ...(reply.tokens || {}) }))
+      safeSet(SYNCED_KEY, '1')
+      if (edits === sentAt) {
+        // nothing changed while sending: the server's merged copy becomes ours
+        takeServer(reply)
+        safeSet(DIRTY_KEY, '0')
+        sync.status = 'saved'
+      } else {
+        sync.status = 'syncing'
+        window.setTimeout(() => void pushNow(), 300)
+      }
+    } catch {
+      sync.status = 'offline'
+      window.setTimeout(() => {
+        if (safeGet(DIRTY_KEY) === '1') void pushNow()
+      }, 15000)
+    }
+  })()
+  await pushing
+  pushing = null
+  notify()
+}
+
+/* load the server's board; the first time on this browser, its own saved
+   classes are sent up too, so nothing typed in before is lost */
+export async function pullBoard(): Promise<void> {
+  if (pushing) return
+  try {
+    if (safeGet(SYNCED_KEY) !== '1' && classes().length) return await pushNow(true)
+    if (safeGet(DIRTY_KEY) === '1') return await pushNow()
+    const before = edits
+    const res = await fetch('/api/board', { credentials: 'same-origin', cache: 'no-store' })
+    const reply = (await res.json()) as ServerReply
+    if (!res.ok || !reply.ok) throw new Error(String(res.status))
+    if (edits !== before || safeGet(DIRTY_KEY) === '1') return
+    // an empty server never wipes scores this browser still has: they are sent up instead
+    if (reply.doc && !reply.doc.classes.length && classes().length) return await pushNow(true)
+    safeSet(SYNCED_KEY, '1')
+    takeServer(reply)
+    sync.status = 'saved'
+  } catch {
+    sync.status = 'offline'
+  }
+  notify()
+}
+
+let started = false
+export function startBoardSync() {
+  if (started) return
+  started = true
+  void pullBoard()
+  // keep every open screen up to date with other devices' changes
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible') void pullBoard()
+  }, 20000)
+  window.addEventListener('focus', () => void pullBoard())
+  window.addEventListener('online', () => void pullBoard())
+}
+
+/* open a class with its passcode: checked by the server, which hands back a
+   token for changing that class from this browser */
+export async function unlockClass(klassId: string, code: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/board/unlock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ classId: klassId, code }),
+    })
+    const reply = (await res.json()) as { ok: boolean; token?: string; error?: string }
+    if (res.ok && reply.ok && reply.token) {
+      safeSet(TOKENS_KEY, JSON.stringify({ ...readTokens(), [klassId]: reply.token }))
+      return { ok: true }
+    }
+    if (res.status === 400 || res.status === 404) throw new Error('not on server')
+    return { ok: false, error: reply.error || 'That code does not match this class.' }
+  } catch {
+    // no server (opened from a file, or offline): fall back to this browser's copy
+    const klass = classes().find(item => item.id === klassId)
+    if (klass && klass.code && klass.code === code) return { ok: true }
+    return { ok: false, error: sync.status === 'offline' ? 'No connection to the server. Try again in a moment.' : 'That code does not match this class.' }
+  }
+}
+
+export function canEdit(klassId: string) {
+  return !!readTokens()[klassId]
+}
+
+/* the saved copy of any earlier day, from the server */
+export async function savedDays(): Promise<string[]> {
+  try {
+    const res = await fetch('/api/board/days', { credentials: 'same-origin', cache: 'no-store' })
+    const reply = (await res.json()) as { ok: boolean; days?: string[] }
+    return reply.ok && reply.days ? reply.days : []
+  } catch {
+    return []
+  }
+}
+export async function savedDay(day: string): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/board/day/${day}`, { credentials: 'same-origin', cache: 'no-store' })
+    const reply = (await res.json()) as { ok: boolean; doc?: unknown }
+    return reply.ok && reply.doc ? JSON.stringify({ day, ...(reply.doc as object) }, null, 2) : null
+  } catch {
+    return null
+  }
+}
+
+/* ── numbers for the boards ───────────────────────────────────────── */
+export type Range = 'today' | 'week' | 'month' | 'all'
+
+function rangeStart(range: Range): string {
+  const d = new Date()
+  if (range === 'today') return dayKey(d)
+  if (range === 'week') {
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7)) // Monday
+    return dayKey(d)
+  }
+  if (range === 'month') return dayKey(new Date(d.getFullYear(), d.getMonth(), 1))
+  return '0000-00-00'
+}
+
+export type RankedRow = BoardRow & { id: string; klass: string; today: number }
+
+/* top players for a time range, with what each earned today */
+export function rankedBoard(range: Range, limit = 10, klassId?: string): RankedRow[] {
+  const points = readPoints()
+  const from = rangeStart(range)
+  const day = today()
+  return classes()
+    .filter(klass => !klassId || klass.id === klassId)
+    .flatMap(klass =>
+      klass.students.map(student => {
+        const days = points[student.id] || {}
+        let sum = 0
+        for (const [key, value] of Object.entries(days)) if (key >= from) sum += Number(value) || 0
+        return { id: student.id, name: student.name, klass: klass.name, points: sum, today: Number(days[day]) || 0 }
+      }),
+    )
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+    .slice(0, limit)
+}
+

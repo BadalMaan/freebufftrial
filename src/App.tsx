@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from './supabase'
+import TopBoard from './components/TopBoard'
 import {
   addPoints,
   addStudent as addStudentToClass,
@@ -43,6 +44,12 @@ import {
   studentTotal,
   exportAll,
   importAll,
+  onBoardChange,
+  savedDay,
+  savedDays,
+  startBoardSync,
+  syncState,
+  unlockClass,
   type BoardRow,
   type Klass,
   type Student,
@@ -308,6 +315,72 @@ function Runner({ hidden, page }: { hidden: boolean; page: Page }) {
   )
 }
 
+function boardNote() {
+  const st = syncState()
+  const when = st.updatedAt ? new Date(st.updatedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
+  if (st.status === 'offline') return 'Not connected to the server right now: showing the last saved scores.'
+  if (st.status === 'local') return ''
+  return when ? `Saved on the server · last change ${when}` : 'Saved on the server'
+}
+
+/* where the scores are kept, and a saved copy of any day */
+function SyncBar() {
+  const [, tick] = useState(0)
+  const [days, setDays] = useState<string[]>([])
+  const [pick, setPick] = useState('')
+  useEffect(() => {
+    const off = onBoardChange(() => tick(n => n + 1))
+    void savedDays().then(list => {
+      setDays(list)
+      setPick(list[0] || '')
+    })
+    return off
+  }, [])
+  const st = syncState()
+  const download = async () => {
+    if (!pick) return
+    const text = await savedDay(pick)
+    if (!text) return
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `global-playground-scores-${pick}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+  const cls = st.status === 'offline' ? 'is-off' : st.storage === 'file' ? 'is-warn' : ''
+  const text =
+    st.status === 'offline'
+      ? 'Not connected to the server. Changes are kept here and sent as soon as it is back.'
+      : st.status === 'syncing'
+        ? 'Saving…'
+        : st.storage === 'database'
+          ? '✓ Saved permanently in the database, with a copy of every day.'
+          : st.storage === 'file'
+            ? '✓ Saved on the server. Connect a database (DATABASE_URL) to keep it after server restarts.'
+            : 'Connecting…'
+  return (
+    <div className={`gp-sync ${cls}`}>
+      <span>{text}</span>
+      {days.length > 0 && (
+        <span className="gp-sync-days">
+          Daily copy
+          <select value={pick} onChange={event => setPick(event.target.value)} aria-label="Saved day">
+            {days.map(day => (
+              <option key={day} value={day}>
+                {day}
+              </option>
+            ))}
+          </select>
+          <button type="button" onClick={download}>
+            Download
+          </button>
+        </span>
+      )}
+    </div>
+  )
+}
+
 function TeacherPanel({
   klass,
   onChange,
@@ -531,12 +604,14 @@ function TeacherPanel({
         {!roster.length && <p className="gp-empty">No students yet — add the first one above.</p>}
       </div>
 
+      <SyncBar />
+
       <div className="gp-backup">
         <div className="gp-backup-copy">
-          <b>Keep these scores safe</b>
+          <b>Extra copy on this computer</b>
           <span>
-            Classes and every day's points live on this computer. Download a copy to store it for months, and
-            restore it on any computer.
+            Scores are saved on the server for every device. You can also download a copy to keep, and restore it
+            here later.
           </span>
         </div>
         <div className="gp-backup-actions">
@@ -610,23 +685,16 @@ export default function App() {
   const [newClassCode, setNewClassCode] = useState('')
   const [newClassError, setNewClassError] = useState('')
 
+  // the board lives on the server: load it, then keep this screen up to date
+  const [boardVersion, setBoardVersion] = useState(0)
   useEffect(() => {
-    if (!supabase) return
-    let alive = true
-    const load = async () => {
-      try {
-        const { data } = await supabase.rpc('get_public_leaderboard', { p_limit: 10 })
-        if (alive && data && data.length) {
-          setGlobalRows(data.map((row: any) => ({ name: row.display_name, points: row.total_xp })))
-        }
-      } catch {
-        /* keep the stored board */
-      }
-    }
-    void load()
-    return () => {
-      alive = false
-    }
+    const off = onBoardChange(() => {
+      setClassList(loadClasses())
+      setGlobalRows(globalBoard())
+      setBoardVersion(v => v + 1)
+    })
+    startBoardSync()
+    return off
   }, [])
 
   useEffect(() => {
@@ -789,12 +857,13 @@ export default function App() {
     setTeacherOpen(true)
   }
 
-  const unlockTeacher = (event: FormEvent) => {
+  const unlockTeacher = async (event: FormEvent) => {
     event.preventDefault()
     const target = classList.find(item => item.id === (codeClass || activeClassData?.id))
     if (!target) return
-    if (codeInput.trim() !== target.code) {
-      setCodeError('That code does not match this class.')
+    const result = await unlockClass(target.id, codeInput.trim())
+    if (!result.ok) {
+      setCodeError(result.error || 'That code does not match this class.')
       return
     }
     setActiveClass(target.id)
@@ -1053,7 +1122,7 @@ export default function App() {
             </div>
           )
         ) : (
-          <Board rows={globalRows} />
+          <TopBoard version={boardVersion} note={boardNote()} />
         )}
       </div>
     )
