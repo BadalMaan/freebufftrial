@@ -734,8 +734,20 @@ function editName(el, i) {
 }
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// the best-known countries come first: each deck shows every one of them once
+// (about 70 % of the flags) mixed with 15 others (about 30 %); the others take
+// turns from deck to deck so every country still comes up over time
+const POPULAR = ['us','ca','gb','au','in','it','fr','de','nz','ae','sg','jp','cn','ru','es','br','za','my','sa','pk','bd','np','lk','ie','nl','ch','tr','kr','th','qa','no','se','pt','gr','mx','ar'];
+const POP_IDX = FLAGS.map((_, i) => i).filter(i => POPULAR.includes(FLAGS[i][0]));
+const OTHER_IDX = FLAGS.map((_, i) => i).filter(i => !POPULAR.includes(FLAGS[i][0]));
+const OTHERS_PER_DECK = Math.round(POP_IDX.length * 3 / 7);
+let otherQueue = [];
+function makeDeck() {
+  if (otherQueue.length < OTHERS_PER_DECK) otherQueue = otherQueue.concat(shuffle(OTHER_IDX.filter(i => !otherQueue.includes(i))));
+  return shuffle([...POP_IDX, ...otherQueue.splice(0, OTHERS_PER_DECK)]);
+}
 function refillDeck() {
-  state.deck = shuffle(FLAGS.map((_, i) => i));
+  state.deck = makeDeck();
   if (current && state.deck.length > 1 && FLAGS[state.deck[state.deck.length - 1]] === current.flag) state.deck.unshift(state.deck.pop());
 }
 function nextFromDeck() {
@@ -918,7 +930,7 @@ $('againBtn').onclick = () => { startGame(); };
 $('newPlayersBtn').onclick = () => { $('results').classList.add('hidden'); state.started = false; renderSetup(); $('setup').classList.remove('hidden'); };
 
 renderSetup();
-state.deck = shuffle(FLAGS.map((_, i) => i));
+state.deck = makeDeck();
 preloadAhead();
 resize();
 tick();

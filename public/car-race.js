@@ -64,7 +64,7 @@ const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(setup))
 
 /* ── renderer ─────────────────────────────────────────────────────── */
 const stage = $('#stage');
-const renderer = new THREE.WebGLRenderer({ antialias: (devicePixelRatio || 1) < 2, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: QS.has('thumb') || QS.has('shot') });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: QS.has('thumb') || QS.has('shot') });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
@@ -74,21 +74,26 @@ const dbg = gl.getExtension('WEBGL_debug_renderer_info');
 const GPU = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
 const WEAK = /mali|powervr|adreno[^0-9]*[2-6]\d\d|intel.*(hd|uhd)|swiftshader|llvmpipe|software|videocore/i.test(GPU) || (navigator.hardwareConcurrency || 8) <= 4;
 
+const MAXANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 1);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(52, 1, 0.3, 1000);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 
-// resolution follows the frame rate: it steps down as soon as frames run slow
-// and only creeps back up after a long smooth stretch
-const PR_MAX = Math.min(devicePixelRatio || 1, WEAK ? 1 : 1.5), PR_MIN = Math.min(PR_MAX, 0.6);
+// sharp first: full device resolution (up to 2x; 1.5x on weak chips). Only if the
+// game keeps running really slow for several seconds does it step down once in a
+// while, and never below the screen's own pixels, so it never turns blurry and
+// never flips back and forth (each change costs a hitch)
+const DPR = devicePixelRatio || 1;
+const PR_MAX = Math.min(DPR, WEAK ? 1.5 : 2), PR_MIN = Math.min(PR_MAX, 1);
 let prNow = PR_MAX;
-const perf = { t: 0, n: 0, good: 0 };
+const perf = { t: 0, n: 0, slow: 0, calm: 0 };
 function trackPerf(rawDt) {
+  if (perf.calm > 0) { perf.calm -= rawDt; return; }
   perf.t += rawDt; perf.n++;
-  if (perf.t < 1) return;
+  if (perf.t < 2) return;
   const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
-  if (fps < 48 && prNow > PR_MIN) { prNow = Math.max(PR_MIN, prNow - 0.2); perf.good = 0; resize(); }
-  else if (fps > 58 && prNow < PR_MAX && ++perf.good >= 6) { prNow = Math.min(PR_MAX, prNow + 0.1); perf.good = 0; resize(); }
+  perf.slow = fps < 38 ? perf.slow + 1 : 0;
+  if (perf.slow >= 2 && prNow > PR_MIN) { prNow = Math.max(PR_MIN, prNow - 0.25); perf.slow = 0; perf.calm = 3; resize(); }
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -107,7 +112,7 @@ const flat = (o = {}) => new THREE.MeshStandardMaterial(Object.assign({ vertexCo
 function canvasTex(w, h, draw, rep) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO;
   if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
   return t;
 }
@@ -581,7 +586,7 @@ const loader = new GLTFLoader(); loader.setDRACOLoader(draco); loader.setMeshopt
 const carCache = new Map();
 function loadCar(i, onProgress) {
   if (carCache.has(i)) return carCache.get(i);
-  const p = new Promise((res, rej) => loader.load(CARS[i].url, (g) => res(g.scene), (e) => onProgress && e.total && onProgress(e.loaded / e.total), rej));
+  const p = new Promise((res, rej) => loader.load(CARS[i].url, (g) => { g.scene.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((m) => ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'].forEach((k) => { if (m && m[k]) m[k].anisotropy = MAXANISO; })); }); res(g.scene); }, (e) => onProgress && e.total && onProgress(e.loaded / e.total), rej));
   carCache.set(i, p);
   p.catch(() => carCache.delete(i));
   return p;
@@ -661,13 +666,16 @@ function sparks(pos, n = 70, colors = ['#ffd54a', '#ff8a1f', '#ffffff']) {
   geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.45, map: dotTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   fx.group.add(pts);
-  fx.list.push({ life: 1.1, t: 0, step(dt) { const a = geo.attributes.position; for (let i = 0; i < n; i++) { v[i].y -= 18 * dt; a.array[i * 3] += v[i].x * dt; a.array[i * 3 + 1] = Math.max(0.05, a.array[i * 3 + 1] + v[i].y * dt); a.array[i * 3 + 2] += v[i].z * dt; } a.needsUpdate = true; pts.material.opacity = 1 - this.t / this.life; }, done() { fx.group.remove(pts); geo.dispose(); } });
+  fx.list.push({ life: 1.1, t: 0, step(dt) { const a = geo.attributes.position; for (let i = 0; i < n; i++) { v[i].y -= 18 * dt; a.array[i * 3] += v[i].x * dt; a.array[i * 3 + 1] = Math.max(0.05, a.array[i * 3 + 1] + v[i].y * dt); a.array[i * 3 + 2] += v[i].z * dt; } a.needsUpdate = true; pts.material.opacity = 1 - this.t / this.life; }, done() { fx.group.remove(pts); geo.dispose(); pts.material.dispose(); } });
 }
+const puffPool = [];
 function puff(pos, color = '#9aa3ad', size = 2.2, life = 1.4, rise = 2.5) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color, transparent: true, depthWrite: false, opacity: 0.8 }));
+  if (fx.list.length > 220) return;
+  const s = puffPool.pop() || new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, transparent: true, depthWrite: false }));
+  s.material.color.set(color); s.material.opacity = 0.8;
   s.position.copy(pos); s.scale.setScalar(size * 0.4); fx.group.add(s);
   const vx = -1 - Math.random() * 2, vz = (Math.random() - 0.5) * 2;
-  fx.list.push({ life, t: 0, step(dt) { const k = this.t / this.life; s.position.x += vx * dt; s.position.z += vz * dt; s.position.y += rise * dt; s.scale.setScalar(size * (0.4 + k)); s.material.opacity = 0.8 * (1 - k); }, done() { fx.group.remove(s); s.material.dispose(); } });
+  fx.list.push({ life, t: 0, step(dt) { const k = this.t / this.life; s.position.x += vx * dt; s.position.z += vz * dt; s.position.y += rise * dt; s.scale.setScalar(size * (0.4 + k)); s.material.opacity = 0.8 * (1 - k); }, done() { fx.group.remove(s); if (puffPool.length < 120) puffPool.push(s); else s.material.dispose(); } });
 }
 function confetti() {
   const center = camera.position.clone().add(new THREE.Vector3(10, 4, 0));
@@ -983,18 +991,26 @@ async function beginTurn(i) {
     return advance();
   }
   G.phase = 'choose';
+  // a door that already hit this player on this level stays shut for them
+  const shut = p.hit[p.p] || [];
+  document.querySelectorAll('#lanes [data-lane]').forEach((b) => {
+    const no = shut.includes(+b.dataset.lane);
+    b.classList.toggle('used', no); b.disabled = no;
+  });
   lanesOn(true);
 }
 
 async function choose(lane) {
   if (lane >= LANES) return;
   if (G.phase !== 'choose' || !G.running) return;
+  if ((G.players[G.turn].hit[G.players[G.turn].p] || []).includes(lane)) return;
   G.phase = 'reveal';
   lanesOn(false);
   sfx.tap();
   const p = G.players[G.turn], gi = p.p, gate = gates[gi], gx = gate.x, z = laneZ(lane);
   // this player's own fixed road: the trap doors on each level were decided before the race
   const isBad = p.bad[gi].includes(lane);
+  if (isBad) (p.hit[gi] = p.hit[gi] || []).includes(lane) || p.hit[gi].push(lane);
   const type = p.traps[gi][lane];
   obstacleTick = [];
   obstacleGroup.clear();
@@ -1510,7 +1526,7 @@ async function startRace() {
     const obj = carObj(carIndex + ':' + i, srcs[i]);
     const tag = nameTag(setup.names[i], COLORS[i]); tag.position.y = (obj.userData.h || 1.3) + 0.9; obj.add(tag); obj.userData.tag = tag;
     scene.add(obj);
-    return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, obj, ...makePlan() };
+    return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, hit: {}, obj, ...makePlan() };
   });
   G.turn = -1; G.phase = 'idle'; G.winner = null; G.running = true; G.shotView = null; G.raceId = (G.raceId || 0) + 1;
   $('#lanes').style.visibility = '';
