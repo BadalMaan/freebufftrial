@@ -1,7 +1,9 @@
 /* Hill Race: a 2D side-view race for 2–6 players.
    Every 100 m stands a stack of three "?" boxes. The player whose turn it is
-   taps one: BOOST (+2 stops), FUEL (+1 stop) or HIT (back 1 stop). Between the
-   stops is a long, hilly drive. First to 1000 m wins. */
+   taps one. Each stack holds 3 of 5 powers: BOOST (+2 stops), FUEL (+1 stop),
+   HIT (back 1 stop), BOMB (another player goes back 1 stop) and SHOCK (3 shocks
+   and that player misses 2 turns). What every player finds in the boxes is planned
+   for that player when the race starts; it never changes with who is ahead. */
 (() => {
   'use strict';
   const $ = (s) => document.querySelector(s);
@@ -23,12 +25,15 @@
     boost: { label: 'BOOST +2', color: '#1e88e5', dark: '#1561a8', steps: 2 },
     fuel: { label: 'FUEL +1', color: '#22a855', dark: '#177a3a', steps: 1 },
     hit: { label: 'HIT −1', color: '#e5393a', dark: '#a91f22', steps: -1 },
+    bomb: { label: 'BOMB!', color: '#ff6a00', dark: '#b84a00', steps: 0, other: true },
+    shock: { label: 'SHOCK!', color: '#8a52e6', dark: '#5f32b3', steps: 0, other: true },
   };
+  const POWERS = Object.keys(ITEMS);
 
   /* ── the road ─────────────────────────────────────────────────── */
   const N = 10;               // stops: 0 m … 1000 m
-  const GAP = 2200;           // world units between stops: a proper run
-  const PARK = 380;           // a car waits this far before the boxes
+  const GAP = 2700;           // world units between stops: a proper run
+  const PARK = 640;           // a car waits this far before the boxes
   const QGAP = 215;           // cars waiting at the same stop line up
   const R = 36, WB = 78;      // wheel radius, half wheelbase
   const BOX = 104;
@@ -37,16 +42,17 @@
   const raw = (x) => 60 * Math.sin(x / 330) + 28 * Math.sin(x / 150 + 2) + 40 * Math.sin(x / 620 + 1) + 110 * Math.sin(x / 1400 + 0.5);
   // hills between the stops, level ground where the cars wait and the boxes stand
   function height(x) {
-    const c0 = stationX(0) - 200, cN = stationX(N) - 200;
+    const c0 = stationX(0) - 300, cN = stationX(N) - 300;
     let c, f;
     if (x <= c0) { c = c0; f = 1; } else if (x >= cN) { c = cN; f = 1; } else {
       c = c0 + Math.round((x - c0) / GAP) * GAP;
       const d = Math.abs(x - c);
-      f = d < 430 ? 1 : d > 700 ? 0 : sm(1 - (d - 430) / 270);
+      f = d < 520 ? 1 : d > 860 ? 0 : sm(1 - (d - 520) / 340);
     }
     return raw(x) * (1 - f) + raw(c) * f;
   }
   const Y = (x) => -height(x);
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const hash = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
   /* ── saved setup ──────────────────────────────────────────────── */
@@ -88,95 +94,23 @@
   const blob = (g, list) => { g.beginPath(); list.forEach(([x, y, r]) => { g.moveTo(x + r, y); g.arc(x, y, r, 0, Math.PI * 2); }); };
 
   /* ── background strips (made once per size, tiled while moving) ─ */
-  const MTN_W = 2400, HILL_W = 2600, MEAD_W = 2000, FORE_W = 1800;
+  const MTN_W = 2400, HILL_W = 2600, MEAD_W = 2000;
   function buildLayers() {
     const per = (P) => (x, k, ph) => Math.sin(2 * Math.PI * k * x / P + ph);
-    layers.mtn = makeCanvas(MTN_W, 320, (g) => {
-      const f = per(MTN_W);
-      const range = (base, parts, fill) => {
-        g.beginPath(); g.moveTo(0, 320);
-        for (let x = 0; x <= MTN_W; x += 8) g.lineTo(x, base - parts.reduce((s, [a, k, ph]) => s + a * f(x, k, ph), 0));
-        g.lineTo(MTN_W, 320); g.closePath(); g.fillStyle = fill; g.fill();
-      };
-      const back = g.createLinearGradient(0, 40, 0, 320); back.addColorStop(0, '#a7d4f4'); back.addColorStop(1, '#bfe2f8');
-      range(140, [[60, 3, 0.4], [32, 7, 1.3], [14, 15, 2]], back);
-      const front = g.createLinearGradient(0, 90, 0, 320); front.addColorStop(0, '#6aaee6'); front.addColorStop(1, '#8cc5ee');
-      range(196, [[52, 4, 2.1], [26, 9, 0.2], [10, 19, 1]], front);
+    // three soft grass hills, far to near: no trees, no clouds, only smooth grass
+    const hills = (Wd, Hd, top, c0, c1, rim) => makeCanvas(Wd, Hd, (g) => {
+      g.beginPath(); g.moveTo(0, Hd);
+      for (let x = 0; x <= Wd; x += 4) g.lineTo(x, top(x));
+      g.lineTo(Wd, Hd); g.closePath();
+      const gr = g.createLinearGradient(0, 30, 0, Hd); gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+      g.fillStyle = gr; g.fill();
+      g.beginPath(); for (let x = 0; x <= Wd; x += 4) x ? g.lineTo(x, top(x) + 1.5) : g.moveTo(x, top(x) + 1.5);
+      g.lineWidth = 3; g.strokeStyle = rim; g.stroke();
     });
-    layers.hill = makeCanvas(HILL_W, 280, (g) => {
-      const f = per(HILL_W);
-      const top = (x) => 130 - 30 * f(x, 3, 0.5) - 18 * f(x, 8, 2.2) - 6 * f(x, 17, 1);
-      const grad = g.createLinearGradient(0, 80, 0, 280); grad.addColorStop(0, '#a8df6c'); grad.addColorStop(1, '#8fd05a');
-      // trees first, the hill line covers their feet
-      for (let k = 0; k < 34; k++) {
-        if (hash(k + 3.1) < 0.3) continue;
-        const x0 = k * (HILL_W / 34) + hash(k) * 40;
-        for (const x of [x0, x0 - HILL_W, x0 + HILL_W]) {
-          const y = top(x) + 8, r = 20 + hash(k + 0.5) * 16;
-          g.fillStyle = '#3f9a37';
-          blob(g, [[x - r * 0.8, y - r * 0.6, r * 0.75], [x + r * 0.7, y - r * 0.55, r * 0.8], [x, y - r * 1.15, r]]); g.fill();
-          g.fillStyle = '#5bb547';
-          blob(g, [[x - r * 0.25, y - r * 1.35, r * 0.55], [x - r * 0.95, y - r * 0.8, r * 0.38]]); g.fill();
-        }
-      }
-      g.beginPath(); g.moveTo(0, 280);
-      for (let x = 0; x <= HILL_W; x += 8) g.lineTo(x, top(x));
-      g.lineTo(HILL_W, 280); g.closePath(); g.fillStyle = grad; g.fill();
-    });
-    layers.mead = makeCanvas(MEAD_W, 220, (g) => {
-      const f = per(MEAD_W);
-      const top = (x) => 70 - 10 * f(x, 2, 0.3) - 6 * f(x, 5, 1.7);
-      for (let k = 0; k < 6; k++) {
-        const x0 = k * (MEAD_W / 6) + hash(k + 9) * 150;
-        for (const x of [x0, x0 - MEAD_W, x0 + MEAD_W]) {
-          const y = top(x) + 18, r = 34 + hash(k + 2) * 18;
-          g.fillStyle = '#4aa52f';
-          blob(g, [[x - r, y - r * 0.5, r * 0.75], [x + r * 0.9, y - r * 0.45, r * 0.8], [x, y - r * 0.9, r]]); g.fill();
-          g.fillStyle = '#6cc63f';
-          blob(g, [[x - r * 0.2, y - r * 1.15, r * 0.55], [x + r * 0.75, y - r * 0.75, r * 0.45], [x - r * 0.9, y - r * 0.75, r * 0.4]]); g.fill();
-        }
-      }
-      const grad = g.createLinearGradient(0, 50, 0, 220); grad.addColorStop(0, '#9edc5c'); grad.addColorStop(1, '#86cc48');
-      g.beginPath(); g.moveTo(0, 220);
-      for (let x = 0; x <= MEAD_W; x += 8) g.lineTo(x, top(x));
-      g.lineTo(MEAD_W, 220); g.closePath(); g.fillStyle = grad; g.fill();
-      // a few grass tufts on the meadow
-      g.strokeStyle = '#74c043'; g.lineWidth = 3; g.lineCap = 'round';
-      for (let k = 0; k < 40; k++) {
-        const x = hash(k + 20) * MEAD_W, y = top(x) + 30 + hash(k + 21) * 120;
-        g.beginPath(); g.moveTo(x - 7, y - 10); g.lineTo(x, y); g.lineTo(x + 2, y - 14); g.moveTo(x, y); g.lineTo(x + 8, y - 9); g.stroke();
-      }
-    });
-    layers.fore = makeCanvas(FORE_W, 190, (g) => {
-      const leafs = (x, y, sc, flip) => {
-        const ang = [-1.15, -0.65, -0.2, 0.25, 0.7];
-        ang.forEach((a, i) => {
-          g.save(); g.translate(x, y); g.rotate(a * (flip ? -1 : 1)); g.scale(sc, sc);
-          const L = 95 + (i % 2) * 25;
-          g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-26, -L * 0.5, 0, -L); g.quadraticCurveTo(26, -L * 0.5, 0, 0);
-          g.fillStyle = i % 2 ? '#6ad142' : '#53bb35'; g.fill();
-          g.lineWidth = 3; g.strokeStyle = '#2f7a22'; g.stroke();
-          g.beginPath(); g.moveTo(0, -4); g.lineTo(0, -L * 0.85); g.strokeStyle = '#3d9a2a'; g.lineWidth = 2.5; g.stroke();
-          g.restore();
-        });
-      };
-      const rock = (x, y, w, h) => {
-        g.beginPath(); g.moveTo(x - w / 2, y);
-        g.bezierCurveTo(x - w / 2, y - h * 0.8, x - w * 0.25, y - h, x + w * 0.05, y - h);
-        g.bezierCurveTo(x + w * 0.4, y - h, x + w / 2, y - h * 0.6, x + w / 2, y); g.closePath();
-        g.fillStyle = '#9aa0a9'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#5c616b'; g.stroke();
-        g.beginPath(); g.ellipse(x - w * 0.1, y - h * 0.72, w * 0.22, h * 0.12, -0.3, 0, Math.PI * 2); g.fillStyle = '#c5c9cf'; g.fill();
-      };
-      [[120, 1], [820, 0], [1450, 1]].forEach(([x, fl]) => { for (const xx of [x, x - FORE_W, x + FORE_W]) leafs(xx, 200, 1, fl); });
-      [[420, 120, 78], [600, 70, 46], [1140, 140, 82], [1250, 80, 50]].forEach(([x, w, h]) => { for (const xx of [x, x - FORE_W, x + FORE_W]) rock(xx, 196, w, h); });
-    });
-    layers.clouds = [0, 1, 2].map((k) => makeCanvas(300, 130, (g) => {
-      const parts = [[[70, 85, 42], [125, 62, 55], [185, 74, 46], [235, 92, 34], [40, 100, 28]],
-        [[60, 80, 36], [110, 60, 48], [165, 78, 40], [210, 95, 28]],
-        [[70, 90, 34], [120, 70, 44], [175, 82, 36]]][k];
-      g.fillStyle = '#e4f2fc'; blob(g, parts.map(([x, y, r]) => [x, y + 6, r])); g.fill();
-      g.fillStyle = '#fff'; blob(g, parts); g.fill();
-    }));
+    const fm = per(MTN_W), fh = per(HILL_W), fd = per(MEAD_W);
+    layers.mtn = hills(MTN_W, 320, (x) => 150 - 46 * fm(x, 3, 0.4) - 22 * fm(x, 7, 1.3), '#bfe6a8', '#d3efc2', 'rgba(255,255,255,.5)');
+    layers.hill = hills(HILL_W, 280, (x) => 120 - 34 * fh(x, 3, 0.5) - 16 * fh(x, 7, 2.2), '#9cd86a', '#b4e48a', 'rgba(255,255,255,.45)');
+    layers.mead = hills(MEAD_W, 220, (x) => 66 - 14 * fd(x, 2, 0.3) - 8 * fd(x, 5, 1.7), '#86cf4c', '#7cc742', 'rgba(255,255,255,.4)');
   }
   function tile(img, TW, off, y) {
     const o = ((off % TW) + TW) % TW;
@@ -369,15 +303,17 @@
   let camX = 0, camY = -500, shake = 0, clock = 0;
   let boxes = null, pickResolve = null, hover = -1;
   const parts = [], pops = [], flyers = [];
-  let bomb = null, party = 0;
+  let bomb = null, bolt = null, party = 0;
 
   function mkCar(x) {
-    return { x, tx: x, v: 0, vmax: 640, acc: 900, pitch: 0, pv: 0, spin: 0, sv: 0, hop: 0, hv: 0, wr: 0, susp: 0, suv: 0, lastV: 0, lastSlope: 0, boost: 0, dustT: 0 };
+    return { x, tx: x, v: 0, vmax: 640, acc: 900, pitch: 0, pv: 0, spin: 0, sv: 0, hop: 0, hv: 0, wr: 0, susp: 0, suv: 0, lastV: 0, lastSlope: 0, boost: 0, dustT: 0, zap: 0 };
   }
   function makePlayers() {
     players = Array.from({ length: setup.count }, (_, i) => ({
       i, name: (setup.players[i].name || '').trim() || 'Player ' + (i + 1), look: setup.players[i].look,
-      step: 0, arrive: i, car: mkCar(0),
+      step: 0, arrive: i, car: mkCar(0), turns: 0, shocks: 0, skip: 0,
+      // what this player will find in the boxes, visit by visit: decided now, never changed later
+      plan: Array.from({ length: 80 }, () => shuffle(POWERS.slice()).slice(0, 3)),
     }));
     arriveN = players.length;
     layout(true);
@@ -414,6 +350,7 @@
     const sl = slopeAt(c.x); c.suv -= (sl - c.lastSlope) * Math.min(1, Math.abs(c.v) / 300) * 260; c.lastSlope = sl;
     c.suv += (-c.susp * 260 - c.suv * 13) * dt; c.susp += c.suv * dt;
     c.wr += c.v * dt / R;
+    if (c.zap > 0) c.zap -= dt;
     if (c.boost > 0) {
       c.boost -= dt;
       for (let k = 0; k < 3; k++) flame(c);
@@ -473,6 +410,8 @@
     fuel: () => { [660, 880, 1100].forEach((f, i) => tone(f, f * 1.01, 0.16, 'sine', 0.13, i * 0.09)); },
     boost: () => { noise(0.9, 0.22, 2400); tone(180, 900, 0.8, 'sawtooth', 0.06); },
     boom: () => { noise(1.1, 0.5, 600); tone(120, 40, 0.6, 'sine', 0.3); },
+    zap: () => { noise(0.7, 0.28, 5000); tone(900, 120, 0.5, 'square', 0.05); tone(1500, 300, 0.35, 'sawtooth', 0.04, 0.1); },
+    whistle: () => tone(1500, 420, 0.9, 'sine', 0.07),
     win: () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.13, i * 0.14)); },
   };
   function engine(speed) {
@@ -500,13 +439,20 @@
       icons[p.i] = icons[p.i] || iconURL(p.i);
       const el = document.createElement('div');
       el.className = 'pill'; el.style.cssText = `--c:${col.c};--d:${col.d};--l:${col.l}`;
-      el.innerHTML = `<div class="av"><img alt="" src="${avatars[p.i]}"></div><div class="bd"><span class="no">P${p.i + 1}</span><span class="nm"></span></div>`;
+      el.innerHTML = `<div class="av"><img alt="" src="${avatars[p.i]}"></div><div class="bd"><span class="no">P${p.i + 1}</span><span class="nm"></span><span class="zp"></span></div>`;
       el.querySelector('.nm').textContent = p.name;
       pills.appendChild(el); p.pill = el;
       const im = document.createElement('img'); im.src = icons[p.i]; im.alt = ''; ic.appendChild(im); p.icon = im;
     });
   }
-  function renderPills() { players.forEach((p, k) => { p.pill.classList.toggle('on', k === cur && phase !== 'over'); p.pill.classList.toggle('wait', k !== cur); }); }
+  function renderPills() {
+    players.forEach((p, k) => {
+      p.pill.classList.toggle('on', k === cur && phase !== 'over'); p.pill.classList.toggle('wait', k !== cur);
+      const z = p.pill.querySelector('.zp');
+      z.textContent = p.skip > 0 ? '💤' + p.skip : '⚡'.repeat(p.shocks);
+      z.hidden = !p.skip && !p.shocks;
+    });
+  }
   function updIcons() {
     const span = stationX(N) - PARK - (stationX(0) - PARK);
     const groups = {};
@@ -521,9 +467,10 @@
   }
 
   /* ── boxes ────────────────────────────────────────────────────── */
-  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  function showBoxes(step) {
-    boxes = { x: stationX(step), items: shuffle(['boost', 'fuel', 'hit']), t: 0, pick: -1, pickT: 0, gone: -1, rects: [] };
+  function showBoxes(p) {
+    const items = p.plan[p.turns % p.plan.length];
+    p.turns++;
+    boxes = { x: stationX(p.step), items, t: 0, pick: -1, pickT: 0, gone: -1, rects: [] };
     [0, 1, 2].forEach((k) => setTimeout(sfx.drop, 120 + (2 - k) * 110));
   }
   const easeBack = (t) => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
@@ -554,11 +501,19 @@
   function drawItem(g, kind, x, y, s) {
     g.save(); g.translate(x, y); g.scale(s, s); g.lineJoin = 'round'; g.lineCap = 'round';
     g.lineWidth = 4; g.strokeStyle = NAVY;
+    const disc = (c0, c1) => {
+      const gr = g.createLinearGradient(0, -40, 0, 40); gr.addColorStop(0, c0); gr.addColorStop(1, c1);
+      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 40, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3.5; g.beginPath(); g.arc(0, 0, 32, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = NAVY; g.lineWidth = 4;
+    };
     if (kind === 'boost') {
-      g.fillStyle = '#1e88e5'; g.beginPath(); g.arc(0, 0, 40, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 32, 0, Math.PI * 2); g.stroke();
-      g.beginPath(); g.moveTo(6, -30); g.lineTo(-16, 4); g.lineTo(0, 4); g.lineTo(-6, 30); g.lineTo(18, -6); g.lineTo(2, -6); g.closePath();
-      g.fillStyle = '#ffd23f'; g.fill(); g.lineWidth = 3.5; g.strokeStyle = NAVY; g.stroke();
+      disc('#4fb0ff', '#1565c0');
+      // double arrows forward
+      [-14, 8].forEach((o) => {
+        g.beginPath(); g.moveTo(o - 6, -20); g.lineTo(o + 14, 0); g.lineTo(o - 6, 20); g.lineTo(o - 16, 20); g.lineTo(o + 4, 0); g.lineTo(o - 16, -20); g.closePath();
+        g.fillStyle = '#ffd23f'; g.fill(); g.lineWidth = 3; g.stroke();
+      });
     } else if (kind === 'fuel') {
       g.fillStyle = '#e53935';
       g.beginPath(); g.moveTo(-26, -24); g.lineTo(12, -24); g.lineTo(30, -6); g.lineTo(30, 34); g.quadraticCurveTo(30, 40, 24, 40); g.lineTo(-26, 40); g.quadraticCurveTo(-32, 40, -32, 34); g.lineTo(-32, -18); g.quadraticCurveTo(-32, -24, -26, -24); g.closePath(); g.fill(); g.stroke();
@@ -566,7 +521,17 @@
       g.beginPath(); g.moveTo(-20, -24); g.lineTo(-20, -36); g.lineTo(4, -36); g.lineTo(4, -24); g.lineWidth = 6; g.stroke();
       g.lineWidth = 4; g.strokeStyle = '#a3201d'; g.beginPath(); g.moveTo(-20, -4); g.lineTo(18, 30); g.moveTo(18, -4); g.lineTo(-20, 30); g.stroke();
       g.fillStyle = 'rgba(255,255,255,.35)'; rr(g, -26, -16, 6, 46, 3); g.fill();
+    } else if (kind === 'hit') {
+      disc('#ff6b6b', '#c62828');
+      // a thick arrow pointing back
+      g.beginPath(); g.moveTo(-24, 0); g.lineTo(-4, -20); g.lineTo(-4, -9); g.lineTo(22, -9); g.lineTo(22, 9); g.lineTo(-4, 9); g.lineTo(-4, 20); g.closePath();
+      g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.stroke();
+    } else if (kind === 'shock') {
+      disc('#b08cff', '#5f32b3');
+      g.beginPath(); g.moveTo(8, -30); g.lineTo(-16, 4); g.lineTo(0, 4); g.lineTo(-8, 30); g.lineTo(18, -6); g.lineTo(2, -6); g.closePath();
+      g.fillStyle = '#ffe14a'; g.fill(); g.lineWidth = 3.5; g.stroke();
     } else {
+      // bomb
       g.fillStyle = '#2b3140'; g.beginPath(); g.arc(-4, 8, 32, 0, Math.PI * 2); g.fill(); g.stroke();
       g.fillStyle = '#4a5266'; rr(g, 6, -30, 18, 14, 3); g.save(); g.translate(15, -23); g.rotate(0.6); g.translate(-15, 23); g.fill(); g.stroke(); g.restore();
       g.strokeStyle = '#a07a4a'; g.lineWidth = 4; g.beginPath(); g.moveTo(20, -30); g.quadraticCurveTo(30, -44, 38, -36); g.stroke();
@@ -640,15 +605,50 @@
   const until = (fn, max = 8000) => new Promise((res) => { const t0 = performance.now(); const tick = () => (fn() || performance.now() - t0 > max ? res() : requestAnimationFrame(tick)); tick(); });
   let gameId = 0;
 
+  // the player whose turn it is picks who gets the bomb or the shock
+  function pickTarget(p, kind) {
+    const others = players.filter((q) => q !== p);
+    const box = $('#target'), list = $('#tlist');
+    $('#ttitle').textContent = kind === 'bomb' ? '💣 Bomb who?' : '⚡ Shock who?';
+    $('#target').style.setProperty('--c', ITEMS[kind].color);
+    list.innerHTML = '';
+    return new Promise((res) => {
+      others.forEach((q) => {
+        const b = document.createElement('button'), col = COLORS[q.i];
+        b.style.cssText = `--c:${col.c};--d:${col.d};--l:${col.l}`;
+        b.innerHTML = `<img alt="" src="${avatars[q.i]}"><span></span>`;
+        b.querySelector('span').textContent = q.name;
+        b.onclick = () => { sfx.tap(); box.hidden = true; targetResolve = null; res(q); };
+        list.appendChild(b);
+      });
+      targetResolve = (q) => { box.hidden = true; targetResolve = null; res(q); };
+      box.hidden = false;
+    });
+  }
+  let targetResolve = null;
+  function nextTurn() {
+    cur = (cur + 1) % players.length;
+    turn();
+  }
+
   async function turn() {
     const id = gameId;
     const p = players[cur];
     focus = p.car; phase = 'move';
     layout(); renderPills();
-    await until(() => players.every((q) => settled(q.car)), 6000);
+    await until(() => players.every((q) => settled(q.car)), 7000);
     if (id !== gameId) return;
+    if (p.skip > 0) {
+      // shocked three times: this turn is missed
+      await wait(600); if (id !== gameId) return;
+      p.skip--; renderPills();
+      p.car.zap = 0.8; sfx.zap();
+      popText('MISSES TURN', p.car.x, Y(p.car.x) - 240, ITEMS.shock.color);
+      await wait(1700); if (id !== gameId) return;
+      return nextTurn();
+    }
     await wait(200);
-    showBoxes(p.step);
+    showBoxes(p);
     await wait(650);
     if (id !== gameId) return;
     phase = 'choose';
@@ -664,6 +664,47 @@
     boxes.gone = boxes.t;
     const from = { x: boxes.x, y: (boxes.rects[k] ? boxes.rects[k][1] + BOX / 2 + camY : Y(boxes.x) - 150) };
     const c = p.car;
+    if (it.other) {
+      await wait(350); if (id !== gameId) return;
+      phase = 'target';
+      const q = await pickTarget(p, kind);
+      if (id !== gameId) return;
+      boxes = null; phase = 'strike';
+      const qc = q.car;
+      focus = qc;
+      await wait(1300); if (id !== gameId) return;
+      if (kind === 'bomb') {
+        sfx.whistle();
+        bomb = { x: qc.x + 420, y: Y(qc.x) - 900, tx: qc.x + 175, t: 0 };
+        await wait(1100); if (id !== gameId) return;
+        const bx = bomb.tx; bomb = null;
+        sfx.boom(); shake = 0.6;
+        burst(bx, Y(bx) - 30, 36, ['#ffd23f', '#ff7a1a', '#ff3d2e', '#fff'], 700, 0.7, 'glow');
+        smoke(bx, Y(bx) - 20, 14);
+        qc.v = -950; qc.hv = 720; qc.sv = -7;
+        popText(q.step > 0 ? '−100 m' : 'OOPS!', qc.x, Y(qc.x) - 230, it.color);
+        q.step = Math.max(0, q.step - 1);
+        layout();
+        await wait(300);
+        await until(() => settled(qc), 9000);
+      } else {
+        bolt = { x: qc.x, t: 0 };
+        sfx.zap(); shake = 0.3; qc.zap = 1.4; qc.hv = 340;
+        burst(qc.x, Y(qc.x) - 120, 30, ['#ffe14a', '#b08cff', '#fff'], 520, 0.6, 'glow');
+        q.shocks++;
+        renderPills();
+        popText(`⚡ ${q.shocks} / 3`, qc.x, Y(qc.x) - 240, it.color);
+        await wait(1700); if (id !== gameId) return;
+        if (q.shocks >= 3) {
+          q.shocks = 0; q.skip = 2; renderPills();
+          popText('MISSES 2 TURNS', qc.x, Y(qc.x) - 240, it.color);
+          await wait(1700);
+        }
+      }
+      if (id !== gameId) return;
+      await wait(300);
+      return nextTurn();
+    }
     if (kind === 'hit') {
       await wait(200);
       // a bomb drops onto the road in front of the car and blows it back
@@ -689,7 +730,7 @@
       p.arrive = ++arriveN;
       popText(`+${(p.step - before) * 100} m`, c.x, Y(c.x) - 230, it.color);
       if (kind === 'boost') { sfx.boost(); c.vmax = 1500; c.acc = 1700; c.boost = 1.1; c.hv = 260; shake = 0.25; }
-      else { sfx.fuel(); c.vmax = 700; c.acc = 950; }
+      else { sfx.fuel(); c.vmax = 720; c.acc = 950; }
       layout();
     }
     boxes = null;
@@ -698,15 +739,14 @@
     if (id !== gameId) return;
     if (p.step >= N) return finish(p);
     await wait(250);
-    cur = (cur + 1) % players.length;
-    turn();
+    nextTurn();
   }
 
   async function finish(p) {
     const id = gameId;
     phase = 'over'; renderPills();
     sfx.win(); party = 4;
-    const fx = stationX(N) - 200;
+    const fx = stationX(N) - 300;
     for (let k = 0; k < 4; k++) setTimeout(() => burst(fx + (Math.random() - 0.5) * 300, Y(fx) - 300 - Math.random() * 120, 60, ['#ff5d5d', '#ffd23f', '#4fc3ff', '#7bd35a', '#ff7eb3', '#b388ff'], 650, 2.2, 'confetti'), k * 380);
     await wait(2200);
     if (id !== gameId) return;
@@ -728,7 +768,7 @@
     gameId++;
     ac();
     $('#setup').hidden = true; $('#result').hidden = true; $('#hud').hidden = false;
-    boxes = null; bomb = null; parts.length = 0; pops.length = 0; flyers.length = 0; party = 0;
+    boxes = null; bomb = null; bolt = null; $('#target').hidden = true; targetResolve = null; parts.length = 0; pops.length = 0; flyers.length = 0; party = 0;
     cur = 0; phase = 'move'; running = true;
     makePlayers();
     buildHud();
@@ -738,7 +778,7 @@
   }
   function toSetup() {
     gameId++;
-    running = false; phase = 'idle'; boxes = null; bomb = null; pickResolve = null;
+    running = false; phase = 'idle'; boxes = null; bomb = null; bolt = null; pickResolve = null; targetResolve = null; $('#target').hidden = true;
     $('#hud').hidden = true; $('#result').hidden = true; $('#setup').hidden = false;
     renderSetup();
   }
@@ -806,10 +846,11 @@
     if (focus) {
       const portrait = W < H;
       const lead = focus.v > 300 ? 0.22 : focus.v < -300 ? 0.42 : portrait ? 0.24 : 0.3;
-      const tx = focus.x - VW * lead;
+      const parked = Math.abs(focus.v) < 60 && Math.abs(focus.tx - focus.x) < 40 && phase !== 'over';
+      const tx = parked ? focus.x - (VW - PARK) / 2 + 30 : focus.x - VW * lead;
       const kx = 1 - Math.exp(-dt * (2.6 + Math.abs(focus.v) / 260));
       camX += (tx - camX) * kx;
-      const gref = (Y(focus.x - 200) + Y(focus.x + 150) + Y(focus.x + 450)) / 3;
+      const gref = parked ? Y(focus.x) : (Y(focus.x - 200) + Y(focus.x + 150) + Y(focus.x + 450)) / 3;
       camY += (gref - G - camY) * (1 - Math.exp(-dt * 2.4));
     }
     let cx = camX, cy = camY;
@@ -819,20 +860,15 @@
     ctx.setTransform(K, 0, 0, K, 0, 0);
     drawSky();
     const vshift = (p) => (-(realY + G)) * p;
-    // clouds drift slowly
-    [[200, 70, 0], [900, 30, 1], [1500, 110, 2], [2300, 50, 0], [2900, 90, 1]].forEach(([x, y, k]) => {
-      const span = VW + 700, xx = (((x - realX * 0.05 - clock * 8) % span) + span) % span - 350;
-      ctx.drawImage(layers.clouds[k], xx, G - 560 + y + vshift(0.05), 300, 130);
-    });
     const ml = G - 175 - 320 + vshift(0.15);
     tile(layers.mtn, MTN_W, realX * 0.15, ml);
-    ctx.fillStyle = '#8cc5ee'; ctx.fillRect(0, ml + 318, VW, VH);
+    ctx.fillStyle = '#d3efc2'; ctx.fillRect(0, ml + 318, VW, VH);
     const hl = G + 15 - 280 + vshift(0.3);
     tile(layers.hill, HILL_W, realX * 0.3, hl);
-    ctx.fillStyle = '#8fd05a'; ctx.fillRect(0, hl + 278, VW, VH);
+    ctx.fillStyle = '#b4e48a'; ctx.fillRect(0, hl + 278, VW, VH);
     const nl = G + 20 - 220 + vshift(0.55);
     tile(layers.mead, MEAD_W, realX * 0.55, nl);
-    ctx.fillStyle = '#86cc48'; ctx.fillRect(0, nl + 218, VW, VH);
+    ctx.fillStyle = '#7cc742'; ctx.fillRect(0, nl + 218, VW, VH);
 
     drawGround();
     drawFinish();
@@ -845,21 +881,20 @@
     if (running && fp) drawTag(fp);
     drawBoxes(dt);
     drawBomb(dt);
+    drawBolt(dt);
     drawFlyers(dt);
     drawParts(dt);
     drawPops(dt);
     if (focus && focus.boost > 0) speedLines();
-    // leafy plants and rocks in front, at the bottom of the screen
-    tile(layers.fore, FORE_W, realX * 1.25, VH - 190 + 70);
     camX = realX; camY = realY;
     if (running) updIcons();
     engine(focus && running ? focus.v : 0);
   }
 
   function drawGround() {
-    const x0 = Math.floor((camX - 60) / 10) * 10, x1 = camX + VW + 60;
+    const x0 = Math.floor((camX - 60) / 5) * 5, x1 = camX + VW + 60;
     const xs = [], ys = [];
-    for (let x = x0; x <= x1; x += 10) { xs.push(x - camX); ys.push(Y(x) - camY); }
+    for (let x = x0; x <= x1; x += 5) { xs.push(x - camX); ys.push(Y(x) - camY); }
     const n = xs.length;
     const line = (off, close, scallop) => {
       ctx.beginPath();
@@ -874,21 +909,6 @@
     line(30, true); ctx.fillStyle = '#ad643b'; ctx.fill();
     line(110, false); ctx.lineWidth = 46; ctx.strokeStyle = '#9c5733'; ctx.stroke();
     line(250, false); ctx.lineWidth = 70; ctx.strokeStyle = '#96522f'; ctx.stroke();
-    // pebbles and buried rocks
-    for (let k = Math.floor((camX - 60) / 70); k <= (camX + VW + 60) / 70; k++) {
-      if (hash(k) > 0.6) continue;
-      const px = k * 70 + hash(k + 0.31) * 60, d = 74 + hash(k + 0.73) * 280;
-      ctx.fillStyle = hash(k + 0.9) < 0.5 ? '#8a4827' : '#c88355';
-      ctx.beginPath(); ctx.ellipse(px - camX, Y(px) - camY + d, 6 + hash(k + 0.2) * 9, 4 + hash(k + 0.4) * 5, hash(k) * 2, 0, Math.PI * 2); ctx.fill();
-    }
-    for (let k = Math.floor((camX - 200) / 520); k <= (camX + VW + 200) / 520; k++) {
-      if (hash(k + 50) > 0.5) continue;
-      const px = k * 520 + hash(k + 51) * 300, d = 150 + hash(k + 52) * 140, w = 46 + hash(k + 53) * 40, h = w * 0.62;
-      const x = px - camX, y = Y(px) - camY + d;
-      ctx.beginPath(); ctx.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fillStyle = '#9ea3ab'; ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = '#5d6068'; ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(x - w * 0.12, y - h * 0.18, w * 0.2, h * 0.14, -0.3, 0, Math.PI * 2); ctx.fillStyle = '#c4c8ce'; ctx.fill();
-    }
     // grass band with a scalloped edge
     ctx.beginPath();
     for (let i = 0; i < n; i++) i ? ctx.lineTo(xs[i], ys[i] + 18) : ctx.moveTo(xs[i], ys[i] + 18);
@@ -915,7 +935,7 @@
     }
   }
   function drawFinish() {
-    const fx = stationX(N) - 200, x = fx - camX;
+    const fx = stationX(N) - 300, x = fx - camX;
     if (x < -300 || x > VW + 300) return;
     const y = Y(fx) - camY;
     ctx.lineWidth = 4; ctx.strokeStyle = NAVY;
@@ -941,12 +961,20 @@
     const y = Y(c.x) - camY + 2, k = Math.max(0.4, 1 - c.hop / 300);
     ctx.fillStyle = `rgba(40,30,10,${0.22 * k})`; ctx.beginPath(); ctx.ellipse(c.x - camX, y, 128 * k, 11 * k, Math.atan(slopeAt(c.x)), 0, Math.PI * 2); ctx.fill();
   }
+  // cars are drawn as shapes every frame: sharp at any size, and nothing can drop out of memory
   function drawCar(p) {
-    const c = p.car, f = carFrame(c), spr = sprites.cars[p.i], wh = sprites.wheel;
-    if (!spr) return;
+    const c = p.car;
+    if (c.x - camX < -260 || c.x - camX > VW + 260) return;
+    const f = carFrame(c);
     ctx.save(); ctx.translate(f.px, f.py); ctx.rotate(f.ang); ctx.translate(-f.pl, 0);
-    [-WB, WB].forEach((x) => { ctx.save(); ctx.translate(x, 0); ctx.rotate(c.wr); ctx.drawImage(wh, -wh.wu / 2, -wh.hu / 2, wh.wu, wh.hu); ctx.restore(); });
-    ctx.drawImage(spr, CAR_X0, CAR_Y0 + c.susp, CAR_W, CAR_H);
+    [-WB, WB].forEach((x) => { ctx.save(); ctx.translate(x, 0); ctx.rotate(c.wr); drawWheel(ctx); ctx.restore(); });
+    ctx.translate(0, c.susp);
+    if (c.zap > 0) ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);
+    drawCarBody(ctx, COLORS[p.i], p.look, true);
+    if (c.zap > 0 && Math.sin(clock * 60) > 0) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35; ctx.fillStyle = '#b9a2ff';
+      bodyPath(ctx); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
     ctx.restore();
   }
   function drawTag(p) {
@@ -973,7 +1001,23 @@
     const x = bomb.x + (bomb.tx - bomb.x) * q, y = bomb.y + (gy - bomb.y) * q - Math.sin(q * Math.PI) * 140;
     if (bomb.t > 0.5 && Math.random() < 0.5) part({ x: bomb.tx + 34, y: gy - 40, vx: (Math.random() - 0.5) * 80, vy: -80, life: 0.3, r: 4, color: '#ffd23f', kind: 'glow' });
     const pulse = bomb.t > 0.5 ? 1 + Math.sin(bomb.t * 30) * 0.06 : 1;
-    drawItem(ctx, 'hit', x - camX, y - camY, 0.9 * pulse);
+    drawItem(ctx, 'bomb', x - camX, y - camY, 0.9 * pulse);
+  }
+  function drawBolt(dt) {
+    if (!bolt) return;
+    bolt.t += dt;
+    if (bolt.t > 0.75) { bolt = null; return; }
+    if (Math.sin(bolt.t * 70) < -0.3) return;
+    const x = bolt.x - camX, y1 = Y(bolt.x) - camY - 120;
+    const pts = [[x + 60, -20]];
+    for (let k = 1; k < 9; k++) pts.push([x + 60 - k * 7 + (Math.random() - 0.5) * 70, -20 + (y1 + 20) * k / 9]);
+    pts.push([x, y1]);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.globalCompositeOperation = 'lighter';
+    [[26, 'rgba(150,110,255,.35)'], [12, 'rgba(190,160,255,.8)'], [5, '#fff']].forEach(([w, c]) => {
+      ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.stroke();
+    });
+    ctx.globalCompositeOperation = 'source-over';
   }
   function drawFlyers(dt) {
     for (let i = flyers.length - 1; i >= 0; i--) {
@@ -1035,6 +1079,7 @@
 
   /* ── start ────────────────────────────────────────────────────── */
   addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); buildLayers(); } });
   resize();
   renderSetup();
   previewPlayers();
@@ -1044,5 +1089,5 @@
   requestAnimationFrame(frame);
   // a quick way to start for checks: ?play
   if (/[?&]play\b/.test(location.search)) startGame();
-  window.__hill = { get players() { return players; }, get phase() { return phase; }, get boxes() { return boxes; }, pick: (k) => pickResolve && pickResolve(k) };
+  window.__hill = { get players() { return players; }, get phase() { return phase; }, get boxes() { return boxes; }, pick: (k) => pickResolve && pickResolve(k), target: (k) => targetResolve && targetResolve(players[k]) };
 })();
