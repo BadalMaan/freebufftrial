@@ -108,9 +108,9 @@
       g.lineWidth = 3; g.strokeStyle = rim; g.stroke();
     });
     const fm = per(MTN_W), fh = per(HILL_W), fd = per(MEAD_W);
-    layers.mtn = hills(MTN_W, 320, (x) => 150 - 46 * fm(x, 3, 0.4) - 22 * fm(x, 7, 1.3), '#bfe6a8', '#d3efc2', 'rgba(255,255,255,.5)');
-    layers.hill = hills(HILL_W, 280, (x) => 120 - 34 * fh(x, 3, 0.5) - 16 * fh(x, 7, 2.2), '#9cd86a', '#b4e48a', 'rgba(255,255,255,.45)');
-    layers.mead = hills(MEAD_W, 220, (x) => 66 - 14 * fd(x, 2, 0.3) - 8 * fd(x, 5, 1.7), '#86cf4c', '#7cc742', 'rgba(255,255,255,.4)');
+    // soft light-blue mountains far away, a flat grass field in front of them
+    layers.mtn = hills(MTN_W, 200, (x) => 100 - 40 * fm(x, 3, 0.4) - 18 * fm(x, 7, 1.3), '#b3daf6', '#cbe7fa', 'rgba(255,255,255,.35)');
+    layers.hill = hills(HILL_W, 200, (x) => 130 - 34 * fh(x, 4, 0.5) - 14 * fh(x, 9, 2.2), '#7fbbe8', '#a3d0f2', 'rgba(255,255,255,.35)');
   }
   function tile(img, TW, off, y) {
     const o = ((off % TW) + TW) % TW;
@@ -455,14 +455,16 @@
   }
   function updIcons() {
     const span = stationX(N) - PARK - (stationX(0) - PARK);
+    // cars at the same place show as one car: the one whose turn it is, if it is there
     const groups = {};
     players.forEach((p) => {
       const f = Math.max(0, Math.min(1, (p.car.x - (stationX(0) - PARK)) / span));
-      const key = Math.round(f * 40);
-      const n = groups[key] = (groups[key] || 0) + 1;
       p.icon.style.left = (f * 100).toFixed(2) + '%';
-      p.icon.style.top = (-16 - Math.min(n - 1, 5) * 7) + 'px';
-      p.icon.style.zIndex = p === players[cur] ? 9 : 9 - n;
+      (groups[Math.round(f * 30)] = groups[Math.round(f * 30)] || []).push(p);
+    });
+    Object.values(groups).forEach((list) => {
+      const show = list.find((p) => p === players[cur]) || list[0];
+      list.forEach((p) => { p.icon.style.visibility = p === show ? 'visible' : 'hidden'; });
     });
   }
 
@@ -860,15 +862,13 @@
     ctx.setTransform(K, 0, 0, K, 0, 0);
     drawSky();
     const vshift = (p) => (-(realY + G)) * p;
-    const ml = G - 175 - 320 + vshift(0.15);
-    tile(layers.mtn, MTN_W, realX * 0.15, ml);
-    ctx.fillStyle = '#d3efc2'; ctx.fillRect(0, ml + 318, VW, VH);
-    const hl = G + 15 - 280 + vshift(0.3);
-    tile(layers.hill, HILL_W, realX * 0.3, hl);
-    ctx.fillStyle = '#b4e48a'; ctx.fillRect(0, hl + 278, VW, VH);
-    const nl = G + 20 - 220 + vshift(0.55);
-    tile(layers.mead, MEAD_W, realX * 0.55, nl);
-    ctx.fillStyle = '#7cc742'; ctx.fillRect(0, nl + 218, VW, VH);
+    const hy = G - 70 + vshift(0.3);   // where the field meets the mountains
+    tile(layers.mtn, MTN_W, realX * 0.08, hy - 196);
+    tile(layers.hill, HILL_W, realX * 0.14, hy - 196);
+    const field = ctx.createLinearGradient(0, hy, 0, hy + 260);
+    field.addColorStop(0, '#a8e05a'); field.addColorStop(1, '#8fd145');
+    ctx.fillStyle = field; ctx.fillRect(0, hy - 2, VW, VH);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(0, hy - 2, VW, 3);
 
     drawGround();
     drawFinish();
