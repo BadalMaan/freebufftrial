@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5bb8f5">
+<title>Hill Race</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Baloo 2", "Segoe UI", system-ui, sans-serif; color: #1a2c50;
+    background: #8fd0f7; -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ══ player panels (top left) ═════════════════════════════ */
+  #pills { position: fixed; left: 14px; top: 14px; z-index: 5; display: flex; flex-direction: column; gap: 10px; transform-origin: 0 0; }
+  .pill { display: flex; align-items: center; height: 60px; transition: transform .3s cubic-bezier(.2, 1.4, .4, 1), filter .3s; }
+  .pill .av {
+    position: relative; z-index: 2; flex: none; width: 62px; height: 62px; border-radius: 50%; padding: 3px;
+    background: #fff; box-shadow: 0 0 0 3px var(--d), 0 4px 0 3px rgba(10, 30, 70, .22);
+  }
+  .pill .av img { display: block; width: 100%; height: 100%; border-radius: 50%; }
+  .pill .bd {
+    display: flex; align-items: center; gap: 12px; height: 50px; min-width: 200px; margin-left: -16px; padding: 0 28px 0 26px;
+    border-radius: 0 26px 26px 0; border: 3px solid var(--d);
+    background: linear-gradient(180deg, var(--l) 0%, var(--c) 50%, var(--d) 100%);
+    box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35), 0 4px 0 rgba(10, 30, 70, .2);
+  }
+  .pill .no {
+    padding: 5px 9px 1px; border-radius: 11px; background: var(--l); color: #fff;
+    font: italic 800 24px/1 "Baloo 2", sans-serif; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .12), 0 0 0 2px rgba(255, 255, 255, .35);
+  }
+  .pill .nm {
+    max-width: 190px; padding-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    color: #fff; font: italic 800 28px/1 "Baloo 2", sans-serif; text-shadow: 0 2px 0 rgba(0, 0, 0, .28);
+  }
+  .pill.on { transform: translateX(6px) scale(1.06); }
+  .pill.on .bd { box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35), 0 0 0 3px #ffd23f, 0 0 20px 2px rgba(255, 210, 63, .9); }
+  .pill.on .av { box-shadow: 0 0 0 3px #ffd23f, 0 0 18px 2px rgba(255, 210, 63, .9); }
+  .pill.wait { filter: saturate(.85); }
+  #pills.many { gap: 4px; transform: scale(.74); }
+
+  /* ══ distance bar (top) ══════════════════════════════════ */
+  #bar { position: fixed; z-index: 4; top: 14px; left: clamp(330px, 28vw, 380px); right: clamp(110px, 10vw, 140px); height: 110px; pointer-events: none; }
+  #bar .track {
+    position: absolute; left: 36px; right: 26px; top: 40px; height: 30px; border-radius: 16px;
+    background: linear-gradient(180deg, #13295a, #1d3a72); border: 4px solid #fff;
+    box-shadow: 0 0 0 2.5px #a9cdea, 0 5px 10px rgba(10, 40, 90, .25);
+  }
+  #bar .track i { position: absolute; top: 2px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 2px; background: #fff; }
+  #bar .track b { position: absolute; right: -6px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: #2a4d8f; border: 4px solid #fff; box-shadow: 0 0 0 2px #a9cdea; }
+  #bar .flag { position: absolute; top: 0; width: 46px; height: 54px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 54'%3E%3Cpath d='M6 4v48' stroke='%231a2c50' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M7 5c10-4 18 4 34 0v24c-16 4-24-4-34 0z' fill='%23fff' stroke='%231a2c50' stroke-width='3' stroke-linejoin='round'/%3E%3Cg fill='%231a2c50'%3E%3Cpath d='M7 5c3-1 5-1 8 0v8c-3-1-5-1-8 0z'/%3E%3Cpath d='M23 7c3 1 5 1 9 0v8c-4 1-6 1-9 0z'/%3E%3Cpath d='M15 13c3 1 5 1 8 2v7c-3-1-5-1-8-1z'/%3E%3Cpath d='M32 15c3 0 6 0 9-1v8c-3 1-6 1-9 1z'/%3E%3Cpath d='M7 21c3-1 5-1 8 0v8c-3-1-5-1-8 0z'/%3E%3Cpath d='M23 22c3 1 5 1 9 1v6c-4 0-6 0-9-1z'/%3E%3C/g%3E%3C/svg%3E") no-repeat center/contain; }
+  #bar .flag.l { left: 0; }
+  #bar .flag.r { right: 0; }
+  #bar .lab {
+    position: absolute; top: 76px; padding: 1px 16px 0; border-radius: 18px; background: #eaf6ff; border: 3px solid #fff;
+    box-shadow: 0 0 0 2px #9cc7ea; font: 800 22px/1.35 "Baloo 2", sans-serif; color: #1a2c50; white-space: nowrap;
+  }
+  #bar .lab.l { left: 22px; }
+  #bar .lab.r { right: 8px; }
+  #icons { position: absolute; left: 36px; right: 26px; top: 40px; height: 30px; }
+  #icons img { position: absolute; top: 0; width: 58px; height: 34px; margin-left: -29px; transition: top .3s; filter: drop-shadow(0 2px 0 rgba(255, 255, 255, .9)); }
+
+  #quit {
+    position: fixed; z-index: 6; right: 14px; top: 14px; width: 48px; height: 48px; border: 0; border-radius: 16px;
+    background: #fff; color: #1a2c50; font-size: 24px; font-weight: 800; box-shadow: 0 4px 0 #9cc7ea;
+  }
+
+  /* ══ setup ═══════════════════════════════════════════════ */
+  #setup {
+    position: fixed; inset: 0; z-index: 20; overflow: auto; display: flex; flex-direction: column; align-items: center;
+    gap: clamp(10px, 2vh, 18px); padding: clamp(14px, 4vh, 40px) 16px 90px; background: rgba(120, 196, 245, .35);
+  }
+  .title { margin: 0; text-align: center; font: italic 800 clamp(50px, 10vh, 96px)/.95 "Baloo 2", sans-serif; color: #ffd23f; letter-spacing: .01em;
+    -webkit-text-stroke: 3px #1a2c50; paint-order: stroke fill; text-shadow: 0 6px 0 #1a2c50, 0 12px 18px rgba(10, 40, 90, .3); }
+  .title span { color: #fff; }
+  .card {
+    width: min(860px, 100%); padding: clamp(14px, 2.4vh, 22px); border-radius: 28px; background: rgba(255, 255, 255, .94);
+    border: 4px solid #fff; box-shadow: 0 0 0 3px #1a2c50, 0 10px 0 3px #1a2c50, 0 26px 40px -16px rgba(10, 40, 90, .5);
+  }
+  .lbl { text-align: center; font-weight: 800; font-size: 20px; color: #3a5a8a; margin-bottom: 6px; }
+  .count { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
+  .count button {
+    width: 58px; height: 58px; border: 3px solid #1a2c50; border-radius: 18px; background: #eaf6ff; color: #1a2c50;
+    font-size: 28px; font-weight: 800; box-shadow: 0 5px 0 #1a2c50;
+  }
+  .count button.on { background: linear-gradient(180deg, #ffe169, #f5a800); }
+  .count button:active { transform: translateY(4px); box-shadow: 0 1px 0 #1a2c50; }
+  .plist { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .prow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 20px; background: #f3f9ff; box-shadow: inset 0 0 0 3px var(--c); }
+  .prow .face { position: relative; flex: none; width: 60px; height: 60px; padding: 3px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--d); }
+  .prow .face img { display: block; width: 100%; height: 100%; border-radius: 50%; }
+  .prow .face::after { content: '⟳'; position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #fff; font-size: 14px; font-weight: 800; display: grid; place-items: center; border: 2px solid #fff; }
+  .prow .no { flex: none; padding: 4px 9px 0; border-radius: 11px; color: #fff; font: italic 800 22px/1.2 "Baloo 2", sans-serif; background: linear-gradient(180deg, var(--l), var(--d)); }
+  .prow input {
+    flex: 1; min-width: 0; height: 48px; padding: 2px 12px 0; border: 3px solid #d7e7f6; border-radius: 14px; background: #fff; outline: none;
+    font: 800 21px "Baloo 2", sans-serif; color: #1a2c50;
+  }
+  .prow input:focus { border-color: var(--c); }
+  .tip { margin: 12px 0 0; text-align: center; color: #5a7aa8; font-weight: 700; font-size: 16px; }
+  .rules { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
+  .rules span { display: flex; align-items: center; gap: 6px; padding: 3px 14px 1px; border-radius: 14px; font-weight: 800; font-size: 17px; color: #fff; }
+  .rules .b { background: #1e88e5; } .rules .f { background: #22a855; } .rules .h { background: #e5393a; }
+  #go {
+    padding: 8px 54px 4px; border: 3px solid #1a2c50; border-radius: 26px; color: #fff; font-size: 40px; font-weight: 800; font-style: italic;
+    background: linear-gradient(180deg, #7fe36b, #2db34e 60%, #1f8f3b); box-shadow: 0 8px 0 #1a2c50, 0 18px 26px -10px rgba(10, 60, 20, .5);
+    text-shadow: 0 3px 0 rgba(0, 0, 0, .25);
+  }
+  #go:active { transform: translateY(6px); box-shadow: 0 2px 0 #1a2c50; }
+
+  /* ══ results ═════════════════════════════════════════════ */
+  #result { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 14px; background: rgba(20, 50, 100, .28); }
+  #result .card { width: min(560px, 100%); text-align: center; animation: pop .45s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  .champ { margin: 0 0 12px; font-size: clamp(28px, 5vh, 42px); font-weight: 800; line-height: 1.1; }
+  .ranks { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .rk { display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; border-radius: 18px; background: #f3f9ff; box-shadow: inset 0 0 0 3px var(--c); font-weight: 800; font-size: 22px; }
+  .rk:first-child { background: #fff6d2; }
+  .rk .pl { width: 34px; font-size: 26px; }
+  .rk img { width: 46px; height: 46px; border-radius: 50%; box-shadow: 0 0 0 3px var(--d); }
+  .rk .n { flex: 1; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .rk .m { color: #3a5a8a; }
+  .acts { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+  .acts button { padding: 8px 26px 4px; border: 3px solid #1a2c50; border-radius: 20px; color: #fff; font-size: 22px; font-weight: 800; box-shadow: 0 6px 0 #1a2c50; }
+  .acts .a1 { background: linear-gradient(180deg, #7fe36b, #2db34e); }
+  .acts .a2 { background: linear-gradient(180deg, #6fc0ff, #1e88e5); }
+
+  /* phones and small tablets */
+  @media (max-width: 900px), (max-height: 560px) {
+    #pills { transform: scale(.72); }
+    #bar { left: 250px; right: 70px; transform: scale(.85); transform-origin: 50% 0; }
+    #quit { width: 40px; height: 40px; font-size: 20px; }
+  }
+  @media (max-width: 640px) {
+    #bar { left: 6px; right: 6px; top: 6px; transform: scale(.78); transform-origin: 50% 0; }
+    #pills { top: 98px; left: 8px; transform: scale(.58); }
+    #quit { top: auto; bottom: 64px; right: 12px; }
+  }
+  @media (max-height: 560px) {
+    #pills { gap: 6px; }
+    #pills.many { transform: scale(.5); }
+    #setup { gap: 6px; padding-top: 8px; }
+    .title { font-size: 44px; }
+    .card { padding: 10px 14px; }
+    .count { margin-bottom: 8px; }
+    .count button { width: 46px; height: 46px; font-size: 22px; }
+    .rules, .tip { display: none; }
+    #go { font-size: 30px; padding: 4px 40px 2px; }
+  }
+  @media (max-width: 640px) { #pills.many { transform: scale(.46); } }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" hidden>
+  <div id="pills"></div>
+  <div id="bar">
+    <div class="flag l"></div><div class="flag r"></div>
+    <div class="track"><i style="left:20%"></i><i style="left:40%"></i><i style="left:60%"></i><i style="left:80%"></i><b></b></div>
+    <div id="icons"></div>
+    <span class="lab l">0 m</span><span class="lab r">1000 m</span>
+  </div>
+  <button id="quit" title="Back">✕</button>
+</div>
+
+<section id="setup">
+  <h1 class="title">HILL <span>RACE</span></h1>
+  <div class="card">
+    <div class="lbl">How many players?</div>
+    <div class="count" id="count"></div>
+    <div class="plist" id="plist"></div>
+    <p class="tip">Tap a face to change it · type your name</p>
+    <div class="rules"><span class="b">⚡ Boost +2</span><span class="f">⛽ Fuel +1</span><span class="h">💣 Hit −1</span></div>
+  </div>
+  <button id="go">▶ START</button>
+</section>
+
+<div id="result" hidden>
+  <div class="card">
+    <div class="champ" id="champ"></div>
+    <div class="ranks" id="ranks"></div>
+    <div class="acts"><button class="a1" id="again">↻ PLAY AGAIN</button><button class="a2" id="newGame">👥 NEW PLAYERS</button></div>
+  </div>
+</div>
+
+<script src="hill-race.js"></script>
+<script src="/fullscreen.js"></script>
+</body>
+</html>
