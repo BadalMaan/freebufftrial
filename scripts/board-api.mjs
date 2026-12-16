@@ -55,7 +55,11 @@ async function pgStore(url) {
   pool.on('error', (e) => console.error('[board] database connection error:', e.message));
   await pool.query(`
     create table if not exists gp_board (id int primary key, doc jsonb not null, updated_at timestamptz not null default now());
-    create table if not exists gp_board_daily (day date primary key, doc jsonb not null, saved_at timestamptz not null default now());`);
+    create table if not exists gp_board_daily (day date primary key, doc jsonb not null, saved_at timestamptz not null default now());
+    -- Supabase opens new tables to its public API; row security with no rules
+    -- shuts that door (this server signs in as the owner, which is not affected)
+    alter table gp_board enable row level security;
+    alter table gp_board_daily enable row level security;`);
   return {
     kind: 'database',
     async load() {
@@ -82,12 +86,17 @@ function store() {
   if (!storePromise) {
     storePromise = (async () => {
       if (process.env.DATABASE_URL) {
+        // never fall back to a file when a database is set: a file would look
+        // empty after a restart. Fail this request and try again on the next one;
+        // browsers keep their own copy meanwhile and send it once it works.
         try {
           const s = await pgStore(process.env.DATABASE_URL);
           console.log('[board] scores are kept in the database');
           return s;
         } catch (e) {
-          console.error('[board] could not open the database, using a file instead:', e.message);
+          storePromise = null;
+          console.error('[board] could not open the database:', e.message);
+          throw e;
         }
       }
       const dir = path.resolve(process.env.DATA_DIR || '.data');
