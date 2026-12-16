@@ -119,6 +119,7 @@ const WORD_WARRIORS: Game = {
 const GUESS_GAMES: Game = { id: 'guess-games', title: 'Guess Games', img: '/images/games/guess-games.jpg?v=2', src: '/guess-games.html', tag: 'Fun' }
 const CAR_RACE: Game = { id: 'car-race', title: 'Car Race', img: '/images/games/car-race.jpg', src: '/car-race.html', tag: 'Fun' }
 const HILL_RACE: Game = { id: 'hill-race', title: 'Hill Race', img: '/images/games/hill-race.jpg', src: '/hill-race.html', tag: 'Fun' }
+const MEMORY_TILES: Game = { id: 'memory-tiles', title: 'Memory Match', img: '/images/games/card-matching.jpg', src: '/memory-tiles.html', tag: 'Reading' }
 const HIDE_SEEK: Game = { id: 'house-hide-seek', title: 'House Hide & Seek', img: '/images/games/hide-seek.jpg', src: '/hide-seek.html', tag: 'Fun' }
 const FUN_GAMES: Game[] = [SUPERHERO, CAR_RACE, HILL_RACE, GUESS_GAMES, HIDE_SEEK, SKY_BRIDGE, HIDE_SHOOT, LUDO]
 
@@ -138,7 +139,7 @@ const SKILLS: Skill[] = [
     title: 'Reading Games',
     tone: 'blue',
     Icon: BookOpen,
-    bands: [{ id: 'all', label: '', games: [MAZE, TUG, SNAKES] }],
+    bands: [{ id: 'all', label: '', games: [MEMORY_TILES, MAZE, TUG, SNAKES] }],
   },
   {
     id: 'writing',
