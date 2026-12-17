@@ -2,7 +2,8 @@
    Every 100 m stands a stack of three "?" boxes. The player whose turn it is
    taps one. Each stack holds 3 of 5 powers: BOOST (+2 stops), FUEL (+1 stop),
    HIT (back 1 stop), BOMB (another player goes back 1 stop) and SHOCK (3 shocks
-   and that player misses 2 turns). What every player finds in the boxes is planned
+   and that player misses 2 turns). Every stack holds a BOOST or a FUEL, and a
+   player who throws a BOMB or a SHOCK moves forward 1 stop too. What every player finds in the boxes is planned
    for that player when the race starts; it never changes with who is ahead. */
 (() => {
   'use strict';
@@ -29,6 +30,11 @@
     shock: { label: 'SHOCK!', color: '#8a52e6', dark: '#5f32b3', steps: 0, other: true },
   };
   const POWERS = Object.keys(ITEMS);
+  // every stack of three always holds a BOOST or a FUEL, plus two other powers
+  const planSet = () => {
+    const good = Math.random() < 0.5 ? 'boost' : 'fuel';
+    return shuffle([good, ...shuffle(POWERS.filter((k) => k !== good)).slice(0, 2)]);
+  };
 
   /* ── the road ─────────────────────────────────────────────────── */
   const N = 10;               // stops: 0 m … 1000 m
@@ -313,7 +319,7 @@
       i, name: (setup.players[i].name || '').trim() || 'Player ' + (i + 1), look: setup.players[i].look,
       step: 0, arrive: i, car: mkCar(0), turns: 0, shocks: 0, skip: 0,
       // what this player will find in the boxes, visit by visit: decided now, never changed later
-      plan: Array.from({ length: 80 }, () => shuffle(POWERS.slice()).slice(0, 3)),
+      plan: Array.from({ length: 80 }, planSet),
     }));
     arriveN = players.length;
     layout(true);
@@ -704,10 +710,16 @@
         }
       }
       if (id !== gameId) return;
-      await wait(300);
-      return nextTurn();
-    }
-    if (kind === 'hit') {
+      // the thrower moves forward one stop as well
+      focus = c; phase = 'move';
+      await wait(900); if (id !== gameId) return;
+      const before = p.step;
+      p.step = Math.min(N, p.step + 1);
+      p.arrive = ++arriveN;
+      popText(`+${(p.step - before) * 100} m`, c.x, Y(c.x) - 230, it.color);
+      sfx.fuel(); c.vmax = 720; c.acc = 950;
+      layout();
+    } else if (kind === 'hit') {
       await wait(200);
       // a bomb drops onto the road in front of the car and blows it back
       bomb = { x: from.x, y: from.y, tx: c.x + 175, t: 0 };
