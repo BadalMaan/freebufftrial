@@ -26,12 +26,12 @@ const CARS = [
   { id: 'nissan-gtr', name: 'Nissan GT-R', credit: '“Nissan Skyline GTR r35” by Black Snow · CC BY 4.0' },
   { id: 'mclaren-720s', name: 'McLaren 720S', credit: '“2017 McLaren 720s LB★WORKS” by Ddiaz Design · CC BY 4.0' },
   { id: 'toyota-supra', name: 'Toyota Supra', credit: '“Toyota Supra mk4” by Black Snow · CC BY 4.0' },
-  { id: 'chevrolet-corvette', name: 'Corvette', credit: '“2019 Chevrolet Corvette C8 Stingray” by Hari Prasath R · CC BY 4.0' },
+  { id: 'land-rover-defender', name: 'Defender', credit: '“2021 Land Rover Defender 110” by David_Holiday · CC BY 4.0' },
   { id: 'lamborghini-urus', name: 'Urus', credit: '“2019_Lamborghini_Urus_LOW” by desins · CC BY 4.0' },
   { id: 'mercedes-g-wagon', name: 'G-Wagon', credit: '“Mercedes-Benz G-Class G63 AMG” by pranav27 · CC BY 4.0' },
   { id: 'tesla-model-3', name: 'Tesla', credit: '“Tesla M3 model” by wintrez · CC BY 4.0' },
 ];
-CARS.forEach((c) => { c.url = `/models/cars-race/${c.id}.glb`; c.img = `/images/race-cars/${c.id}.png`; });
+CARS.forEach((c) => { c.url = `/models/cars-race/${c.id}.glb`; c.img = `/images/race-cars/${c.id}.png?v=2`; });
 
 const COLORS = ['#2f7cf6', '#ef4444', '#16a34a', '#f59e0b', '#9333ea', '#ec4899'];
 const MAPS = [
@@ -193,9 +193,9 @@ function buildRoad(o) {
   g.add(road);
   // start line and finish line: checkered strips across the road
   const checks = canvasTex(256, 64, (x, w, h) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#fff'; x.fillRect(i * 16, j * 16, 16, 16); } });
-  [26, FINX].forEach((px) => {
+  [FINX].forEach((px) => {
     const s = new THREE.Mesh(new THREE.PlaneGeometry(2.4, ROAD_W), std(0xffffff, { map: checks }));
-    s.rotation.x = -Math.PI / 2; s.rotation.z = Math.PI / 2; s.position.set(px, 0.03, 0); g.add(s);
+    s.rotation.x = -Math.PI / 2; s.position.set(px, 0.03, 0); g.add(s);
   });
   // the finish arch
   const archMat = std('#ffffff', { roughness: 0.4 });
@@ -648,7 +648,7 @@ const MAP_BUILD = {
   snow(g, r) {
     scene.fog = new THREE.Fog('#eef6ff', 180, 780);
     g.add(skyDome('#3f93e8', '#d4ecfc', '#ffffff'));
-    g.add(groundPlane('#f7fbff', 'rgba(180,205,230,.7)'));
+    g.add(groundPlane('#eef6ff', 'rgba(150,190,230,.75)'));
     [-1, 1].forEach((s) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, ROAD_LEN, 10, 1), std('#ffffff', { roughness: 1 })); b.rotation.z = Math.PI / 2; b.scale.set(1, 1, 0.5); b.position.set(ROAD_START + ROAD_LEN / 2, -0.2, s * (RH + 1.6)); g.add(b); });
     placeInstanced(g, pineTree(true), scatter(r, 160, 14, 120));
     g.add(mountains(r, 22, 140, 520, (f) => (f > 0.5 ? '#ffffff' : f > 0.3 ? '#cfe0ee' : '#9fb7cc'), 70, 190, 50, 120));
@@ -745,7 +745,7 @@ function buildWorld(mapIndex) {
   const map = MAPS[mapIndex];
   const r = rng(1234 + mapIndex * 77);
   MAP_BUILD[map.id](world, r);
-  world.add(buildRoad(map.id === 'desert' ? { road: '#6b6a6a' } : map.id === 'snow' ? { road: '#858c97' } : {}));
+  world.add(buildRoad({ road: '#262a33' }));
   world.add(buildGates());
   world.add(buildPodium());
   const hemi = new THREE.HemisphereLight('#ffffff', map.id === 'jungle' ? '#5d9e4f' : '#d8c8a8', 1.2);
@@ -809,6 +809,21 @@ function robustBox(root) {
   return new THREE.Box3(new THREE.Vector3(q(xs, 0.002), q(ys, 0.001), q(zs, 0.002)), new THREE.Vector3(q(xs, 0.998), q(ys, 0.998), q(zs, 0.998)));
 }
 const shadowTex = canvasTex(128, 128, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(0.6, 'rgba(0,0,0,.4)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+const carEnv = (() => {
+  const sc = new THREE.Scene();
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'varying vec3 vP; void main(){ float h = vP.y; vec3 top = vec3(.62,.80,1.), hor = vec3(1.,1.,1.), gr = vec3(.42,.45,.52); vec3 c = h > 0. ? mix(hor, top, pow(h, .6)) : mix(hor, gr, pow(-h, .35)); gl_FragColor = vec4(c * 1.15, 1.); }',
+  }));
+  sc.add(sky);
+  // one broad soft light overhead gives a clean highlight along the roof and bonnet
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(40, 18), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.2, 2.2), side: THREE.DoubleSide }));
+  panel.position.set(0, 30, 0); panel.rotation.x = Math.PI / 2; sc.add(panel);
+  const pm = new THREE.PMREMGenerator(renderer);
+  const t = pm.fromScene(sc, 0.03).texture; pm.dispose();
+  return t;
+})();
 function buildCar(src) {
   const model = src.clone(true);
   model.traverse((o) => {
@@ -824,7 +839,19 @@ function buildCar(src) {
         if (m.transmission > 0) { n.transparent = true; n.opacity = Math.min(n.opacity, 0.35); n.depthWrite = false; }
         m = n;
       }
-      m.envMapIntensity = 1.2;
+      m.envMap = carEnv;
+      m.envMapIntensity = 1.0;
+      // glossy paint: coloured, not see-through, not a dark rubber/plastic part
+      if (m.color && !m.transparent) {
+        const hsl = {}; m.color.getHSL(hsl);
+        if (hsl.l > 0.08 && (hsl.s > 0.15 || hsl.l > 0.55 || (m.metalness || 0) > 0.3)) {
+          // bright, colourful paint with a soft sheen (no mirror chrome)
+          m.roughness = 0.3;
+          m.metalness = 0.05;
+          m.envMapIntensity = 0.85;
+          if (hsl.s > 0.15) m.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.15 + 0.08), Math.min(0.62, hsl.l * 1.12 + 0.02));
+        }
+      }
       return m;
     });
     if (o.material.length === 1) o.material = o.material[0];
@@ -1095,6 +1122,10 @@ function buildBlocks() {
 const G = { players: [], turn: -1, phase: 'idle', running: false, clock: 0, shake: 0, camPos: new THREE.Vector3(), camLook: new THREE.Vector3(), focus: null, winner: null, sections: [], shotView: null };
 const HAZARD_DMG = 15, SHOT_DMG = 20, BONUS = 15;
 
+// the car whose turn it is waits PARK behind its wall; the camera sits CAM_BACK behind the car,
+// low and level, and keeps that same angle while the car drives on to the next wall
+const PARK = 26, CAM_Y = 5.0;
+const camBack = () => (innerWidth / innerHeight < 1 ? 13 : 10);
 function parkSpots() {
   // waiting cars line up in the two outside lanes behind their next gate, leaving the middle free;
   // the car whose turn it is waits in the middle at the front
@@ -1109,8 +1140,8 @@ function parkSpots() {
     const gx = gateX(Math.min(gIndex, NG - 1));
     let k = 0;
     list.forEach((i) => {
-      if (i === G.turn && G.phase !== 'idle') { spots[i] = { x: gx - 13, z: 0 }; return; }
-      spots[i] = { x: gx - 13.5 - Math.floor(k / 2) * 6.5, z: laneZ(k % 2 ? LANES - 1 : 0) }; k++;
+      if (i === G.turn && G.phase !== 'idle') { spots[i] = { x: gx - PARK, z: 0 }; return; }
+      spots[i] = { x: gx - PARK - 0.5 - Math.floor(k / 2) * 6.5, z: laneZ(k % 2 ? LANES - 1 : 0) }; k++;
     });
   });
   return spots;
@@ -1243,9 +1274,9 @@ async function choose(lane) {
   const door = gate.shutters[lane];
   if (style === 'color') {
     sfx.open();
-    await Promise.all([driveTo(p, gx - 8, z, 0.6), tween(0.6, (k) => { door.scale.y = 1 - k * 0.94; }, ease.out)]);
+    await Promise.all([driveTo(p, gx - PARK + 3, z, 0.6), tween(0.6, (k) => { door.scale.y = 1 - k * 0.94; }, ease.out)]);
   } else {
-    await driveTo(p, gx - 10, z, 0.6);
+    await driveTo(p, gx - PARK + 3, z, 0.6);
     if (!isBad && style === 'fire') await douse(door);
   }
   await wait(0.3);
@@ -1261,9 +1292,9 @@ async function choose(lane) {
       fl = free[0];
     }
     const zf = laneZ(fl);
-    const end = last ? FINX - 16 : gateX(gi + 1) - 11;
+    const end = last ? FINX - 16 : gateX(gi + 1) - PARK;
     const pts = [[gx + 5, z], [sec.x - 5, zf], [sec.x + 5, zf], [sec.x + 13, 0], [end, 0]];
-    G.driving = true; G.view = null;
+    G.driving = true; G.view = null; G.follow = p;
     const runLen = end - gx;
     const drive = driveAlong(p, pts, 1.3 + runLen / 62, ease.io);
     G.runUntil = G.clock + 1.3 + runLen / 62;
@@ -1278,7 +1309,7 @@ async function choose(lane) {
     p.streak = (p.streak || 0) + 1;
     renderHud();
     await drive;
-    G.driving = false;
+    G.driving = false; G.follow = null;
     if (style === 'color') tween(0.45, (k) => { door.scale.y = 0.06 + k * 0.94; }, ease.in);
     else restoreDoor(door);
     if (last) { p.finished = true; G.winner = G.turn; return endRace(); }
@@ -1848,7 +1879,7 @@ async function warmUp() {
 }
 function resetWorld() {
   gates.forEach((g) => g.shutters.forEach((sh) => { sh.scale.set(1, 1, 1); sh.rotation.y = 0; sh.visible = true; }));
-  G.view = null; hoverDoor(null);
+  G.view = null; G.follow = null; hoverDoor(null);
   obstacleGroup.clear(); obstacleTick = [];
   fx.list.forEach((f) => f.done && f.done()); fx.list.length = 0; fx.group.clear();
   animated.length = baseAnimated;
@@ -2066,14 +2097,26 @@ function frame(now) {
     camera.position.copy(G.camPos);
     if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt); camera.position.x += (Math.random() - 0.5) * G.shake; camera.position.y += (Math.random() - 0.5) * G.shake; }
     camera.lookAt(G.camLook);
+  } else if (G.follow && G.driving) {
+    // the same low view as at the wall, sliding straight along behind the car (lower than the gate roof,
+    // in the car's own lane as it passes the open door)
+    const o = G.follow.obj.position, port = innerWidth / innerHeight < 1, back = PARK + camBack();
+    const k = 1 - Math.exp(-dt * 5), kz = 1 - Math.exp(-dt * 8);
+    const cx = Math.max(G.camPos.x, o.x - camBack());
+    G.camPos.x += (cx - G.camPos.x) * k; G.camPos.y += (CAM_Y - G.camPos.y) * k; G.camPos.z += (o.z - G.camPos.z) * kz;
+    G.camLook.set(G.camPos.x + back, port ? 0.4 : -0.6, G.camPos.z);
+    camera.position.copy(G.camPos);
+    if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt); camera.position.x += (Math.random() - 0.5) * G.shake; camera.position.y += (Math.random() - 0.5) * G.shake; }
+    camera.lookAt(G.camLook);
   } else if (G.view && !G.driving && G.phase !== 'over') {
     const gx = G.view.x, port = innerWidth / innerHeight < 1;
     const k = 1 - Math.exp(-dt * 3.2);
     // a tall phone screen needs a wider lens to fit the whole wall; the camera never backs into the START arch
     const fovT = port ? 74 : 52;
     if (Math.abs(camera.fov - fovT) > 0.05) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
-    G.camPos.lerp(tmpV.set(Math.max(11.5, gx - (port ? 30 : 24)), port ? 6.2 : 5.0, 0), k);
-    G.camLook.lerp(new THREE.Vector3(gx, port ? 2.6 : 0.1, 0), k);
+    const back = PARK + camBack();
+    G.camPos.lerp(tmpV.set(Math.max(ROAD_START + 10, gx - back), CAM_Y, 0), k);
+    G.camLook.lerp(new THREE.Vector3(Math.max(ROAD_START + 10, gx - back) + back, port ? 0.4 : -0.6, 0), k);
     camera.position.copy(G.camPos);
     if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt); camera.position.x += (Math.random() - 0.5) * G.shake; camera.position.y += (Math.random() - 0.5) * G.shake; }
     camera.lookAt(G.camLook);
