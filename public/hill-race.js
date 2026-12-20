@@ -1,10 +1,10 @@
 /* Hill Race: a 2D side-view race for 2–6 players.
    Every 100 m stands a stack of three "?" boxes. The player whose turn it is
    taps one. Every stack holds exactly one BOOST (+2 stops) or FUEL (+1 stop), never
-   both, plus two of: HIT (back 1 stop), BOMB (another player goes back 1 stop),
-   SHOCK (2 shocks and that player misses 1 turn) and SHIELD (kept, and it blocks
-   the next BOMB or SHOCK thrown at you). A player who throws a BOMB or a SHOCK
-   moves forward 50 m and gets the boxes again on the next turn. What every player finds in the boxes is planned
+   both, plus two of: HIT (back 1 stop), BOMB (another player goes back 1 stop) and
+   SHOCK (2 shocks and that player misses 1 turn). A BOMB or a SHOCK can be thrown
+   now or saved in the bag and thrown on a later turn instead of opening a box.
+   Whoever throws one moves forward 50 m and gets the boxes again next turn. What every player finds in the boxes is planned
    for that player when the race starts; it never changes with who is ahead. */
 (() => {
   'use strict';
@@ -29,10 +29,9 @@
     hit: { label: 'HIT −1', color: '#e5393a', dark: '#a91f22', steps: -1 },
     bomb: { label: 'BOMB!', color: '#ff6a00', dark: '#b84a00', steps: 0, other: true },
     shock: { label: 'SHOCK!', color: '#8a52e6', dark: '#5f32b3', steps: 0, other: true },
-    shield: { label: 'SHIELD', color: '#0fa3b1', dark: '#0a7480', steps: 0 },
   };
   // every stack of three holds exactly one BOOST or FUEL (never both), plus two of the rest
-  const REST = ['hit', 'bomb', 'shock', 'shield'];
+  const REST = ['hit', 'bomb', 'shock'];
   const planSet = () => {
     const good = Math.random() < 0.5 ? 'boost' : 'fuel';
     return shuffle([good, ...shuffle(REST).slice(0, 2)]);
@@ -311,7 +310,7 @@
   let camX = 0, camY = -500, shake = 0, clock = 0;
   let boxes = null, pickResolve = null, hover = -1;
   const parts = [], pops = [], flyers = [];
-  let bomb = null, bolt = null, party = 0, shieldFx = null;
+  let bomb = null, bolt = null, party = 0;
 
   function mkCar(x) {
     return { x, tx: x, v: 0, vmax: 640, acc: 900, pitch: 0, pv: 0, spin: 0, sv: 0, hop: 0, hv: 0, wr: 0, susp: 0, suv: 0, lastV: 0, lastSlope: 0, boost: 0, dustT: 0, zap: 0 };
@@ -319,7 +318,7 @@
   function makePlayers() {
     players = Array.from({ length: setup.count }, (_, i) => ({
       i, name: (setup.players[i].name || '').trim() || 'Player ' + (i + 1), look: setup.players[i].look,
-      step: 0, arrive: i, car: mkCar(0), turns: 0, shocks: 0, skip: 0, shield: 0,
+      step: 0, arrive: i, car: mkCar(0), turns: 0, shocks: 0, skip: 0, bag: { bomb: 0, shock: 0 },
       // what this player will find in the boxes, visit by visit: decided now, never changed later
       plan: Array.from({ length: 80 }, planSet),
     }));
@@ -457,8 +456,8 @@
     players.forEach((p, k) => {
       p.pill.classList.toggle('on', k === cur && phase !== 'over'); p.pill.classList.toggle('wait', k !== cur);
       const z = p.pill.querySelector('.zp');
-      z.textContent = (p.skip > 0 ? '💤' + p.skip : '⚡'.repeat(p.shocks)) + '🛡️'.repeat(p.shield);
-      z.hidden = !p.skip && !p.shocks && !p.shield;
+      z.textContent = (p.skip > 0 ? '💤' + p.skip : '⚡'.repeat(p.shocks)) + (p.bag.bomb || p.bag.shock ? ' 🎒' + '💣'.repeat(p.bag.bomb) + '🌩️'.repeat(p.bag.shock) : '');
+      z.hidden = !p.skip && !p.shocks && !p.bag.bomb && !p.bag.shock;
     });
   }
   function updIcons() {
@@ -536,11 +535,6 @@
       // a thick arrow pointing back
       g.beginPath(); g.moveTo(-24, 0); g.lineTo(-4, -20); g.lineTo(-4, -9); g.lineTo(22, -9); g.lineTo(22, 9); g.lineTo(-4, 9); g.lineTo(-4, 20); g.closePath();
       g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.stroke();
-    } else if (kind === 'shield') {
-      disc('#5fe0ea', '#0a7f8c');
-      g.beginPath(); g.moveTo(0, -28); g.quadraticCurveTo(14, -20, 24, -20); g.quadraticCurveTo(24, 14, 0, 30); g.quadraticCurveTo(-24, 14, -24, -20); g.quadraticCurveTo(-14, -20, 0, -28); g.closePath();
-      g.fillStyle = '#ffd23f'; g.fill(); g.lineWidth = 3.5; g.stroke();
-      g.beginPath(); g.moveTo(-9, 1); g.lineTo(-2, 9); g.lineTo(11, -8); g.lineWidth = 5; g.stroke();
     } else if (kind === 'shock') {
       disc('#b08cff', '#5f32b3');
       g.beginPath(); g.moveTo(8, -30); g.lineTo(-16, 4); g.lineTo(0, 4); g.lineTo(-8, 30); g.lineTo(18, -6); g.lineTo(2, -6); g.closePath();
@@ -621,7 +615,7 @@
   let gameId = 0;
 
   // the player whose turn it is picks who gets the bomb or the shock
-  function pickTarget(p, kind) {
+  function pickTarget(p, kind, canSave) {
     const others = players.filter((q) => q !== p);
     const box = $('#target'), list = $('#tlist');
     $('#ttitle').textContent = kind === 'bomb' ? '💣 Bomb who?' : '⚡ Shock who?';
@@ -632,15 +626,38 @@
         const b = document.createElement('button'), col = COLORS[q.i];
         b.style.cssText = `--c:${col.c};--d:${col.d};--l:${col.l}`;
         b.innerHTML = `<img alt="" src="${avatars[q.i]}"><span></span>`;
-        b.querySelector('span').textContent = q.name + (q.shield ? ' 🛡️' : '');
+        b.querySelector('span').textContent = q.name;
         b.onclick = () => { sfx.tap(); box.hidden = true; targetResolve = null; res(q); };
         list.appendChild(b);
       });
+      if (canSave) {
+        // keep it in the bag and throw it on a later turn
+        const s = document.createElement('button');
+        s.className = 'save';
+        s.innerHTML = '<span>🎒 Save for later</span>';
+        s.onclick = () => { sfx.tap(); box.hidden = true; targetResolve = null; res(null); };
+        list.appendChild(s);
+      }
       targetResolve = (q) => { box.hidden = true; targetResolve = null; res(q); };
       box.hidden = false;
     });
   }
   let targetResolve = null;
+  // the saved bombs and shocks of the player whose turn it is: tap one to throw it instead of a box
+  function showBag(p) {
+    const el = $('#bag');
+    el.innerHTML = '';
+    if (!p || !(p.bag.bomb || p.bag.shock)) { el.hidden = true; return; }
+    [['bomb', '💣', 'Throw bomb'], ['shock', '⚡', 'Throw shock']].forEach(([kind, icon, label]) => {
+      if (!p.bag[kind]) return;
+      const b = document.createElement('button');
+      b.style.setProperty('--c', ITEMS[kind].color);
+      b.innerHTML = `<b>${icon}</b><span>${label}</span>${p.bag[kind] > 1 ? `<i>×${p.bag[kind]}</i>` : ''}`;
+      b.onclick = () => { if (pickResolve) { el.hidden = true; pickResolve(kind); } };
+      el.appendChild(b);
+    });
+    el.hidden = false;
+  }
   function nextTurn() {
     cur = (cur + 1) % players.length;
     turn();
@@ -667,37 +684,49 @@
     await wait(650);
     if (id !== gameId) return;
     phase = 'choose';
+    showBag(p);
     const k = await new Promise((r) => { pickResolve = r; });
+    showBag(null);
     if (id !== gameId) return;
     pickResolve = null; phase = 'reveal'; hover = -1;
-    boxes.pick = k; boxes.pickT = boxes.t;
-    sfx.tap();
-    await wait(230); sfx.open(); burst(boxes.x, boxes.rects[k] ? boxes.rects[k][1] + camY + BOX / 2 : Y(boxes.x) - 160, 26, ['#ffd23f', '#fff', '#ffb02e'], 520, 0.7, 'star');
-    const kind = boxes.items[k], it = ITEMS[kind];
-    await wait(1700);
+    const fromBag = typeof k === 'string';
+    let kind;
+    if (fromBag) {
+      // a bomb or shock saved earlier: thrown now instead of opening a box
+      kind = k; p.bag[kind]--; renderPills();
+      sfx.tap(); boxes.gone = boxes.t;
+      await wait(400);
+    } else {
+      boxes.pick = k; boxes.pickT = boxes.t;
+      sfx.tap();
+      await wait(230); sfx.open(); burst(boxes.x, boxes.rects[k] ? boxes.rects[k][1] + camY + BOX / 2 : Y(boxes.x) - 160, 26, ['#ffd23f', '#fff', '#ffb02e'], 520, 0.7, 'star');
+      kind = boxes.items[k];
+      await wait(1700);
+    }
+    const it = ITEMS[kind];
     if (id !== gameId) return;
     boxes.gone = boxes.t;
-    const from = { x: boxes.x, y: (boxes.rects[k] ? boxes.rects[k][1] + BOX / 2 + camY : Y(boxes.x) - 150) };
+    const from = { x: boxes.x, y: (!fromBag && boxes.rects[k] ? boxes.rects[k][1] + BOX / 2 + camY : Y(boxes.x) - 150) };
     const c = p.car;
     if (it.other) {
       await wait(350); if (id !== gameId) return;
       phase = 'target';
-      const q = await pickTarget(p, kind);
+      const q = await pickTarget(p, kind, !fromBag);
       if (id !== gameId) return;
+      if (!q) {
+        // saved in the bag for a later turn
+        boxes = null; phase = 'move';
+        p.bag[kind]++; renderPills();
+        sfx.fuel();
+        popText(kind === 'bomb' ? '🎒 BOMB SAVED' : '🎒 SHOCK SAVED', c.x, Y(c.x) - 230, it.color);
+        await wait(1300); if (id !== gameId) return;
+        return nextTurn();
+      }
       boxes = null; phase = 'strike';
       const qc = q.car;
       focus = qc;
       await wait(1300); if (id !== gameId) return;
-      if (q.shield > 0) {
-        // the shield takes it: nothing happens to that player
-        q.shield--; renderPills();
-        sfx.zap(); shake = 0.2;
-        shieldFx = { x: qc.x, t: 0 };
-        burst(qc.x, Y(qc.x) - 110, 26, ['#5fe0ea', '#ffffff', '#ffd23f'], 480, 0.6, 'glow');
-        popText('🛡️ BLOCKED!', qc.x, Y(qc.x) - 240, ITEMS.shield.color);
-        await wait(1800); if (id !== gameId) return;
-        shieldFx = null;
-      } else if (kind === 'bomb') {
+      if (kind === 'bomb') {
         sfx.whistle();
         bomb = { x: qc.x + 420, y: Y(qc.x) - 900, tx: qc.x + 175, t: 0 };
         await wait(1100); if (id !== gameId) return;
@@ -750,14 +779,6 @@
       p.step = Math.max(0, p.step - 1);
       layout();
       await wait(400);
-    } else if (kind === 'shield') {
-      // a shield is kept: it waits for the next bomb or shock
-      flyers.push({ kind, x: from.x, y: from.y, t: 0, c });
-      await wait(520); if (id !== gameId) return;
-      p.shield++; renderPills();
-      sfx.fuel();
-      popText('🛡️ SHIELD SAVED', c.x, Y(c.x) - 230, it.color);
-      await wait(900);
     } else {
       // the prize flies into the car
       flyers.push({ kind, x: from.x, y: from.y, t: 0, c });
@@ -806,7 +827,7 @@
     gameId++;
     ac();
     $('#setup').hidden = true; $('#result').hidden = true; $('#hud').hidden = false;
-    boxes = null; bomb = null; bolt = null; shieldFx = null; $('#target').hidden = true; targetResolve = null; parts.length = 0; pops.length = 0; flyers.length = 0; party = 0;
+    boxes = null; bomb = null; bolt = null; $('#target').hidden = true; showBag(null); targetResolve = null; parts.length = 0; pops.length = 0; flyers.length = 0; party = 0;
     cur = 0; phase = 'move'; running = true;
     makePlayers();
     buildHud();
@@ -816,7 +837,7 @@
   }
   function toSetup() {
     gameId++;
-    running = false; phase = 'idle'; boxes = null; bomb = null; bolt = null; pickResolve = null; targetResolve = null; $('#target').hidden = true;
+    running = false; phase = 'idle'; boxes = null; bomb = null; bolt = null; pickResolve = null; targetResolve = null; $('#target').hidden = true; showBag(null);
     $('#hud').hidden = true; $('#result').hidden = true; $('#setup').hidden = false;
     renderSetup();
   }
@@ -918,7 +939,6 @@
     drawBoxes(dt);
     drawBomb(dt);
     drawBolt(dt);
-    drawShield(dt);
     drawFlyers(dt);
     drawParts(dt);
     drawPops(dt);
@@ -1039,17 +1059,6 @@
     if (bomb.t > 0.5 && Math.random() < 0.5) part({ x: bomb.tx + 34, y: gy - 40, vx: (Math.random() - 0.5) * 80, vy: -80, life: 0.3, r: 4, color: '#ffd23f', kind: 'glow' });
     const pulse = bomb.t > 0.5 ? 1 + Math.sin(bomb.t * 30) * 0.06 : 1;
     drawItem(ctx, 'bomb', x - camX, y - camY, 0.9 * pulse);
-  }
-  // a glowing bubble round a car whose shield just blocked a bomb or a shock
-  function drawShield(dt) {
-    if (!shieldFx) return;
-    shieldFx.t += dt;
-    const k = Math.min(1, shieldFx.t / 0.25), x = shieldFx.x - camX, y = Y(shieldFx.x) - camY - 70;
-    const r = 175 * (0.6 + 0.4 * k) * (1 + Math.sin(clock * 8) * 0.03);
-    const gr = ctx.createRadialGradient(x, y, r * 0.55, x, y, r);
-    gr.addColorStop(0, 'rgba(95,224,234,0)'); gr.addColorStop(0.8, 'rgba(95,224,234,.28)'); gr.addColorStop(1, 'rgba(255,255,255,.7)');
-    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(15,163,177,.85)'; ctx.stroke();
   }
   function drawBolt(dt) {
     if (!bolt) return;

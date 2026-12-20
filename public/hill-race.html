@@ -66,6 +66,19 @@
   #tlist img { width: 44px; height: 44px; border-radius: 50%; background: #fff; border: 2px solid #fff; }
   #tlist span { max-width: 150px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-top: 3px; }
   #pills.many { gap: 4px; }
+  /* "save for later" in the bomb / shock picker */
+  #tlist button.save span { max-width: none; }
+  #tlist button.save { --l: #ffe08a; --c: #f5b301; --d: #b47c00; padding: 0 22px; color: #3b2600; text-shadow: none; }
+  /* the bag: saved bombs and shocks, thrown instead of opening a box */
+  #bag { position: fixed; z-index: 11; left: 50%; bottom: max(18px, 4vh); transform: translateX(-50%); display: flex; gap: 12px; }
+  #bag[hidden] { display: none; }
+  #bag button { position: relative; display: flex; align-items: center; gap: 8px; height: 58px; padding: 0 20px 0 8px; border: 3px solid #fff; border-radius: 30px;
+    background: var(--c); color: #fff; font: italic 800 22px/1 "Baloo 2", sans-serif; text-shadow: 0 2px 0 rgba(0, 0, 0, .25);
+    box-shadow: 0 5px 0 #1a2c50, 0 14px 24px -10px rgba(10, 40, 90, .5); animation: pop .35s cubic-bezier(.2, 1.4, .4, 1); }
+  #bag button:active { transform: translateY(4px); box-shadow: 0 1px 0 #1a2c50; }
+  #bag b { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #fff; font-size: 24px; font-style: normal; text-shadow: none; }
+  #bag i { position: absolute; top: -8px; right: -6px; min-width: 26px; height: 26px; border-radius: 13px; background: #1a2c50; font: 800 14px/26px "Baloo 2", sans-serif; font-style: normal; text-align: center; }
+  @media (max-height: 500px) { #bag button { height: 46px; font-size: 18px; } #bag b { width: 34px; height: 34px; font-size: 19px; } }
 
   /* ══ distance bar (top) ══════════════════════════════════ */
   #bar { position: fixed; z-index: 4; top: 0; left: clamp(250px, 20vw, 290px); right: clamp(84px, 8vw, 110px); height: 96px; pointer-events: none; }
@@ -128,7 +141,7 @@
   .tip { margin: 12px 0 0; text-align: center; color: #5a7aa8; font-weight: 700; font-size: 16px; }
   .rules { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
   .rules span { display: flex; align-items: center; gap: 6px; padding: 3px 14px 1px; border-radius: 14px; font-weight: 800; font-size: 17px; color: #fff; }
-  .rules .b { background: #1e88e5; } .rules .f { background: #22a855; } .rules .h { background: #e5393a; } .rules .o { background: #ff6a00; } .rules .s { background: #8a52e6; } .rules .sh { background: #0fa3b1; }
+  .rules .b { background: #1e88e5; } .rules .f { background: #22a855; } .rules .h { background: #e5393a; } .rules .o { background: #ff6a00; } .rules .s { background: #8a52e6; }
   #go {
     padding: 8px 54px 4px; border: 3px solid #1a2c50; border-radius: 26px; color: #fff; font-size: 40px; font-weight: 800; font-style: italic;
     background: linear-gradient(180deg, #7fe36b, #2db34e 60%, #1f8f3b); box-shadow: 0 8px 0 #1a2c50, 0 18px 26px -10px rgba(10, 60, 20, .5);
@@ -202,6 +215,7 @@
   </div>
   <button id="quit" title="Back">✕</button>
   <div id="target" hidden><div id="ttitle"></div><div id="tlist"></div></div>
+  <div id="bag" hidden></div>
 </div>
 
 <section id="setup">
@@ -211,7 +225,7 @@
     <div class="count" id="count"></div>
     <div class="plist" id="plist"></div>
     <p class="tip">Tap a face to change it · type your name</p>
-    <div class="rules"><span class="b">» Boost +2</span><span class="f">⛽ Fuel +1</span><span class="h">⟵ Hit −1</span><span class="o">💣 Bomb</span><span class="s">⚡ Shock</span><span class="sh">🛡️ Shield</span></div>
+    <div class="rules"><span class="b">» Boost +2</span><span class="f">⛽ Fuel +1</span><span class="h">⟵ Hit −1</span><span class="o">💣 Bomb</span><span class="s">⚡ Shock</span></div>
   </div>
   <button id="go">▶ START</button>
 </section>
