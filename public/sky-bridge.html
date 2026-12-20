@@ -98,6 +98,7 @@
     opacity:0;transition:opacity .2s ease,transform .25s cubic-bezier(.2,1.6,.5,1);pointer-events:none;
   }
   .turnchip.on{opacity:1;transform:translateX(-50%) scale(1)}
+  .turnchip{display:none !important}  /* only the game on screen: no name label on top */
   .turnchip .dot{width:13px;height:13px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 2px #fff}
   .turnchip b{font:800 clamp(16px,1.9vw,19px)/1 'Baloo 2',sans-serif;letter-spacing:.3px;overflow:hidden;text-overflow:ellipsis}
   .turnchip em{font:900 9px 'Inter',sans-serif;font-style:normal;letter-spacing:1.4px;color:#a06d00;padding:3px 6px;border-radius:7px;background:#ffe9a8}

@@ -78,12 +78,14 @@ const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2)
 
 /* ── course layout ───────────────────────────────────────── */
 const COLS = 6;
-const LANE_STEP = 3.04;
-const TILE_W = 2.98, TILE_H = 0.55, TILE_D = 2.98;
-const COL_Z = Array.from({ length: COLS }, (_, i) => -9.9 - i * 3.04);
+const LANE_STEP = 4.0;
+/* big, long boards: the bridge runs all the way from the lawn to the far island */
+const TILE_W = 3.9, TILE_H = 0.55, TILE_D = 4.1, ROW_PITCH = 4.2;
+const COL_Z = Array.from({ length: COLS }, (_, i) => -24.85 + (COLS - 1 - i) * ROW_PITCH);
 const START_R = 8.4;
+const START_Z = COL_Z[0] + TILE_D / 2 + START_R;   /* the start lawn touches the first row */
 const FAR_Z = -41, FAR_R = 13.0;
-const START_ROW_Z = -6.4;
+const START_ROW_Z = START_Z - 6.4;
 const CROSS_ROW_Z = -34.5;
 const CRATE_Z = -37.8;
 /* the plane boxes follow the rank: 1st needs none, then 2, 3, 4, 5 and 5 —
@@ -135,8 +137,8 @@ const POWER = {
 };
 
 /* bold, clearly different colours for each lane (green is kept for the safe tiles) */
-const LANE_COLORS = ['#0f7bff', '#ff8a00', '#ff2e88', '#9b4dff', '#00b8a9'];
-const LANE_TOPS = ['#3d9bff', '#ffa733', '#ff5aa5', '#b37aff', '#2fd3c4'];
+const LANE_COLORS = ['#1683f0', '#ff9410', '#f43f93', '#9b4dff', '#00b8a9'];
+const LANE_TOPS = ['#2b93fb', '#ffa324', '#fb5aa3', '#b37aff', '#2fd3c4'];
 const LANE_GLOW = LANE_COLORS.map((c) => new THREE.Color(c));
 const LANE_TOP_GLOW = LANE_TOPS.map((c) => new THREE.Color(c));
 const COL_LIT = new THREE.Color('#ffb800');
@@ -418,7 +420,7 @@ const canvas = $('#scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 // resolution follows the frame rate: down quickly when frames run slow, back up
 // only after a long smooth stretch
-const PR_MAX = Math.min(window.devicePixelRatio || 1, 1.5), PR_MIN = Math.min(PR_MAX, 0.6);
+const PR_MAX = Math.min(window.devicePixelRatio || 1, 2), PR_MIN = Math.min(PR_MAX, 0.75);
 let prNow = PR_MAX;
 const perf = { t: 0, n: 0, good: 0 };
 function trackPerf(rawDt){
@@ -430,7 +432,7 @@ function trackPerf(rawDt){
 }
 renderer.setPixelRatio(prNow);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
 if ('toneMapping' in renderer){
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -438,7 +440,7 @@ if ('toneMapping' in renderer){
 }
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog('#cfe8f6', 120, 400);
+scene.fog = new THREE.Fog('#bfe3f9', 110, 380);
 
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 900);
 camera.position.set(0, 8, 14);
@@ -449,9 +451,9 @@ const skyDome = new THREE.Mesh(
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      top: { value: new THREE.Color('#3f9fdd') },
-      mid: { value: new THREE.Color('#a8dcf7') },
-      low: { value: new THREE.Color('#e9f4ee') }
+      top: { value: new THREE.Color('#2a8ee6') },
+      mid: { value: new THREE.Color('#8fd0f7') },
+      low: { value: new THREE.Color('#cfeafb') }
     },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: [
@@ -473,7 +475,7 @@ scene.add(new THREE.AmbientLight('#fff3e2', 0.3));
 const sun = new THREE.DirectionalLight('#fff4d9', 1.9);
 sun.position.set(34, 46, 26);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -46;
 sun.shadow.camera.right = 46;
 sun.shadow.camera.top = 46;
@@ -614,6 +616,133 @@ function bush(x, z, s){
   return b;
 }
 
+/* ── the bridge stage, as in the picture ───────────────────
+   a small floating island at the far end with a checkered finish line, two
+   cliffs at the sides, mountains and clouds far below: nothing else */
+const BV = { lookY: 0, lookZ: -11.1, offY: 17, offZ: 34.1, fov: 23, fovTall: 50 };
+
+function roundTree(x, z, s){
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * s, 0.24 * s, 1.3 * s, 8), mat('#8a5a33', { rough: 1 }));
+  trunk.position.y = 0.65 * s;
+  trunk.castShadow = true;
+  g.add(trunk);
+  const greens = ['#4caa2e', '#5cbd38', '#6fcd45', '#58b534'];
+  [[0, 1.85, 0, 0.95], [-0.62, 1.55, 0.1, 0.7], [0.6, 1.6, -0.1, 0.72], [0.05, 2.5, 0.05, 0.68], [0.1, 1.5, 0.55, 0.62]].forEach(([bx, by, bz, r], i) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(r * s, 14, 10), mat(greens[i % greens.length], { rough: 0.9 }));
+    b.position.set(bx * s, by * s, bz * s);
+    b.castShadow = true;
+    g.add(b);
+  });
+  g.position.set(x, 0, z);
+  g.rotation.y = rand(0, 6);
+  return g;
+}
+
+function greyRock(x, z, s){
+  const r = new THREE.Mesh(new THREE.SphereGeometry(0.6 * s, 18, 12), mat('#b9bcc0', { rough: 0.9 }));
+  r.position.set(x, 0.2 * s, z);
+  r.scale.set(1.3, 0.75, 1);
+  r.castShadow = true;
+  return r;
+}
+
+/* a floating cliff: a soft grass top and brown rock columns hanging below */
+function cliffIsland(w, d, cliffH){
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(slabGeo(w, 0.9, d, 0.45), mat('#93e04f', { rough: 0.95, map: GRASS_TEX }));
+  top.position.y = -0.45;
+  top.receiveShadow = true;
+  g.add(top);
+  const browns = [mat('#a8724a', { rough: 1 }), mat('#946240', { rough: 1 }), mat('#b88356', { rough: 1 })];
+  const core = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, cliffH * 0.5, d * 0.9), browns[1]);
+  core.position.y = -0.9 - cliffH * 0.25;
+  g.add(core);
+  const per = (len) => Math.max(3, Math.round(len / 1.4));
+  const edge = (x0, z0, x1, z1) => {
+    const n = per(Math.hypot(x1 - x0, z1 - z0));
+    for (let i = 0; i <= n; i++){
+      const k = i / n, h = cliffH * rand(0.5, 1), r = rand(1.0, 1.4);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.55, h, 12), browns[i % 3]);
+      col.position.set(x0 + (x1 - x0) * k, -0.75 - h / 2, z0 + (z1 - z0) * k);
+      col.rotation.y = rand(0, 6);
+      g.add(col);
+    }
+  };
+  const hw = w / 2 - 0.7, hd = d / 2 - 0.7;
+  edge(-hw, hd, hw, hd); edge(-hw, -hd, hw, -hd); edge(-hw, -hd, -hw, hd); edge(hw, -hd, hw, hd);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(Math.min(w, d) * 0.42, cliffH * 1.25, 16), browns[1]);
+  tip.rotation.x = Math.PI;
+  tip.position.y = -0.9 - cliffH * 0.62;
+  g.add(tip);
+  return g;
+}
+
+function checkerTexture(){
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++){
+    x.fillStyle = (i + j) % 2 ? '#1d1f24' : '#ffffff';
+    x.fillRect(i * 16, j * 16, 16, 16);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function buildBridgeScenery(){
+  /* the end island: about as wide as the picture's, its back edge is the end of the world */
+  const endIsle = cliffIsland(17, 6.6, 5);
+  endIsle.position.set(0, 0, FAR_FRONT - 3.3);
+  const finish = new THREE.Mesh(new THREE.PlaneGeometry(12.1, 2.4), new THREE.MeshStandardMaterial({ map: checkerTexture(), roughness: 0.7 }));
+  finish.rotation.x = -Math.PI / 2;
+  finish.position.set(0, 0.03, 3.3 - 1.3);
+  finish.receiveShadow = true;
+  endIsle.add(finish);
+  [[-7.3, -1.8, 0.6], [-5.8, -2.6, 0.5], [7.3, -1.9, 0.6], [5.8, -2.6, 0.5]].forEach(([x, z, s]) => endIsle.add(roundTree(x, z, s)));
+  [[-7.4, 0.6, 0.55], [7.4, 0.5, 0.55]].forEach(([x, z, s]) => endIsle.add(greyRock(x, z, s)));
+  scene.add(endIsle);
+
+  /* the two side cliffs, cut by the edges of the screen */
+  [[-1, -19], [1, 19]].forEach(([side, x]) => {
+    const c = cliffIsland(7, 5.5, 5);
+    c.position.set(x, -7, -56);
+    c.scale.setScalar(0.7);
+    [[-1.6, -1.2, 0.7], [1.6, 0.8, 0.6]].forEach(([tx, tz, s]) => c.add(roundTree(tx, tz, s)));
+    c.add(greyRock(side * -2.2, 1.2, 0.6));
+    scene.add(c);
+  });
+
+  /* far blue-green mountains under the horizon */
+  const hill = new THREE.MeshBasicMaterial({ color: '#8cc3c6', fog: false });
+  const hill2 = new THREE.MeshBasicMaterial({ color: '#a2d0d6', fog: false });
+  [[-120, -260, 70, 44], [-60, -280, 60, 36], [10, -300, 80, 40], [80, -270, 65, 46], [140, -250, 70, 38], [-170, -220, 60, 34], [180, -215, 60, 30]].forEach(([x, z, r, h], i) => {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 24), i % 2 ? hill : hill2);
+    m.position.set(x, -52 + h / 2, z);
+    m.scale.z = 0.5;
+    scene.add(m);
+  });
+
+  /* big soft cloud banks below and around the bridge, never over it */
+  const cloudMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#eef7ff', emissiveIntensity: 0.82 });
+  const bank = (x, y, z, s) => {
+    const g = new THREE.Group();
+    for (let b = 0; b < 7; b++){
+      const m = new THREE.Mesh(new THREE.SphereGeometry(rand(2.6, 4.4), 14, 10), cloudMat);
+      m.position.set((b - 3) * 3 + rand(-0.8, 0.8), Math.sin(b / 6 * Math.PI) * 2 + rand(-0.4, 0.4), rand(-1.5, 1.5));
+      g.add(m);
+    }
+    g.position.set(x, y, z);
+    g.scale.setScalar(s);
+    scene.add(g);
+  };
+  [[-30, -10, -4, 0.9], [31, -10, -6, 0.95], [-40, -14, -34, 1.2], [42, -13, -38, 1.2], [-22, -17, -52, 1.1], [24, -17, -56, 1.1],
+   [-64, -16, -84, 1.6], [66, -15, -90, 1.6], [0, -30, -72, 1.8], [-16, -22, -20, 1.0], [17, -22, -18, 1.0]].forEach((c) => bank(...c));
+  return { endIsle };
+}
+
 /* ── the tile bridge (a view of the active player's own deck) ── */
 const tiles = [];
 const tileHits = [];
@@ -639,18 +768,21 @@ function buildBridge(laneCount){
       group.position.set(LANE_X[l], 0, COL_Z[c]);
 
       const baseMat = new THREE.MeshStandardMaterial({
-        color: LANE_COLORS[l], roughness: 0.42, metalness: 0.02,
+        color: LANE_COLORS[l], roughness: 0.78, metalness: 0,
         emissive: new THREE.Color(LANE_COLORS[l]), emissiveIntensity: 0.1
       });
-      const base = new THREE.Mesh(slabGeo(TILE_W, TILE_H, TILE_D, 0.36), baseMat);
-      base.position.y = -0.3;
+      const base = new THREE.Mesh(slabGeo(TILE_W, 0.95, TILE_D, 0.3), baseMat);
+      base.position.y = -0.5;
       base.castShadow = true;
       base.receiveShadow = true;
       group.add(base);
 
-      const capMat = new THREE.MeshStandardMaterial({ color: LANE_TOPS[l], roughness: 0.35 });
-      const cap = new THREE.Mesh(slabGeo(TILE_W - 0.9, 0.14, TILE_D - 0.9, 0.28), capMat);
-      cap.position.y = -0.055;
+      const capMat = new THREE.MeshStandardMaterial({ color: LANE_TOPS[l], roughness: 0.7, emissive: new THREE.Color(LANE_TOPS[l]), emissiveIntensity: 0.22 });
+      /* skip the filmic curve on the boards so they keep the picture's candy colours */
+      baseMat.toneMapped = false;
+      capMat.toneMapped = false;
+      const cap = new THREE.Mesh(slabGeo(TILE_W - 0.5, 0.06, TILE_D - 0.5, 0.3), capMat);
+      cap.position.y = -0.03;
       cap.receiveShadow = true;
       group.add(cap);
 
@@ -1374,10 +1506,10 @@ function parkRivals(){
       p.yaw = Math.PI;
     } else if (p.step > 0){
       p.rig.root.position.copy(deckSpot(p));
-      p.yaw = 0;
+      p.yaw = Math.PI;
     } else {
       p.rig.root.position.copy(waitSpot(p.order, n));
-      p.yaw = 0;
+      p.yaw = Math.PI;   /* the crew stands with their backs to us, looking at the bridge */
     }
     p.target.copy(p.rig.root.position);
   });
@@ -1435,8 +1567,9 @@ function updateCamera(dt, elapsed){
   } else if (state.camMode === 'bridge'){
     /* far enough back that the hero, the row ahead and the next two rows are
        all in frame — the runner used to sit below the bottom edge */
-    camLook.set(p.x * 0.5, 0.9, p.z - 3.1);
-    camOffset.set(0, 8.5, 12.5);
+    /* phones held upright look down more steeply, so the bridge still fills the height */
+    if (aspect < 1){ camLook.set(0, 0, -13.6); camOffset.set(0, 22 / fit, 29 / fit); }
+    else { camLook.set(0, BV.lookY, BV.lookZ); camOffset.set(0, BV.offY, BV.offZ); }
   } else if (state.camMode === 'boxes'){
     /* close on the chests, so the gold trim and the gem read on a big panel */
     camLook.set(0, 0.9, CRATE_Z - 1.2);
@@ -1460,6 +1593,12 @@ function updateCamera(dt, elapsed){
   camGoal.copy(camLook).addScaledVector(camOffset, fit);
 
   const k = 1 - Math.pow(0.0008, dt);
+  /* the bridge view is a long lens: the bridge fills the screen top to bottom */
+  const wantFov = state.camMode === 'bridge' ? (aspect < 1 ? BV.fovTall : BV.fov) : (aspect < 1 ? 66 : 55);
+  if (Math.abs(camera.fov - wantFov) > 0.01){
+    camera.fov += (wantFov - camera.fov) * k;
+    camera.updateProjectionMatrix();
+  }
   camera.position.lerp(camGoal, k);
   lookCur.lerp(lookGoal, k);
   camera.lookAt(lookCur);
@@ -1942,7 +2081,7 @@ function nearestSafe(p, col){
 
 function waitSpot(i, total){
   const k = i - (total - 1) / 2;
-  return new THREE.Vector3(k * 1.9, 0, START_ROW_Z + 3.4);
+  return new THREE.Vector3(k * 1.9, 0, START_ROW_Z + 2.0);
 }
 
 /* the second point past the bridge, where everyone waits for the rest */
@@ -1985,10 +2124,10 @@ async function beginTurn(){
   const spot = deckSpot(p);
   p.rig.root.position.set(spot.x, 0, spot.z);
   p.target.copy(spot);
-  p.rig.root.rotation.set(0, 0, 0);
+  p.rig.root.rotation.set(0, Math.PI, 0);
   p.rig.root.visible = true;
   p.shadow.visible = true;
-  p.yaw = 0;
+  p.yaw = Math.PI;
   setHeroMode(p.rig, 'idle');
   snapCamera();
   await beamIn(p);
@@ -4034,11 +4173,11 @@ function tick(){
   tiles.forEach((row) => row.forEach((t) => {
     if (t.fallen || !t.group.visible) return;
     const lit = t.col === liveRow;
-    const glow = t.reveal ? 0.16 + Math.sin(elapsed * 3 + t.col) * 0.06 : lit ? pulse * 0.9 + 0.3 : 0.08;
+    const glow = t.reveal ? 0.16 + Math.sin(elapsed * 3 + t.col) * 0.06 : lit ? pulse * 0.6 + 0.3 : 0.2;
     t.mat.emissiveIntensity = glow + (lit && t === hoverTile ? 0.6 : 0);
-    t.mat.emissive.copy(lit ? COL_LIT : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE : LANE_GLOW[t.lane]);
-    t.mat.color.copy(lit ? COL_LIT : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE_BASE : LANE_GLOW[t.lane]);
-    t.capMat.color.copy(lit ? COL_CAP_LIT : t.powerTint ? tintColor(t.powerTint, 0.72) : t.reveal ? COL_CAP_SAFE : LANE_TOP_GLOW[t.lane]);
+    t.mat.emissive.copy(lit ? LANE_TOP_GLOW[t.lane] : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE : LANE_GLOW[t.lane]);
+    t.mat.color.copy(lit ? LANE_GLOW[t.lane] : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE_BASE : LANE_GLOW[t.lane]);
+    t.capMat.color.copy(lit ? LANE_TOP_GLOW[t.lane] : t.powerTint ? tintColor(t.powerTint, 0.72) : t.reveal ? COL_CAP_SAFE : LANE_TOP_GLOW[t.lane]);
     const want = lit && t === hoverTile ? 1.06 : 1;
     const s = t.group.scale.x + (want - t.group.scale.x) * Math.min(1, dt * 12);
     if (!t.reveal) t.group.scale.setScalar(s);
@@ -4110,6 +4249,9 @@ function tick(){
     }
   }
 
+  const bridgeView = state.phase === 'bridge' && state.camMode !== 'home';
+  farWorld.visible = !bridgeView;
+  bridgeScenery.endIsle.visible = bridgeView;
   if (plane.group.visible) plane.prop.rotation.z += dt * 9;
   if (earth.group.visible) earth.globe.rotation.y += dt * 0.03;
 
@@ -4121,12 +4263,27 @@ function tick(){
 /* the sky keeps only the far-away scenery clouds: nothing drifts near the
    bridge, so no weather ever crosses the path or hides a tile */
 buildSky();
-scene.add(island(START_R, 0, '#86b862'));
-[[-5.8, 3.0, 0.9], [5.5, 4.0, 1.0], [-2.8, 6.2, 0.78], [3.2, 6.5, 0.86]].forEach(([x, z, s]) => {
-  scene.add(pineTree(x, z, s));
+scene.add(island(START_R, START_Z, '#8fdc4c'));
+{
+  const edgeLine = new THREE.Mesh(new THREE.TorusGeometry(START_R - 0.45, 0.13, 10, 120), mat('#f4d92c', { rough: 0.6 }));
+  edgeLine.rotation.x = -Math.PI / 2;
+  edgeLine.position.set(0, 0.02, START_Z);
+  scene.add(edgeLine);
+}
+/* round bushes and grey rocks at the lawn's corners, as in the picture */
+[[-6.9, -1.6, 1.0], [6.9, -1.4, 1.0], [-7.4, 1.2, 0.8], [7.3, 1.5, 0.85]].forEach(([x, z, s]) => {
+  const g = new THREE.Group();
+  [[0, 0.5, 0, 0.75], [-0.7, 0.4, 0.2, 0.55], [0.7, 0.4, 0.1, 0.58], [0.1, 0.95, 0, 0.5]].forEach(([bx, by, bz, r], i) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(['#4fae30', '#5fc03a', '#6dcb45', '#59b836'][i], { rough: 0.9 }));
+    m.position.set(bx, by, bz);
+    m.castShadow = true;
+    g.add(m);
+  });
+  g.position.set(x, 0, z + START_Z);
+  g.scale.setScalar(s);
+  scene.add(g);
 });
-scene.add(bush(-6.6, -1.2, 1.2));
-scene.add(bush(6.4, -0.6, 1.0));
+[[-5.4, -3.6, 0.9], [5.6, -3.4, 1.0], [-6.2, -0.2, 0.6]].forEach(([x, z, s]) => scene.add(greyRock(x, z + START_Z, s)));
 
 const farIsland = slabGround(FIELD_W, FAR_DEPTH, FAR_FRONT - FAR_DEPTH / 2, '#86b862');
 /* trees along the back and both sides, leaving the middle clear for the boxes and the plane */
@@ -4142,6 +4299,7 @@ const farIsland = slabGround(FIELD_W, FAR_DEPTH, FAR_FRONT - FAR_DEPTH / 2, '#86
 scene.add(farIsland);
 
 buildBridge(3);
+const farStart = new Set(scene.children);
 buildHome();
 buildWays();
 buildWaysLawn();
@@ -4149,6 +4307,14 @@ buildPlanePad();
 buildCrates();
 const plane = buildPlane();
 const earth = buildEarth();
+/* everything past the bridge's end island lives in one group, hidden while the
+   bridge is played: the camera sees only the bridge, its island and the sky */
+const farWorld = new THREE.Group();
+scene.children.filter((o) => !farStart.has(o)).forEach((o) => farWorld.add(o));
+farWorld.add(farIsland);
+drifters.filter((d) => d.userData.spin != null).forEach((d) => farWorld.add(d));
+scene.add(farWorld);
+const bridgeScenery = buildBridgeScenery();
 
 loadNames();
 renderCounts();
