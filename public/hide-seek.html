@@ -80,6 +80,9 @@
   @keyframes bang{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(.3)}18%{opacity:1;transform:translate(-50%,-90%) rotate(var(--r,0deg)) scale(1.25)}70%{opacity:1;transform:translate(-50%,-110%) rotate(var(--r,0deg)) scale(1)}100%{opacity:0;transform:translate(-50%,-140%) rotate(var(--r,0deg)) scale(.9)}}
   #zoomBox{position:absolute;z-index:5;left:max(12px,env(safe-area-inset-left));top:50%;transform:translateY(-50%);display:none;flex-direction:column;align-items:center;gap:6px;padding:8px 6px;border-radius:22px;background:rgba(255,255,255,.92);box-shadow:0 6px 18px rgba(20,60,110,.22)}
   #zoomBox.show{display:flex}
+  /* only the game on screen: no zoom buttons (pinch / mouse wheel still zoom), no numbered object buttons along the bottom
+     (tap the numbered spots in the room), no instruction line and no hand-over description */
+  #zoomBox,#zoomBox.show,#choices,#prompt,#passSub{display:none !important}
   #zoomBox button{width:44px;height:44px;border-radius:50%;font:800 24px/1 'Baloo 2',system-ui,sans-serif;color:#fff;background:linear-gradient(150deg,#2f80ff,#1257c9);box-shadow:0 4px 10px rgba(18,87,201,.4)}
   #zoomBox button:active{transform:scale(.92)}
   #zoomBox span{font:800 9px/1 Inter,sans-serif;letter-spacing:.12em;color:#64748b}

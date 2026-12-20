@@ -1,9 +1,10 @@
 /* Hill Race: a 2D side-view race for 2–6 players.
    Every 100 m stands a stack of three "?" boxes. The player whose turn it is
-   taps one. Each stack holds 3 of 5 powers: BOOST (+2 stops), FUEL (+1 stop),
-   HIT (back 1 stop), BOMB (another player goes back 1 stop) and SHOCK (3 shocks
-   and that player misses 2 turns). Every stack holds a BOOST or a FUEL, and a
-   player who throws a BOMB or a SHOCK moves forward 1 stop too. What every player finds in the boxes is planned
+   taps one. Every stack holds exactly one BOOST (+2 stops) or FUEL (+1 stop), never
+   both, plus two of: HIT (back 1 stop), BOMB (another player goes back 1 stop),
+   SHOCK (2 shocks and that player misses 1 turn) and SHIELD (kept, and it blocks
+   the next BOMB or SHOCK thrown at you). A player who throws a BOMB or a SHOCK
+   moves forward 50 m and gets the boxes again on the next turn. What every player finds in the boxes is planned
    for that player when the race starts; it never changes with who is ahead. */
 (() => {
   'use strict';
@@ -28,12 +29,13 @@
     hit: { label: 'HIT −1', color: '#e5393a', dark: '#a91f22', steps: -1 },
     bomb: { label: 'BOMB!', color: '#ff6a00', dark: '#b84a00', steps: 0, other: true },
     shock: { label: 'SHOCK!', color: '#8a52e6', dark: '#5f32b3', steps: 0, other: true },
+    shield: { label: 'SHIELD', color: '#0fa3b1', dark: '#0a7480', steps: 0 },
   };
-  const POWERS = Object.keys(ITEMS);
-  // every stack of three always holds a BOOST or a FUEL, plus two other powers
+  // every stack of three holds exactly one BOOST or FUEL (never both), plus two of the rest
+  const REST = ['hit', 'bomb', 'shock', 'shield'];
   const planSet = () => {
     const good = Math.random() < 0.5 ? 'boost' : 'fuel';
-    return shuffle([good, ...shuffle(POWERS.filter((k) => k !== good)).slice(0, 2)]);
+    return shuffle([good, ...shuffle(REST).slice(0, 2)]);
   };
 
   /* ── the road ─────────────────────────────────────────────────── */
@@ -309,7 +311,7 @@
   let camX = 0, camY = -500, shake = 0, clock = 0;
   let boxes = null, pickResolve = null, hover = -1;
   const parts = [], pops = [], flyers = [];
-  let bomb = null, bolt = null, party = 0;
+  let bomb = null, bolt = null, party = 0, shieldFx = null;
 
   function mkCar(x) {
     return { x, tx: x, v: 0, vmax: 640, acc: 900, pitch: 0, pv: 0, spin: 0, sv: 0, hop: 0, hv: 0, wr: 0, susp: 0, suv: 0, lastV: 0, lastSlope: 0, boost: 0, dustT: 0, zap: 0 };
@@ -317,7 +319,7 @@
   function makePlayers() {
     players = Array.from({ length: setup.count }, (_, i) => ({
       i, name: (setup.players[i].name || '').trim() || 'Player ' + (i + 1), look: setup.players[i].look,
-      step: 0, arrive: i, car: mkCar(0), turns: 0, shocks: 0, skip: 0,
+      step: 0, arrive: i, car: mkCar(0), turns: 0, shocks: 0, skip: 0, shield: 0,
       // what this player will find in the boxes, visit by visit: decided now, never changed later
       plan: Array.from({ length: 80 }, planSet),
     }));
@@ -455,8 +457,8 @@
     players.forEach((p, k) => {
       p.pill.classList.toggle('on', k === cur && phase !== 'over'); p.pill.classList.toggle('wait', k !== cur);
       const z = p.pill.querySelector('.zp');
-      z.textContent = p.skip > 0 ? '💤' + p.skip : '⚡'.repeat(p.shocks);
-      z.hidden = !p.skip && !p.shocks;
+      z.textContent = (p.skip > 0 ? '💤' + p.skip : '⚡'.repeat(p.shocks)) + '🛡️'.repeat(p.shield);
+      z.hidden = !p.skip && !p.shocks && !p.shield;
     });
   }
   function updIcons() {
@@ -534,6 +536,11 @@
       // a thick arrow pointing back
       g.beginPath(); g.moveTo(-24, 0); g.lineTo(-4, -20); g.lineTo(-4, -9); g.lineTo(22, -9); g.lineTo(22, 9); g.lineTo(-4, 9); g.lineTo(-4, 20); g.closePath();
       g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.stroke();
+    } else if (kind === 'shield') {
+      disc('#5fe0ea', '#0a7f8c');
+      g.beginPath(); g.moveTo(0, -28); g.quadraticCurveTo(14, -20, 24, -20); g.quadraticCurveTo(24, 14, 0, 30); g.quadraticCurveTo(-24, 14, -24, -20); g.quadraticCurveTo(-14, -20, 0, -28); g.closePath();
+      g.fillStyle = '#ffd23f'; g.fill(); g.lineWidth = 3.5; g.stroke();
+      g.beginPath(); g.moveTo(-9, 1); g.lineTo(-2, 9); g.lineTo(11, -8); g.lineWidth = 5; g.stroke();
     } else if (kind === 'shock') {
       disc('#b08cff', '#5f32b3');
       g.beginPath(); g.moveTo(8, -30); g.lineTo(-16, 4); g.lineTo(0, 4); g.lineTo(-8, 30); g.lineTo(18, -6); g.lineTo(2, -6); g.closePath();
@@ -625,7 +632,7 @@
         const b = document.createElement('button'), col = COLORS[q.i];
         b.style.cssText = `--c:${col.c};--d:${col.d};--l:${col.l}`;
         b.innerHTML = `<img alt="" src="${avatars[q.i]}"><span></span>`;
-        b.querySelector('span').textContent = q.name;
+        b.querySelector('span').textContent = q.name + (q.shield ? ' 🛡️' : '');
         b.onclick = () => { sfx.tap(); box.hidden = true; targetResolve = null; res(q); };
         list.appendChild(b);
       });
@@ -647,7 +654,7 @@
     await until(() => players.every((q) => settled(q.car)), 7000);
     if (id !== gameId) return;
     if (p.skip > 0) {
-      // shocked three times: this turn is missed
+      // shocked twice: this turn is missed
       await wait(600); if (id !== gameId) return;
       p.skip--; renderPills();
       p.car.zap = 0.8; sfx.zap();
@@ -681,7 +688,16 @@
       const qc = q.car;
       focus = qc;
       await wait(1300); if (id !== gameId) return;
-      if (kind === 'bomb') {
+      if (q.shield > 0) {
+        // the shield takes it: nothing happens to that player
+        q.shield--; renderPills();
+        sfx.zap(); shake = 0.2;
+        shieldFx = { x: qc.x, t: 0 };
+        burst(qc.x, Y(qc.x) - 110, 26, ['#5fe0ea', '#ffffff', '#ffd23f'], 480, 0.6, 'glow');
+        popText('🛡️ BLOCKED!', qc.x, Y(qc.x) - 240, ITEMS.shield.color);
+        await wait(1800); if (id !== gameId) return;
+        shieldFx = null;
+      } else if (kind === 'bomb') {
         sfx.whistle();
         bomb = { x: qc.x + 420, y: Y(qc.x) - 900, tx: qc.x + 175, t: 0 };
         await wait(1100); if (id !== gameId) return;
@@ -701,22 +717,22 @@
         burst(qc.x, Y(qc.x) - 120, 30, ['#ffe14a', '#b08cff', '#fff'], 520, 0.6, 'glow');
         q.shocks++;
         renderPills();
-        popText(`⚡ ${q.shocks} / 3`, qc.x, Y(qc.x) - 240, it.color);
+        popText(`⚡ ${q.shocks} / 2`, qc.x, Y(qc.x) - 240, it.color);
         await wait(1700); if (id !== gameId) return;
-        if (q.shocks >= 3) {
-          q.shocks = 0; q.skip = 2; renderPills();
-          popText('MISSES 2 TURNS', qc.x, Y(qc.x) - 240, it.color);
+        if (q.shocks >= 2) {
+          q.shocks = 0; q.skip = 1; renderPills();
+          popText('MISSES 1 TURN', qc.x, Y(qc.x) - 240, it.color);
           await wait(1700);
         }
       }
       if (id !== gameId) return;
-      // the thrower moves forward one stop as well
+      // the thrower moves forward 50 m, and gets the boxes again there next turn
       focus = c; phase = 'move';
       await wait(900); if (id !== gameId) return;
       const before = p.step;
-      p.step = Math.min(N, p.step + 1);
+      p.step = Math.min(N, p.step + 0.5);
       p.arrive = ++arriveN;
-      popText(`+${(p.step - before) * 100} m`, c.x, Y(c.x) - 230, it.color);
+      popText(`+${Math.round((p.step - before) * 100)} m`, c.x, Y(c.x) - 230, it.color);
       sfx.fuel(); c.vmax = 720; c.acc = 950;
       layout();
     } else if (kind === 'hit') {
@@ -734,6 +750,14 @@
       p.step = Math.max(0, p.step - 1);
       layout();
       await wait(400);
+    } else if (kind === 'shield') {
+      // a shield is kept: it waits for the next bomb or shock
+      flyers.push({ kind, x: from.x, y: from.y, t: 0, c });
+      await wait(520); if (id !== gameId) return;
+      p.shield++; renderPills();
+      sfx.fuel();
+      popText('🛡️ SHIELD SAVED', c.x, Y(c.x) - 230, it.color);
+      await wait(900);
     } else {
       // the prize flies into the car
       flyers.push({ kind, x: from.x, y: from.y, t: 0, c });
@@ -742,7 +766,7 @@
       const before = p.step;
       p.step = Math.min(N, p.step + it.steps);
       p.arrive = ++arriveN;
-      popText(`+${(p.step - before) * 100} m`, c.x, Y(c.x) - 230, it.color);
+      popText(`+${Math.round((p.step - before) * 100)} m`, c.x, Y(c.x) - 230, it.color);
       if (kind === 'boost') { sfx.boost(); c.vmax = 1500; c.acc = 1700; c.boost = 1.1; c.hv = 260; shake = 0.25; }
       else { sfx.fuel(); c.vmax = 720; c.acc = 950; }
       layout();
@@ -771,7 +795,7 @@
     order.forEach((q, k) => {
       const col = COLORS[q.i], el = document.createElement('div');
       el.className = 'rk'; el.style.cssText = `--c:${col.c};--d:${col.d}`;
-      el.innerHTML = `<span class="pl">${medal[k] || k + 1}</span><img alt="" src="${avatars[q.i]}"><span class="n"></span><span class="m">${q.step * 100} m</span>`;
+      el.innerHTML = `<span class="pl">${medal[k] || k + 1}</span><img alt="" src="${avatars[q.i]}"><span class="n"></span><span class="m">${Math.round(q.step * 100)} m</span>`;
       el.querySelector('.n').textContent = q.name;
       $('#ranks').appendChild(el);
     });
@@ -782,7 +806,7 @@
     gameId++;
     ac();
     $('#setup').hidden = true; $('#result').hidden = true; $('#hud').hidden = false;
-    boxes = null; bomb = null; bolt = null; $('#target').hidden = true; targetResolve = null; parts.length = 0; pops.length = 0; flyers.length = 0; party = 0;
+    boxes = null; bomb = null; bolt = null; shieldFx = null; $('#target').hidden = true; targetResolve = null; parts.length = 0; pops.length = 0; flyers.length = 0; party = 0;
     cur = 0; phase = 'move'; running = true;
     makePlayers();
     buildHud();
@@ -894,6 +918,7 @@
     drawBoxes(dt);
     drawBomb(dt);
     drawBolt(dt);
+    drawShield(dt);
     drawFlyers(dt);
     drawParts(dt);
     drawPops(dt);
@@ -1014,6 +1039,17 @@
     if (bomb.t > 0.5 && Math.random() < 0.5) part({ x: bomb.tx + 34, y: gy - 40, vx: (Math.random() - 0.5) * 80, vy: -80, life: 0.3, r: 4, color: '#ffd23f', kind: 'glow' });
     const pulse = bomb.t > 0.5 ? 1 + Math.sin(bomb.t * 30) * 0.06 : 1;
     drawItem(ctx, 'bomb', x - camX, y - camY, 0.9 * pulse);
+  }
+  // a glowing bubble round a car whose shield just blocked a bomb or a shock
+  function drawShield(dt) {
+    if (!shieldFx) return;
+    shieldFx.t += dt;
+    const k = Math.min(1, shieldFx.t / 0.25), x = shieldFx.x - camX, y = Y(shieldFx.x) - camY - 70;
+    const r = 175 * (0.6 + 0.4 * k) * (1 + Math.sin(clock * 8) * 0.03);
+    const gr = ctx.createRadialGradient(x, y, r * 0.55, x, y, r);
+    gr.addColorStop(0, 'rgba(95,224,234,0)'); gr.addColorStop(0.8, 'rgba(95,224,234,.28)'); gr.addColorStop(1, 'rgba(255,255,255,.7)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(15,163,177,.85)'; ctx.stroke();
   }
   function drawBolt(dt) {
     if (!bolt) return;
