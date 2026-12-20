@@ -162,7 +162,14 @@
   .row .pw.mid i { background: linear-gradient(90deg, #ffc93c, #f59e0b); }
   .row .pw.low i { background: linear-gradient(90deg, #ff7a7a, #e8455f); }
   .row .pw span { position: absolute; right: 5px; top: -2px; font-size: 10px; font-weight: 900; color: #17324f; }
-  .lanes {
+  /* the doors are tapped in the 3D view; the old buttons stay for the keyboard code only */
+  .lanes { display: none !important; }
+  .lvl {
+    position: absolute; top: 12px; right: 14px; min-width: 104px; padding: 6px 18px; border-radius: 18px; text-align: center;
+    background: #fff; color: #17324f; font-size: clamp(24px, 4.4vh, 38px); font-weight: 900; letter-spacing: 1px;
+    box-shadow: 0 4px 0 #d3e0ee, 0 12px 24px -12px rgba(0, 0, 0, .35);
+  }
+  .lanes-old {
     position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: min(620px, 92vw);
   }
@@ -194,6 +201,7 @@
     .turn { font-size: 16px; }
     .turn img { width: 54px; height: 30px; }
     .lanes button { height: 64px; }
+    .lvl { top: 10px; right: 10px; min-width: 76px; padding: 4px 12px; font-size: 22px; border-radius: 14px; }
   }
 
   #turnStreak { font-size: .8em; letter-spacing: -2px; }
@@ -268,6 +276,7 @@
   <div class="turn" id="turn"><img id="turnImg" alt=""><span id="turnName"></span><span id="turnStreak"></span></div>
   <div class="track" id="track"></div>
   <div class="board" id="board"></div>
+  <div class="lvl" id="lvl">1 / 9</div>
   <div class="lanes" id="lanes">
     <button data-lane="0" style="--a:#ff8a8a;--b:#ef4444;--s:#b42323">1</button>
     <button data-lane="1" style="--a:#ffd45a;--b:#f5a30b;--s:#b97706">2</button>
