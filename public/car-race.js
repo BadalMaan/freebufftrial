@@ -1277,11 +1277,15 @@ async function choose(lane) {
     await Promise.all([driveTo(p, gx - PARK + 3, z, 0.6), tween(0.6, (k) => { door.scale.y = 1 - k * 0.94; }, ease.out)]);
   } else {
     await driveTo(p, gx - PARK + 3, z, 0.6);
-    if (!isBad && style === 'fire') await douse(door);
   }
   await wait(0.3);
   if (!G.running) return;
   sfx.rev();
+  // suspense: every door looks the same until the car reaches it. The car always charges right
+  // up to the wall with the camera held still; only then does the door give way or hit back.
+  const RUSH = 0.7, rushFrom = p.obj.position.x, revealX = gx - 7.5;
+  await driveTo(p, revealX, z, RUSH, ease.in);
+  if (!G.running) return;
   if (!isBad) {
     // clear lane: race on through the gate, round the road blocks, to the next gate
     const last = gi === NG - 1;
@@ -1295,14 +1299,20 @@ async function choose(lane) {
     const end = last ? FINX - 16 : gateX(gi + 1) - PARK;
     const pts = [[gx + 5, z], [sec.x - 5, zf], [sec.x + 5, zf], [sec.x + 13, 0], [end, 0]];
     G.driving = true; G.view = null; G.follow = p;
-    const runLen = end - gx;
-    const drive = driveAlong(p, pts, 1.3 + runLen / 62, ease.io);
-    G.runUntil = G.clock + 1.3 + runLen / 62;
+    const runLen = end - revealX, T = 1.3 + runLen / 62;
+    // carry on at the speed of the charge, then ease into the next wall
+    const v0 = (3 * (revealX - rushFrom) / RUSH) * T / runLen, s0 = Math.min(2.4, Math.max(0, v0));
+    const carry = (k) => s0 * k + (3 - 2 * s0) * k * k + (s0 - 2) * k * k * k;
+    const drive = driveAlong(p, pts, T, carry);
+    G.runUntil = G.clock + T;
     if (style === 'ice' || style === 'crate') {
       // the car smashes straight through the block
       await until(() => p.obj.position.x > gx - 3.3, 3);
       smash(door, style);
-    } else await wait(0.5);
+    } else if (style === 'fire') {
+      douse(door, 0.25);
+      await wait(0.3);
+    } else await wait(0.3);
     popText('SAFE!', 'good', new THREE.Vector3(gx + 2, 3, z));
     sfx.good();
     p.p += 1;
@@ -1333,8 +1343,7 @@ async function choose(lane) {
     return;
   }
   // hazard: it springs out of the road right in front of the car and hits it
-  const drive = driveTo(p, hitX - 2.2, z, 0.6, ease.in);
-  await wait(0.3);
+  const drive = driveTo(p, hitX - 2.2, z, 0.28, ease.lin);
   pop.visible = true;
   noise(0.25, 0.35, 500); tone(300, 90, 0.25, 'square', 0.1);
   puff(new THREE.Vector3(gx + 3.5, 0.5, z), '#b9a58a', 4, 0.8, 1);
@@ -1400,12 +1409,12 @@ function smash(door, style) {
     noise(0.35, 0.55, 700); tone(170, 55, 0.25, 'square', 0.1);
   }
 }
-async function douse(door) {
+async function douse(door, dur = 0.6) {
   // safe fire: the flames die down and the way is clear
   const ud = door.userData;
   noise(0.7, 0.25, 2600);
   for (let k = 0; k < 6; k++) setTimeout(() => puff(door.position.clone().add(new THREE.Vector3(0, 1 + Math.random() * 4, (Math.random() - 0.5) * doorW())), '#d7dbe0', 3, 1.4, 2.5), k * 80);
-  await tween(0.6, (k) => { ud.heat = 1 - k; ud.fire.scale.set(1, Math.max(0.001, 1 - k), 1); }, ease.in);
+  await tween(dur, (k) => { ud.heat = 1 - k; ud.fire.scale.set(1, Math.max(0.001, 1 - k), 1); }, ease.in);
   ud.fire.visible = false;
 }
 function restoreDoor(door) {
@@ -1424,7 +1433,7 @@ async function blockHit(p, door, style, lane, gx, z) {
   const stopX = gx - 0.76 - (p.obj.userData.len || 4.4) / 2 - 0.1;
   if (style === 'fire') {
     // the car drives into the fire: it flares up and burns the car
-    await driveTo(p, gx - 3.6, z, 0.5, ease.in);
+    await driveTo(p, gx - 3.6, z, 0.12, ease.lin);
     tween(0.25, (k) => { ud.heat = 1 + k * 0.9; });
     noise(0.8, 0.45, 600); tone(120, 60, 0.4, 'sawtooth', 0.06);
     for (let k = 0; k < 8; k++) setTimeout(() => puff(p.obj.position.clone().add(new THREE.Vector3(0.5, 1 + Math.random() * 1.5, (Math.random() - 0.5) * 2)), k % 2 ? '#ff8a2a' : '#4b5058', 2.2, 1, 2.5), k * 60);
@@ -1435,7 +1444,7 @@ async function blockHit(p, door, style, lane, gx, z) {
     await tween(0.5, (k) => { ud.heat = 1.9 - k * 0.9; });
   } else if (style === 'ice') {
     // solid ice: the car slams into it and bounces off
-    await driveTo(p, stopX, z, 0.45, ease.in);
+    await driveTo(p, stopX, z, 0.14, ease.lin);
     ud.crack.visible = true; ud.crack.material.opacity = 1;
     debris(door.position.clone().add(new THREE.Vector3(-0.9, 0, 0)), 'ice', 10, -0.6);
     tween(0.5, (k) => { door.position.z = z + Math.sin(k * Math.PI * 7) * 0.09 * (1 - k); });
@@ -1449,7 +1458,7 @@ async function blockHit(p, door, style, lane, gx, z) {
     ud.crack.visible = false; door.position.z = z;
   } else {
     // a TNT crate: it blows up in the car's face
-    await driveTo(p, stopX, z, 0.45, ease.in);
+    await driveTo(p, stopX, z, 0.14, ease.lin);
     const at = door.position.clone();
     door.visible = false;
     debris(at, 'burnt', 22, -0.8);
