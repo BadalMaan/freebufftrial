@@ -261,6 +261,9 @@ export function importAll(text: string): boolean {
 const TOKENS_KEY = 'gp_tokens_v1'
 const DIRTY_KEY = 'gp_dirty_v1'
 const SYNCED_KEY = 'gp_synced_v1'
+// which wipe of the board this browser has seen: when the server's differs, this
+// browser's old classes and points are dropped instead of being sent up again
+const RESET_KEY = 'gp_reset_v1'
 
 export type SyncState = {
   status: 'local' | 'syncing' | 'saved' | 'offline'
@@ -308,15 +311,27 @@ function markDirty() {
   pushTimer = window.setTimeout(() => void pushNow(), 700)
 }
 
-type ServerReply = { ok: boolean; storage?: 'database' | 'file'; updatedAt?: string; doc?: { classes: Klass[]; points: Points }; tokens?: Record<string, string>; error?: string }
+type ServerReply = { ok: boolean; reset?: boolean; storage?: 'database' | 'file'; updatedAt?: string; doc?: { classes: Klass[]; points: Points; reset?: string }; tokens?: Record<string, string>; error?: string }
 
 function takeServer(reply: ServerReply) {
   if (!reply.doc) return
   writeStored(CLASS_KEY, CLASS_MIRROR, normalise(reply.doc.classes), true)
   writeStored(POINTS_KEY, POINTS_MIRROR, reply.doc.points || {}, true)
+  safeSet(RESET_KEY, reply.doc.reset || '')
   sync.storage = reply.storage || sync.storage
   sync.updatedAt = reply.updatedAt || sync.updatedAt
 }
+
+/* the board was cleared on the server: forget this browser's old copy and take the server's */
+function adoptReset(reply: ServerReply) {
+  safeSet(TOKENS_KEY, '{}')
+  safeSet(DIRTY_KEY, '0')
+  safeSet(SYNCED_KEY, '1')
+  edits++
+  takeServer(reply)
+  sync.status = 'saved'
+}
+const staleReset = (reply: ServerReply) => !!reply.doc && (reply.doc.reset || '') !== (safeGet(RESET_KEY) || '')
 
 async function pushNow(migrate = false): Promise<void> {
   if (pushing) {
@@ -332,9 +347,13 @@ async function pushNow(migrate = false): Promise<void> {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ doc: { classes: classes(), points: readPoints() }, tokens: readTokens(), migrate }),
+        body: JSON.stringify({ doc: { classes: classes(), points: readPoints() }, tokens: readTokens(), migrate, reset: safeGet(RESET_KEY) || '' }),
       })
       const reply = (await res.json()) as ServerReply
+      if (res.status === 409 && reply.reset) {
+        adoptReset(reply)
+        return
+      }
       if (!res.ok || !reply.ok) throw new Error(reply.error || String(res.status))
       safeSet(TOKENS_KEY, JSON.stringify({ ...readTokens(), ...(reply.tokens || {}) }))
       safeSet(SYNCED_KEY, '1')
@@ -364,12 +383,18 @@ async function pushNow(migrate = false): Promise<void> {
 export async function pullBoard(): Promise<void> {
   if (pushing) return
   try {
-    if (safeGet(SYNCED_KEY) !== '1' && classes().length) return await pushNow(true)
-    if (safeGet(DIRTY_KEY) === '1') return await pushNow()
     const before = edits
     const res = await fetch('/api/board', { credentials: 'same-origin', cache: 'no-store' })
     const reply = (await res.json()) as ServerReply
     if (!res.ok || !reply.ok) throw new Error(String(res.status))
+    // the board was cleared on the server since this browser last saw it
+    if (staleReset(reply)) {
+      adoptReset(reply)
+      notify()
+      return
+    }
+    if (safeGet(SYNCED_KEY) !== '1' && classes().length) return await pushNow(true)
+    if (safeGet(DIRTY_KEY) === '1') return await pushNow()
     if (edits !== before || safeGet(DIRTY_KEY) === '1') return
     // an empty server never wipes scores this browser still has: they are sent up instead
     if (reply.doc && !reply.doc.classes.length && classes().length) return await pushNow(true)

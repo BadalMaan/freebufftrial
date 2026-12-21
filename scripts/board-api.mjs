@@ -20,7 +20,12 @@ import path from 'node:path';
 
 const SECRET = process.env.SESSION_SECRET ? Buffer.from(process.env.SESSION_SECRET) : crypto.randomBytes(32);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const empty = () => ({ classes: [], points: {} });
+// Change BOARD_RESET to wipe every class and every point once: the server empties
+// the live board the first time it starts with a new value, and each browser drops
+// its own old copy when it next connects (so no stale copy can upload the classes
+// again). Earlier days' saved copies are kept.
+const BOARD_RESET = '2026-12-21-clear';
+const empty = () => ({ classes: [], points: {}, reset: BOARD_RESET });
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 /* ── storage ──────────────────────────────────────────────────────── */
@@ -44,15 +49,55 @@ function fileStore(dir) {
   };
 }
 
+// Reads a postgres:// connection string by hand, so a password holding @ # / ? :
+// or spaces works even when it was pasted without URL-encoding (new URL() fails on those).
+export function parseDbUrl(raw) {
+  const text = String(raw || '').trim().replace(/^["']|["']$/g, '');
+  const m = /^postgres(?:ql)?:\/\/(.*)$/i.exec(text);
+  if (!m) throw new Error('DATABASE_URL must start with postgresql://');
+  let rest = m[1];
+  const at = rest.lastIndexOf('@');
+  if (at < 0) throw new Error('DATABASE_URL has no user:password@ part');
+  const cred = rest.slice(0, at); rest = rest.slice(at + 1);
+  const colon = cred.indexOf(':');
+  const dec = (v) => { try { return decodeURIComponent(v); } catch { return v; } };
+  const user = dec(colon < 0 ? cred : cred.slice(0, colon));
+  const password = colon < 0 ? '' : dec(cred.slice(colon + 1));
+  if (/^\[?YOUR-PASSWORD\]?$/i.test(password)) throw new Error('DATABASE_URL still has [YOUR-PASSWORD] in it: put the real database password there');
+  const q = rest.indexOf('?'); if (q >= 0) rest = rest.slice(0, q);
+  const slash = rest.indexOf('/');
+  const hostPort = slash < 0 ? rest : rest.slice(0, slash);
+  const database = dec(slash < 0 ? 'postgres' : rest.slice(slash + 1) || 'postgres');
+  const hp = /^(.*?)(?::(\d+))?$/.exec(hostPort);
+  return { host: hp[1].replace(/^\[|\]$/g, ''), port: hp[2] ? +hp[2] : 5432, user, password, database };
+}
+
+// plain words for the usual reasons a hosted database refuses the connection
+function dbHint(cfg, e) {
+  const msg = String(e && e.message || '');
+  if (/^db\.[a-z0-9]+\.supabase\.co$/i.test(cfg.host)) return 'This is Supabase\'s "Direct connection" address, which Render cannot reach. Use the "Session pooler" connection string instead.';
+  if (/tenant or user not found/i.test(msg)) return 'Supabase pooler: the user name must be postgres.<project-ref> exactly as in the Session pooler string.';
+  if (/password authentication failed/i.test(msg)) return 'The database password in DATABASE_URL is wrong. Reset it in Supabase (Database > Settings) and paste it again.';
+  if (/ENOTFOUND|EAI_AGAIN/i.test(msg)) return 'The database host name was not found: check the address part of DATABASE_URL.';
+  if (/ENETUNREACH|EHOSTUNREACH/i.test(msg)) return 'The database address cannot be reached from this server (often an IPv6-only address). Use the Session pooler string.';
+  if (/timeout|ETIMEDOUT/i.test(msg)) return 'The database did not answer in time. Check that the project is not paused in Supabase.';
+  return '';
+}
+
 async function pgStore(url) {
   const { default: pg } = await import('pg');
   // the connection string's own sslmode is replaced by an explicit setting that
   // works with the hosted databases (Neon, Supabase, Render)
-  const u = new URL(url);
-  const local = /^(localhost|127\.0\.0\.1|::1)$/.test(u.hostname);
-  u.searchParams.delete('sslmode');
-  const pool = new pg.Pool({ connectionString: u.toString(), ssl: local ? false : { rejectUnauthorized: false }, max: 3, idleTimeoutMillis: 30000 });
+  const cfg = parseDbUrl(url);
+  const local = /^(localhost|127\.0\.0\.1|::1)$/.test(cfg.host);
+  console.log(`[board] connecting to database ${cfg.host}:${cfg.port} as ${cfg.user}`);
+  const pool = new pg.Pool({ ...cfg, ssl: local ? false : { rejectUnauthorized: false }, max: 3, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000 });
   pool.on('error', (e) => console.error('[board] database connection error:', e.message));
+  try { await pool.query('select 1'); } catch (e) {
+    const hint = dbHint(cfg, e);
+    pool.end().catch(() => {});
+    throw new Error(e.message + (hint ? ' -- ' + hint : ''));
+  }
   await pool.query(`
     create table if not exists gp_board (id int primary key, doc jsonb not null, updated_at timestamptz not null default now());
     create table if not exists gp_board_daily (day date primary key, doc jsonb not null, saved_at timestamptz not null default now());
@@ -81,6 +126,16 @@ async function pgStore(url) {
   };
 }
 
+// the one-time wipe asked for by BOARD_RESET
+async function applyReset(s) {
+  const { doc } = await s.load();
+  if (doc.reset !== BOARD_RESET) {
+    await s.save(empty());
+    console.log('[board] all classes cleared (reset ' + BOARD_RESET + ')');
+  }
+  return s;
+}
+
 let storePromise = null;
 function store() {
   if (!storePromise) {
@@ -92,7 +147,7 @@ function store() {
         try {
           const s = await pgStore(process.env.DATABASE_URL);
           console.log('[board] scores are kept in the database');
-          return s;
+          return await applyReset(s);
         } catch (e) {
           storePromise = null;
           console.error('[board] could not open the database:', e.message);
@@ -101,7 +156,7 @@ function store() {
       }
       const dir = path.resolve(process.env.DATA_DIR || '.data');
       console.log('[board] scores are kept in', dir);
-      return fileStore(dir);
+      return await applyReset(fileStore(dir));
     })();
   }
   return storePromise;
@@ -149,6 +204,7 @@ function cleanDays(days) {
 const publicDoc = (doc) => ({
   classes: doc.classes.map((c) => ({ id: c.id, name: c.name, code: '', students: c.students })),
   points: doc.points,
+  reset: doc.reset || '',
 });
 
 /* ── merging a browser's copy into the stored board ───────────────── */
@@ -192,7 +248,7 @@ function merge(cur, incoming, tokens, migrate) {
   // points must belong to a student who is still in a class
   const live = new Set(classes.flatMap((c) => c.students.map((s) => s.id)));
   for (const id of Object.keys(points)) if (!live.has(id)) delete points[id];
-  const doc = { classes, points };
+  const doc = { classes, points, reset: cur.reset || BOARD_RESET };
   const newTokens = {};
   for (const c of classes) if (allowed.has(c.id)) newTokens[c.id] = tokenFor(c);
   return { doc, tokens: newTokens };
@@ -261,7 +317,9 @@ export function boardApi(req, res, url) {
     }
     if (url === '/api/board/save') {
       return serial(async () => {
-        const { doc: cur } = await s.load();
+        const { doc: cur, updatedAt: curAt } = await s.load();
+        // a browser still holding the board from before a reset must not upload it again
+        if ((body.reset || '') !== (cur.reset || '')) return json(res, 409, { ok: false, reset: true, storage: s.kind, updatedAt: curAt, doc: publicDoc(cur) });
         const migrate = !!body.migrate && cur.classes.length === 0;
         const { doc, tokens } = merge(cur, body.doc, body.tokens || {}, migrate);
         const updatedAt = await s.save(doc);
@@ -271,7 +329,8 @@ export function boardApi(req, res, url) {
     return json(res, 404, { ok: false });
   })().catch((e) => {
     console.error('[board]', e.message);
-    if (!res.headersSent) json(res, e.message === 'too large' || e.message === 'bad json' ? 400 : 500, { ok: false, error: 'Could not save right now.' });
+    const bad = e.message === 'too large' || e.message === 'bad json';
+    if (!res.headersSent) json(res, bad ? 400 : 503, { ok: false, error: bad ? 'Could not save right now.' : 'The scores database is not reachable right now. Please try again in a minute.' });
   });
   return true;
 }
