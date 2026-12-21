@@ -1568,8 +1568,11 @@ function updateCamera(dt, elapsed){
     /* far enough back that the hero, the row ahead and the next two rows are
        all in frame — the runner used to sit below the bottom edge */
     /* phones held upright look down more steeply, so the bridge still fills the height */
-    if (aspect < 1){ camLook.set(0, 0, -13.6); camOffset.set(0, 22 / fit, 29 / fit); }
-    else { camLook.set(0, BV.lookY, BV.lookZ); camOffset.set(0, BV.offY, BV.offZ); }
+    /* the same framing, carried along with the player as they cross: the camera
+       slides forward row by row and leans toward the player's lane */
+    const fz = Math.min(p.z, START_ROW_Z) - START_ROW_Z + (p.z < START_ROW_Z - 1 ? 2.4 : 0), fx = clamp(p.x, -LANE_STEP, LANE_STEP) * 0.45;
+    if (aspect < 1){ camLook.set(fx, 0, -13.6 + fz); camOffset.set(0, 22 / fit, 29 / fit); }
+    else { camLook.set(fx, BV.lookY, BV.lookZ + fz); camOffset.set(0, BV.offY, BV.offZ); }
   } else if (state.camMode === 'boxes'){
     /* close on the chests, so the gold trim and the gem read on a big panel */
     camLook.set(0, 0.9, CRATE_Z - 1.2);
