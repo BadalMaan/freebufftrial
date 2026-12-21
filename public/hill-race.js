@@ -690,6 +690,18 @@
     if (id !== gameId) return;
     pickResolve = null; phase = 'reveal'; hover = -1;
     const fromBag = typeof k === 'string';
+    if (window.GP_EDU && window.eduAsk) {
+      // education copy: say the word first; a wrong answer spends the turn
+      sfx.tap();
+      const ok = await window.eduAsk({ name: p.name, color: COLORS[p.i].c });
+      if (id !== gameId) return;
+      if (!ok) {
+        boxes.gone = boxes.t;
+        popText('TURN SKIPPED', p.car.x, Y(p.car.x) - 240, '#e11d48');
+        await wait(1300); if (id !== gameId) return;
+        return nextTurn();
+      }
+    }
     let kind;
     if (fromBag) {
       // a bomb or shock saved earlier: thrown now instead of opening a box
@@ -837,7 +849,7 @@
   }
   function toSetup() {
     gameId++;
-    running = false; phase = 'idle'; boxes = null; bomb = null; bolt = null; pickResolve = null; targetResolve = null; $('#target').hidden = true; showBag(null);
+    running = false; phase = 'idle'; boxes = null; bomb = null; bolt = null; pickResolve = null; targetResolve = null; $('#target').hidden = true; showBag(null); if (window.eduCancel) window.eduCancel();
     $('#hud').hidden = true; $('#result').hidden = true; $('#setup').hidden = false;
     renderSetup();
   }

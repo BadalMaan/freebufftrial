@@ -119,6 +119,8 @@ const WORD_WARRIORS: Game = {
 const GUESS_GAMES: Game = { id: 'guess-games', title: 'Guess Games', img: '/images/games/guess-games.jpg?v=2', src: '/guess-games.html', tag: 'Fun' }
 const CAR_RACE: Game = { id: 'car-race', title: 'Car Race', img: '/images/games/car-race.jpg', src: '/car-race.html', tag: 'Fun' }
 const HILL_RACE: Game = { id: 'hill-race', title: 'Hill Race', img: '/images/games/hill-race.jpg', src: '/hill-race.html', tag: 'Fun' }
+const WORD_CAR_RACE: Game = { id: 'word-car-race', title: 'Word Car Race', img: '/images/games/car-race-words.jpg', src: '/car-race-words.html', tag: 'Speaking' }
+const WORD_HILL_RACE: Game = { id: 'word-hill-race', title: 'Word Hill Race', img: '/images/games/hill-race-words.jpg', src: '/hill-race-words.html', tag: 'Speaking' }
 const MEMORY_TILES: Game = { id: 'memory-tiles', title: 'Memory Match', img: '/images/games/card-matching.jpg', src: '/memory-tiles.html', tag: 'Reading' }
 const HIDE_SEEK: Game = { id: 'house-hide-seek', title: 'House Hide & Seek', img: '/images/games/hide-seek.jpg', src: '/hide-seek.html', tag: 'Fun' }
 const FUN_GAMES: Game[] = [SUPERHERO, CAR_RACE, HILL_RACE, GUESS_GAMES, HIDE_SEEK, SKY_BRIDGE, HIDE_SHOOT, LUDO]
@@ -130,8 +132,8 @@ const SKILLS: Skill[] = [
     tone: 'sage',
     Icon: Mic,
     bands: [
-      { id: '5-8', label: '5-8 Years', games: [FILL_LEARN, HERO_MAZE, SAY_IT] },
-      { id: '8+', label: '8+ Years', games: [MAZE] },
+      { id: '5-8', label: '5-8 Years', games: [FILL_LEARN, HERO_MAZE, SAY_IT, WORD_HILL_RACE, WORD_CAR_RACE] },
+      { id: '8+', label: '8+ Years', games: [MAZE, WORD_HILL_RACE, WORD_CAR_RACE] },
     ],
   },
   {

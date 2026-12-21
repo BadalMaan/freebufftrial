@@ -729,12 +729,12 @@ button{font:inherit;cursor:pointer;color:inherit}
   </div>
 </div>
 
+<script src="/teacher-lock.js"></script>
 <script src="/say-art.js"></script>
 <script src="/say-world.js?v=2"></script>
 <script>
 (function(){
-  const ADMIN_PASSWORD = 'Arena001';
-  const KEY = 'gpa_say_it_v2';
+    const KEY = 'gpa_say_it_v2';
   const ROUND_SIZE = 10;
   const TURN_SECONDS = 15;
 
@@ -1715,8 +1715,8 @@ button{font:inherit;cursor:pointer;color:inherit}
     $('pwgate').hidden = false;
     setTimeout(() => $('pwInput').focus(), 60);
   }
-  function checkPassword(){
-    if ($('pwInput').value.trim() !== ADMIN_PASSWORD){
+  async function checkPassword(){
+    if (!(await window.teacherCheck($('pwInput').value))){
       $('pwMsg').textContent = 'Wrong password. Ask the teacher.';
       return;
     }

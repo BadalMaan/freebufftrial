@@ -1251,6 +1251,17 @@ async function choose(lane) {
   lanesOn(false); markUsed(null); hoverDoor(null);
   sfx.tap();
   const p = G.players[G.turn], gi = p.p, gate = gates[gi], gx = gate.x, z = laneZ(lane);
+  if (window.GP_EDU && window.eduAsk) {
+    // education copy: say the word first; a wrong answer spends the turn
+    const rid = G.raceId;
+    const ok = await window.eduAsk({ name: p.name, color: p.color });
+    if (!G.running || rid !== G.raceId) return;
+    if (!ok) {
+      popText('TURN SKIPPED', 'bad', p.obj.position.clone().add(new THREE.Vector3(0, 3, 0)));
+      await wait(1.1);
+      return advance();
+    }
+  }
   const style = gate.style || 'color';
   // this player's own fixed road: the trap doors on each level were decided before the race
   const isBad = p.bad[gi].includes(lane);
@@ -1949,6 +1960,7 @@ function quitRace() {
   G.driving = false;
   setTimeout(() => schedulePrepare(0), 100);
   G.running = false; G.phase = 'idle'; G.shotView = null; G.raceId = (G.raceId || 0) + 1;
+  if (window.eduCancel) window.eduCancel();
   tweens.length = 0;
   resetWorld();
   $('#hud').hidden = true; $('#result').hidden = true; $('#shoot').hidden = true; $('#setup').hidden = false;

@@ -11,7 +11,7 @@
   const WORDS = ['ਘਰ', 'ਕਮਲ', 'ਪਾਣੀ', 'ਰੋਟੀ', 'ਦੁੱਧ', 'ਸੇਬ', 'ਕੇਲਾ', 'ਅੰਬ', 'ਬਿੱਲੀ', 'ਕੁੱਤਾ', 'ਗਾਂ', 'ਘੋੜਾ', 'ਹਾਥੀ', 'ਸ਼ੇਰ', 'ਬਾਂਦਰ',
     'ਮੱਛੀ', 'ਚਿੜੀ', 'ਤੋਤਾ', 'ਮੋਰ', 'ਸੂਰਜ', 'ਚੰਨ', 'ਤਾਰਾ', 'ਫੁੱਲ', 'ਰੁੱਖ', 'ਪੱਤਾ', 'ਕਿਤਾਬ', 'ਕਲਮ', 'ਬਸਤਾ', 'ਸਕੂਲ', 'ਮੇਜ਼',
     'ਕੁਰਸੀ', 'ਬੱਸ', 'ਕਾਰ', 'ਰੇਲ', 'ਜਹਾਜ਼', 'ਮਾਤਾ', 'ਪਿਤਾ', 'ਭੈਣ', 'ਭਰਾ', 'ਦਾਦੀ', 'ਨਾਨੀ', 'ਅੱਖ', 'ਕੰਨ', 'ਨੱਕ', 'ਹੱਥ',
-    'ਪੈਰ', 'ਲਾਲ', 'ਹਰਾ', 'ਪੀਲਾ', 'ਨੀਲਾ'];
+    'ਪੈਰ', 'ਲਾਲ', 'ਹਰਾ', 'ਪੀਲਾ', 'ਨੀਲਾ', 'ਗਾਜਰ', 'ਅਨਾਰ', 'ਪਨੀਰ', 'ਤਿਤਲੀ', 'ਬੱਦਲ', 'ਘੜੀ', 'ਚਾਬੀ', 'ਟੋਪੀ', 'ਛਤਰੀ', 'ਕਿਸ਼ਤੀ'];
   const DEFAULTS = { letters: LETTERS, words: WORDS };
   // player colours; a player is shown by the first letter of their name
   const STYLE = [
@@ -21,6 +21,7 @@
   ];
   const THEMES = ['fire', 'bolt', 'water', 'leaf', 'star', 'sun'];   // card backs
   const ini = (n) => ([...String(n || '').trim()][0] || '?').toUpperCase();
+  const GEMS = ['#7c3aed', '#2563eb', '#0891b2', '#059669', '#d97706', '#e11d48', '#c026d3', '#4f46e5'];   // card back colours, a rainbow board
   const INKS = ['#5b21b6', '#be123c', '#0f5f57', '#1e40af', '#9d174d', '#7c2d12'];   // rich inks for the card faces
 
   /* ── saved things: the teacher's lists, the tile places, the players ── */
@@ -29,18 +30,38 @@
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } };
   const items = Object.assign({ letters: LETTERS.slice(), words: WORDS.slice() }, load(KEY_ITEMS, {}));
   const places = load(KEY_PLACES, {});
-  const setup = Object.assign({ level: 'letters', count: 2, names: [] }, load(KEY_SETUP, {}));
+  const setup = Object.assign({ level: 'letters', count: 2, names: [], lines: [0, 1], words: 25 }, load(KEY_SETUP, {}));
+  if (!Array.isArray(setup.lines) || !setup.lines.length) setup.lines = [0, 1];
   const saveSetup = () => store(KEY_SETUP, setup);
 
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  // the tile order for a level: kept as long as its list is unchanged
-  function orderFor(level) {
-    const list = items[level], sig = list.join('|');
-    const p = places[level];
-    if (p && p.sig === sig && p.order.length === list.length * 2) return p.order;
-    const order = shuffle([...list.keys(), ...list.keys()]);
-    places[level] = { sig, order }; store(KEY_PLACES, places);
-    return order;
+  // the alphabet in rows of five, as children learn it (the last row keeps the leftovers)
+  function letterLines() {
+    const L = items.letters, rows = [];
+    for (let i = 0; i < L.length; i += 5) rows.push(L.slice(i, i + 5));
+    if (rows.length > 1 && rows[rows.length - 1].length < 3) rows[rows.length - 2].push(...rows.pop());
+    return rows;
+  }
+  const pickedLines = () => { const n = letterLines().length; const l = setup.lines.filter((i) => i < n); return l.length ? l : [0]; };
+  const lettersChosen = () => { const rows = letterLines(); return pickedLines().sort((a, b) => a - b).flatMap((i) => rows[i]); };
+  // words: a mixed order of the list that stays the same until the teacher mixes again
+  function wordsChosen() {
+    const list = items.words;
+    let perm = (places.pick || []).filter((w) => list.includes(w));
+    list.forEach((w) => { if (!perm.includes(w)) perm.push(w); });
+    if (!places.pick || perm.length !== places.pick.length) { places.pick = perm; store(KEY_PLACES, places); }
+    return perm.slice(0, Math.max(2, Math.min(setup.words, list.length)));
+  }
+  const chosen = (level) => (level === 'letters' ? lettersChosen() : wordsChosen());
+  // the tile order for a set of cards: kept as long as the set is unchanged
+  function orderFor(level, list) {
+    const sig = list.join('|');
+    const box = (places[level] && !places[level].sig) ? places[level] : (places[level] = {});
+    const o = box[sig];
+    if (o && o.length === list.length * 2) return o;
+    const keys = Object.keys(box); if (keys.length > 24) delete box[keys[0]];
+    box[sig] = shuffle([...list.keys(), ...list.keys()]); store(KEY_PLACES, places);
+    return box[sig];
   }
 
   /* ── sound ── */
@@ -76,7 +97,8 @@
     G.tiles = G.order.map((idx, pos) => {
       const el = document.createElement('div');
       el.className = 'tile'; el.dataset.pos = pos;
-      el.innerHTML = `<div class="in"><div class="face back"><b${pos >= 99 ? ' class="l3"' : ''}>${pos + 1}</b></div><div class="face front"><span class="no">${pos + 1}</span><span class="no b">${pos + 1}</span><span class="tx"></span></div><span class="stamp"></span></div>`;
+      el.style.setProperty('--h', GEMS[pos % GEMS.length]);
+      el.innerHTML = `<div class="in"><div class="face back"><i class="gl"></i><b${pos >= 99 ? ' class="l3"' : ''}>${pos + 1}</b></div><div class="face front"><span class="no">${pos + 1}</span><span class="no b">${pos + 1}</span><span class="tx"></span></div><span class="stamp"></span></div>`;
       el.querySelector('.tx').textContent = G.list[idx];
       el.style.setProperty('--ink', INKS[idx % INKS.length]);
       grid.appendChild(el);
@@ -227,8 +249,8 @@
   function startGame() {
     ac();
     G.level = setup.level;
-    G.list = items[G.level].slice();
-    G.order = orderFor(G.level);
+    G.list = chosen(G.level);
+    G.order = orderFor(G.level, G.list);
     G.players = Array.from({ length: setup.count }, (_, i) => ({ name: (setup.names[i] || '').trim() || 'Player ' + (i + 1), score: 0 }));
     G.cur = 0; G.tries = 3; G.open = []; G.matched = 0; G.busy = false; G.playing = true;
     buildBoard(); renderPlayers();
@@ -260,6 +282,45 @@
   /* ── setup screen ── */
   function renderSetup() {
     document.querySelectorAll('.lv').forEach((b) => { b.classList.toggle('on', b.dataset.level === setup.level); b.onclick = () => { setup.level = b.dataset.level; saveSetup(); renderSetup(); }; });
+    $('optLetters').hidden = setup.level !== 'letters'; $('optWords').hidden = setup.level !== 'words';
+    // letters: quick "first 5 / 10 / 15 …" buttons, and every row of the alphabet to switch on or off
+    const rows = letterLines(), on = pickedLines();
+    const ql = $('qLetters'); ql.innerHTML = '';
+    rows.forEach((r, k) => {
+      const upto = rows.slice(0, k + 1).reduce((n, x) => n + x.length, 0);
+      const b = document.createElement('button');
+      const sel = on.length === k + 1 && on.every((i) => i <= k);
+      b.className = 'chip' + (sel ? ' on' : '');
+      b.innerHTML = k === rows.length - 1 ? `All <small>${upto}</small>` : `${upto}`;
+      b.onclick = () => { setup.lines = [...Array(k + 1).keys()]; saveSetup(); renderSetup(); };
+      ql.appendChild(b);
+    });
+    const lw = $('lines'); lw.innerHTML = '';
+    rows.forEach((r, k) => {
+      const b = document.createElement('button');
+      b.className = 'line' + (on.includes(k) ? ' on' : '');
+      b.innerHTML = `<i>${k + 1}</i><span class="pa"></span>`;
+      b.querySelector('span').textContent = r.join(' ');
+      b.onclick = () => {
+        const has = setup.lines.includes(k);
+        if (has && pickedLines().length === 1) return;
+        setup.lines = has ? setup.lines.filter((i) => i !== k) : [...setup.lines, k].sort((a, c) => a - c);
+        saveSetup(); renderSetup();
+      };
+      lw.appendChild(b);
+    });
+    // words: how many
+    const qw = $('qWords'); qw.innerHTML = '';
+    const total = items.words.length;
+    [10, 15, 25, 35, 50].filter((n) => n < total).concat([total]).forEach((n) => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (Math.min(setup.words, total) === n ? ' on' : '');
+      b.innerHTML = n === total ? `All <small>${n}</small>` : `${n}`;
+      b.onclick = () => { setup.words = n; saveSetup(); renderSetup(); };
+      qw.appendChild(b);
+    });
+    const nCards = chosen(setup.level).length;
+    $('cardsInfo').innerHTML = `<b>${nCards * 2}</b> cards · ${nCards} pairs`;
     const cb = $('count'); cb.innerHTML = '';
     for (let n = 1; n <= 6; n++) {
       const b = document.createElement('button'); b.textContent = n; b.className = n === setup.count ? 'on' : '';
@@ -305,20 +366,22 @@
   }
   $('addBtn').onclick = add;
   $('addInp').addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
-  $('mixBtn').onclick = () => { delete places[tab]; store(KEY_PLACES, places); orderFor(tab); $('mixBtn').textContent = '✓ Mixed'; setTimeout(() => { $('mixBtn').textContent = '🔀 Mix the cards'; }, 1200); };
+  $('mixBtn').onclick = () => { delete places[tab]; if (tab === 'words') places.pick = shuffle(items.words.slice()); store(KEY_PLACES, places); $('mixBtn').textContent = '✓ Mixed'; setTimeout(() => { $('mixBtn').textContent = '🔀 Mix the cards'; }, 1200); };
   $('resetBtn').onclick = () => { if (confirm('Go back to the default list?')) { items[tab] = DEFAULTS[tab].slice(); commit(); renderTeacher(); } };
-  $('teacherBtn').onclick = () => { tab = setup.level; renderTeacher(); $('teacher').hidden = false; };
+  $('teacherBtn').onclick = async () => { if (window.teacherUnlock && !(await window.teacherUnlock())) return; tab = setup.level; renderTeacher(); $('teacher').hidden = false; };
   $('doneBtn').onclick = () => {
     document.querySelectorAll('#items input').forEach((inp, i) => { items[tab][i] = inp.value; });
     commit();
     if (!items[tab].length) items[tab] = DEFAULTS[tab].slice();
-    commit(); $('teacher').hidden = true;
+    commit(); $('teacher').hidden = true; renderSetup();
   };
 
   // a few soft bubbles in the background
-  for (let i = 0; i < 9; i++) {
-    const b = document.createElement('i'), z = 40 + Math.random() * 140;
-    b.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;width:${z}px;height:${z}px;opacity:${0.3 + Math.random() * 0.5}`;
+  const FLOAT = ['ੳ', 'ਅ', 'ੲ', 'ਕ', 'ਖ', 'ਗ', 'ਘ', 'ਚ', 'ਜ', 'ਟ', 'ਤ', 'ਪ', 'ਮ', 'ਰ', 'ਲ', 'ਵ'];
+  for (let i = 0; i < 16; i++) {
+    const b = document.createElement('i'), z = 34 + Math.random() * 70;
+    b.className = 'fl pa'; b.textContent = FLOAT[i];
+    b.style.cssText = `left:${(i / 16) * 100 + Math.random() * 5}%;font-size:${z}px;color:${GEMS[i % GEMS.length]};animation-duration:${18 + Math.random() * 16}s;animation-delay:${-Math.random() * 30}s`;
     $('bg').appendChild(b);
   }
   renderSetup();

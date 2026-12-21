@@ -3171,7 +3171,6 @@ $('btnBack').addEventListener('click', stepBack);
 $('btnPowerCancel').addEventListener('click', () => $('powerModal').classList.remove('show'));
 
 /* ── teacher gate ───────────────────────────────────────────── */
-const ADMIN_PASSWORD = 'Arena001';
 function openEditor(){
   bankMode = state.mode;
   $('editorMsg').textContent = '';
@@ -3180,8 +3179,8 @@ function openEditor(){
   renderEditor();
   $('editor').classList.add('show');
 }
-function checkPassword(){
-  if ($('pwInput').value.trim() !== ADMIN_PASSWORD){
+async function checkPassword(){
+  if (!(await window.teacherCheck($('pwInput').value))){
     $('pwMsg').textContent = 'Wrong password. Ask the teacher.';
     $('pwInput').select();
     return;
