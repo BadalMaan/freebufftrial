@@ -97,7 +97,7 @@ let LANE_X = [-LANE_STEP, 0, LANE_STEP];
 const HOME_Z = -126, HOME_R = 11.5;   /* the house stage sits far out in the sky, well behind the plane field */
 /* the two big fields: the plane field after the bridge and the house field */
 const FIELD_W = 150;
-const FAR_FRONT = -27.8, FAR_DEPTH = 27;
+const FAR_FRONT = -27.8, FAR_DEPTH = 36;
 /* the house stage is two fields with open sky between them: the gate field in
    front, and the house field behind it. Three stone paths cross the gap, but
    only one really reaches the far side — the other two break off mid-air. */
@@ -137,8 +137,8 @@ const POWER = {
 };
 
 /* bold, clearly different colours for each lane (green is kept for the safe tiles) */
-const LANE_COLORS = ['#1683f0', '#ff9410', '#f43f93', '#9b4dff', '#00b8a9'];
-const LANE_TOPS = ['#2b93fb', '#ffa324', '#fb5aa3', '#b37aff', '#2fd3c4'];
+const LANE_COLORS = ['#0f7bff', '#ff8a00', '#ff2e88', '#9b4dff', '#00b8a9'];
+const LANE_TOPS = ['#3d9bff', '#ffa733', '#ff5aa5', '#b37aff', '#2fd3c4'];
 const LANE_GLOW = LANE_COLORS.map((c) => new THREE.Color(c));
 const LANE_TOP_GLOW = LANE_TOPS.map((c) => new THREE.Color(c));
 const COL_LIT = new THREE.Color('#ffb800');
@@ -766,23 +766,22 @@ function buildBridge(laneCount){
     for (let l = 0; l < laneCount; l++){
       const group = new THREE.Group();
       group.position.set(LANE_X[l], 0, COL_Z[c]);
+      group.userData.bridgeSide = true;
 
       const baseMat = new THREE.MeshStandardMaterial({
-        color: LANE_COLORS[l], roughness: 0.78, metalness: 0,
+        color: LANE_COLORS[l], roughness: 0.42, metalness: 0.02,
         emissive: new THREE.Color(LANE_COLORS[l]), emissiveIntensity: 0.1
       });
-      const base = new THREE.Mesh(slabGeo(TILE_W, 0.95, TILE_D, 0.3), baseMat);
-      base.position.y = -0.5;
+      const base = new THREE.Mesh(slabGeo(TILE_W, TILE_H, TILE_D, 0.46), baseMat);
+      base.position.y = -0.3;
       base.castShadow = true;
       base.receiveShadow = true;
       group.add(base);
 
-      const capMat = new THREE.MeshStandardMaterial({ color: LANE_TOPS[l], roughness: 0.7, emissive: new THREE.Color(LANE_TOPS[l]), emissiveIntensity: 0.22 });
-      /* skip the filmic curve on the boards so they keep the picture's candy colours */
-      baseMat.toneMapped = false;
-      capMat.toneMapped = false;
-      const cap = new THREE.Mesh(slabGeo(TILE_W - 0.5, 0.06, TILE_D - 0.5, 0.3), capMat);
-      cap.position.y = -0.03;
+      /* the original glossy candy boards: a raised lighter cap on a bright base */
+      const capMat = new THREE.MeshStandardMaterial({ color: LANE_TOPS[l], roughness: 0.35 });
+      const cap = new THREE.Mesh(slabGeo(TILE_W * 0.7, 0.14, TILE_D * 0.7, 0.36), capMat);
+      cap.position.y = -0.055;
       cap.receiveShadow = true;
       group.add(cap);
 
@@ -1057,37 +1056,82 @@ function buildWays(){
       g.add(s);
     });
 
-    /* the stone path across the sky: every slab carries the gate's colour */
+    /* three different paths across the sky: wooden planks on ropes, mossy
+       stepping stones, and glowing crystal tiles — each carries its gate's colour */
     const slabs = [];
+    const style = i;
     const stone = mat('#e6dcc6', { rough: 0.92 });
     const inlay = mat(hue, { rough: 0.5, emissive: hue, emissiveIntensity: 0.18 });
+    const wood = mat('#b9814a', { rough: 0.8 }), woodDark = mat('#7c5130', { rough: 0.85 }), rope = mat('#e8d6a8', { rough: 0.9 });
+    const moss = mat('#76c043', { rough: 0.95 }), rock = mat('#a7a091', { rough: 1 });
+    const glass = new THREE.MeshStandardMaterial({ color: hue, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.82, emissive: new THREE.Color(hue), emissiveIntensity: 0.55 });
+    const glassEdge = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 });
     for (let k = 0; k < PATH_SLABS; k++){
       const sg = new THREE.Group();
       const z0 = -(SLAB_START + k * SLAB_PITCH);
       sg.position.set(0, 0, z0);
-      const base = slab(2.5, 0.42, 1.9, 0.14, '#e6dcc6', { rough: 0.92 });
-      base.material = stone;
-      base.position.y = -0.21;
-      base.castShadow = true;
-      base.receiveShadow = true;
-      sg.add(base);
-      const top = slab(1.7, 0.08, 1.3, 0.1, hue, {});
-      top.material = inlay;
-      top.position.y = 0.02;
-      sg.add(top);
-      const under = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.6, 6), mat('#9b9283', { rough: 1 }));
-      under.rotation.x = Math.PI;
-      under.position.y = -1.2;
-      sg.add(under);
-      if (k % 2 === 1){
-        [-1.35, 1.35].forEach((dx) => {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.0, 6), mat('#7a5a3a', { rough: 0.9 }));
-          post.position.set(dx, 0.5, 0);
-          sg.add(post);
-          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshBasicMaterial({ color: hue }));
-          bulb.position.set(dx, 1.08, 0);
-          sg.add(bulb);
+      if (style === 0){
+        /* a plank bridge: three boards, posts on both sides, rope rails to the next post */
+        [-0.62, 0, 0.62].forEach((dz, b) => {
+          const pl = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.2, 0.56), b === 1 ? wood : woodDark);
+          pl.position.set(rand(-0.05, 0.05), -0.1, dz);
+          pl.rotation.y = rand(-0.03, 0.03);
+          pl.castShadow = true; pl.receiveShadow = true;
+          sg.add(pl);
         });
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 1.8), inlay);
+        band.position.y = 0.02;
+        sg.add(band);
+        [-1.3, 1.3].forEach((dx) => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.1, 6), woodDark);
+          post.position.set(dx, 0.45, 0);
+          sg.add(post);
+          const r = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, SLAB_PITCH, 5), rope);
+          r.rotation.x = Math.PI / 2;
+          r.position.set(dx, 0.9, -SLAB_PITCH / 2);
+          sg.add(r);
+          const knot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: hue }));
+          knot.position.set(dx, 1.02, 0);
+          sg.add(knot);
+        });
+      } else if (style === 1){
+        /* round stepping stones with a mossy top, floating on little rock roots */
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 0.95, 0.5, 18), rock);
+        st.position.y = -0.27;
+        st.castShadow = true; st.receiveShadow = true;
+        sg.add(st);
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.08, 0.08, 18), moss);
+        top.position.y = 0.0;
+        top.receiveShadow = true;
+        sg.add(top);
+        const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 16), inlay);
+        dot.position.y = 0.05;
+        sg.add(dot);
+        const root = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.7, 7), rock);
+        root.rotation.x = Math.PI;
+        root.position.y = -1.35;
+        sg.add(root);
+        if (k % 2 === 0){
+          const fl = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), mat(['#ff7aa8', '#ffd75e', '#ffffff'][k % 3], { rough: 0.6 }));
+          fl.position.set(0.7, 0.12, 0.35);
+          sg.add(fl);
+        }
+      } else {
+        /* hexagon crystal tiles that glow, with a floating shard under each */
+        const hex = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.28, 6), glass);
+        hex.position.y = -0.14;
+        hex.rotation.y = Math.PI / 6;
+        hex.castShadow = true;
+        sg.add(hex);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.04, 6, 6), glassEdge);
+        rim.rotation.x = Math.PI / 2;
+        rim.rotation.z = Math.PI / 6;
+        rim.position.y = 0.02;
+        sg.add(rim);
+        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), glass);
+        shard.position.y = -1.1;
+        shard.scale.y = 1.7;
+        sg.add(shard);
       }
       g.add(sg);
       slabs.push({ group: sg, z: z0 });
@@ -1557,6 +1601,26 @@ function updateCamera(dt, elapsed){
     const need = clamp(9.5 / (Math.tan(vFov / 2) * aspect), 13, 34) / fit;
     camLook.set(0, -0.5, (WAYS_Z + BACK_FRONT) / 2 - 1.5);
     camOffset.set(0, need * 1.3, need * 0.78);
+  } else if (state.camMode === 'runway' && state.runWay){
+    /* the camera runs beside one path: just its runners, the path ahead and the drop */
+    const w = state.runWay;
+    const wx = w.group.position.x;
+    const live = w.pickers.filter((q) => q.rig.root.visible);
+    let z = WAYS_Z + 2, y = 0;
+    if (live.length){
+      z = Math.min(...live.map((q) => q.rig.root.position.z));
+      y = Math.min(...live.map((q) => q.rig.root.position.y));
+    }
+    const side = w.index === 0 ? -1 : 1;
+    camLook.set(wx, Math.max(-5, y * 0.75) + 0.9, z - 4.5);
+    camOffset.set(side * 5.0 + wx * 0.15, 6.6, 8.6);
+  } else if (state.camMode === 'fight' && state.fight){
+    /* from the side of the ring, so the edge and the drop are in view */
+    const f = state.fight;
+    const ps = [f.a, f.v].filter((q) => q && q.rig.root.visible).map((q) => q.rig.root.position);
+    const c = ps.length ? ps.reduce((m, q) => m.add(q), new THREE.Vector3()).multiplyScalar(1 / ps.length) : f.center.clone();
+    camLook.set(c.x * 0.6, Math.max(-4, Math.min(1, c.y)) + 0.9, c.z);
+    camOffset.set(8.4, 5.4, 7.6);
   } else if (state.camMode === 'shuffle'){
     camLook.set(0, 1.1, WAYS_Z + 4.6);
     camOffset.set(0, 5.6, 11.5);
@@ -1570,9 +1634,10 @@ function updateCamera(dt, elapsed){
     /* phones held upright look down more steeply, so the bridge still fills the height */
     /* the same framing, carried along with the player as they cross: the camera
        slides forward row by row and leans toward the player's lane */
-    const fz = Math.min(p.z, START_ROW_Z) - START_ROW_Z + (p.z < START_ROW_Z - 1 ? 2.4 : 0), fx = clamp(p.x, -LANE_STEP, LANE_STEP) * 0.45;
-    if (aspect < 1){ camLook.set(fx, 0, -13.6 + fz); camOffset.set(0, 22 / fit, 29 / fit); }
-    else { camLook.set(fx, BV.lookY, BV.lookZ + fz); camOffset.set(0, BV.offY, BV.offZ); }
+    /* the original angle, scaled up with the bigger boards so they read the same size */
+    const K = LANE_STEP / 3.04;
+    camLook.set(p.x * 0.5, 0.9, p.z - 3.1 * K);
+    camOffset.set(0, 8.5 * K, 12.5 * K);
   } else if (state.camMode === 'boxes'){
     /* close on the chests, so the gold trim and the gem read on a big panel */
     camLook.set(0, 0.9, CRATE_Z - 1.2);
@@ -1597,7 +1662,7 @@ function updateCamera(dt, elapsed){
 
   const k = 1 - Math.pow(0.0008, dt);
   /* the bridge view is a long lens: the bridge fills the screen top to bottom */
-  const wantFov = state.camMode === 'bridge' ? (aspect < 1 ? BV.fovTall : BV.fov) : (aspect < 1 ? 66 : 55);
+  const wantFov = aspect < 1 ? 66 : 55;
   if (Math.abs(camera.fov - wantFov) > 0.01){
     camera.fov += (wantFov - camera.fov) * k;
     camera.updateProjectionMatrix();
@@ -2484,7 +2549,8 @@ async function startFinale(){
   renderPowers();
   renderCards();
   setPhase('THE FINAL STAGE');
-  revealEarth();
+  state.showField = true;
+  state.showHome = false;
 
   const ranked = rankList();
   if (!ranked.length){ showResult(null); return; }
@@ -3060,43 +3126,223 @@ async function openBoxFx(crate, p){
 }
 
 /* the plane lifts the whole crew off to the house island */
-async function flyVillage(from){
-  state.cutscene = true;
-  state.camMode = 'still';
+/* ── the long flight: up through the clouds, round the Earth, down to the house ── */
+function buildFieldClouds(){
+  /* a soft sea of cloud just past the back of the plane field: the field fills
+     the screen and nothing else shows behind it but sky and cloud */
+  const g = new THREE.Group();
+  const cm = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#dfefff', emissiveIntensity: 0.55 });
+  const back = FAR_FRONT - FAR_DEPTH;
+  for (let i = 0; i < 26; i++){
+    const c = new THREE.Group();
+    const blobs = 5 + rndInt(4);
+    for (let b = 0; b < blobs; b++){
+      const m = new THREE.Mesh(new THREE.SphereGeometry(rand(3.2, 6.4), 14, 10), cm);
+      m.position.set((b - blobs / 2) * 4.2 + rand(-1, 1), rand(-0.6, 1.8), rand(-2, 2));
+      m.scale.y = 0.62;
+      c.add(m);
+    }
+    const row = i % 2;
+    c.position.set(-78 + (i / 25) * 156 + rand(-4, 4), rand(-5, 1.5) + row * 2.5, back - 8 - row * 12 - rand(0, 6));
+    c.scale.setScalar(rand(1.0, 1.6));
+    g.add(c);
+  }
+  scene.add(g);
+  return g;
+}
 
-  const land = new THREE.Vector3(0, 0.62, WAYS_Z + 6.4);
-  const curve = new THREE.CatmullRomCurve3([
-    from.clone(),
-    new THREE.Vector3(from.x, from.y + 0.4, from.z - 7),
-    new THREE.Vector3(0, 6, -60),
-    new THREE.Vector3(0, 15, -76),
-    new THREE.Vector3(0, 13, -92),
-    new THREE.Vector3(0, 6, land.z + 12),
-    land
-  ]);
+function buildStars(){
+  const n = 1600, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++){
+    const v = new THREE.Vector3(rand(-1, 1), rand(-0.25, 1), rand(-1, 1)).normalize().multiplyScalar(rand(330, 395));
+    pos.set([v.x, v.y, v.z - 60], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#fff6d8', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  pts.visible = false;
+  scene.add(pts);
+  return pts;
+}
 
+/* a glowing trail of sparkles behind the plane while it flies through the dark */
+function buildTrail(){
+  const g = new THREE.Group();
+  const bits = [];
+  for (let i = 0; i < 46; i++){
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: HALO_TEX, color: i % 3 ? '#9fe4ff' : '#ffd6f5', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+    sp.visible = false;
+    g.add(sp);
+    bits.push({ sp, life: 0 });
+  }
+  scene.add(g);
+  let next = 0, acc = 0;
+  const t = {
+    live: false,
+    emit(at){
+      const b = bits[next]; next = (next + 1) % bits.length;
+      b.sp.position.copy(at).add(new THREE.Vector3(rand(-0.3, 0.3), rand(-0.3, 0.3), rand(-0.3, 0.3)));
+      b.life = 1; b.sp.visible = true;
+    },
+    tick(dt){
+      acc += dt;
+      bits.forEach((b) => {
+        if (b.life <= 0) return;
+        b.life -= dt * 0.9;
+        const k = Math.max(0, b.life);
+        b.sp.material.opacity = k * 0.85;
+        b.sp.scale.setScalar(0.6 + (1 - k) * 2.2);
+        if (k <= 0) b.sp.visible = false;
+      });
+      if (t.live && acc > 0.025){
+        acc = 0;
+        const tail = new THREE.Vector3(0, 0.1, 2.6).applyQuaternion(plane.group.quaternion).add(plane.group.position);
+        t.emit(tail);
+      }
+    }
+  };
+  return t;
+}
+
+const SKY_DAY = { top: new THREE.Color('#2a8ee6'), mid: new THREE.Color('#8fd0f7'), low: new THREE.Color('#cfeafb'), fog: new THREE.Color('#bfe3f9') };
+const SKY_NIGHT = { top: new THREE.Color('#090624'), mid: new THREE.Color('#2c1660'), low: new THREE.Color('#6a3a8c'), fog: new THREE.Color('#22184c') };
+/* 0 = a bright day, 1 = the deep, starry, mysterious sky high above the clouds */
+function setMystery(k){
+  k = clamp(k, 0, 1);
+  const u = skyDome.material.uniforms;
+  u.top.value.copy(SKY_DAY.top).lerp(SKY_NIGHT.top, k);
+  u.mid.value.copy(SKY_DAY.mid).lerp(SKY_NIGHT.mid, k);
+  u.low.value.copy(SKY_DAY.low).lerp(SKY_NIGHT.low, k);
+  scene.fog.color.copy(SKY_DAY.fog).lerp(SKY_NIGHT.fog, k);
+  scene.fog.far = 380 + k * 260;
+  stars.visible = k > 0.01;
+  stars.material.opacity = k;
+}
+
+/* the house stage shows its own ground only: the bridge side is put away */
+function bridgeSide(on){
+  scene.children.forEach((o) => {
+    if (!o.userData.bridgeSide) return;
+    if (!on){ if (o.visible){ o.userData.hid = true; o.visible = false; } }
+    else if (o.userData.hid){ o.visible = true; o.userData.hid = false; }
+  });
+  state.homeStage = !on;
+}
+
+/* fly the plane along a curve; the camera chases it (or follows `cam`) */
+async function flyAlong(curve, ms, { cam = null, onK = null, ease = easeInOut, back = 15, up = 5.6 } = {}){
   const t0 = performance.now();
-  const dur = beat(4400);
+  const dur = beat(ms);
   while (true){
     const k = Math.min(1, (performance.now() - t0) / dur);
-    const e = easeInOut(k);
+    const e = ease(k);
     const at = curve.getPoint(e);
-    const ahead = curve.getPoint(Math.min(1, e + 0.015));
+    const ahead = curve.getPoint(Math.min(1, e + 0.01));
+    const d = ahead.clone().sub(at);
     plane.group.position.copy(at);
-    plane.group.rotation.y = Math.atan2(ahead.x - at.x, ahead.z - at.z) + Math.PI;
-    plane.group.rotation.z = -clamp((ahead.x - at.x) * 4, -0.5, 0.5);
+    if (d.lengthSq() > 1e-6){
+      plane.group.rotation.y = Math.atan2(d.x, d.z) + Math.PI;
+      const flat = Math.hypot(d.x, d.z);
+      plane.group.rotation.x = clamp(Math.atan2(d.y, flat), -0.5, 0.5);
+      /* bank into the turn */
+      const side = curve.getPoint(Math.min(1, e + 0.03)).sub(ahead);
+      const turn = d.x * side.z - d.z * side.x;
+      plane.group.rotation.z = clamp(plane.group.rotation.z * 0.9 + clamp(turn * 6, -0.7, 0.7) * 0.1, -0.7, 0.7);
+    }
     plane.prop.rotation.z += 1.6;
-
-    const dir = ahead.clone().sub(at);
-    if (dir.lengthSq() < 0.0001) dir.set(0, -0.2, -1);
-    dir.normalize();
-    const follow = at.clone().sub(dir.clone().multiplyScalar(15)).add(new THREE.Vector3(0, 6.4, 0));
-    camera.position.lerp(follow, 0.14);
-    lookCur.lerp(at.clone().add(dir.clone().multiplyScalar(5)), 0.18);
+    if (onK) onK(k, at);
+    const dir = d.lengthSq() > 1e-6 ? d.clone().normalize() : new THREE.Vector3(0, 0, -1);
+    if (cam){
+      const c = cam(k, at, dir);
+      camera.position.lerp(c.pos, c.lerp || 0.12);
+      lookCur.lerp(c.look, c.lookLerp || 0.16);
+    } else {
+      const follow = at.clone().sub(dir.clone().multiplyScalar(back)).add(new THREE.Vector3(0, up, 0));
+      camera.position.lerp(follow, 0.12);
+      lookCur.lerp(at.clone().add(dir.clone().multiplyScalar(5)), 0.16);
+    }
     camera.lookAt(lookCur);
     await frame();
     if (k >= 1) break;
   }
+}
+
+async function flyVillage(from){
+  state.cutscene = true;
+  state.camMode = 'still';
+  state.phase = 'plane';
+  setPhase('INTO THE SKY');
+  const land = new THREE.Vector3(0, 0.62, WAYS_Z + 6.4);
+
+  /* 1 · take off down the runway and climb up through the clouds */
+  const spinT0 = performance.now();
+  while (performance.now() - spinT0 < beat(420)){ plane.prop.rotation.z += 0.9; await frame(); }
+  makePuff(from.x, 0.4, from.z + 1.5, 1.4);
+  const climb = new THREE.CatmullRomCurve3([
+    from.clone(),
+    new THREE.Vector3(from.x, from.y, from.z - 7),
+    new THREE.Vector3(0, 2.6, from.z - 15),
+    new THREE.Vector3(0, 12, -80),
+    new THREE.Vector3(-10, 30, -112),
+    new THREE.Vector3(-30, 40, -150),
+    new THREE.Vector3(-52, 36, -178)
+  ]);
+  revealEarth();
+  await flyAlong(climb, 4300, {
+    ease: (k) => k * k * (3 - 2 * k) * 0.6 + k * 0.4,
+    onK: (k) => {
+      if (k > 0.5 && state.showField !== false){ state.showField = false; bridgeSide(false); }
+      setMystery((k - 0.35) / 0.65);
+      if (k > 0.5) trail.live = true;
+    }
+  });
+  banner('Up above the clouds… round the Earth! 🌍✨', 'good', 2600);
+
+  /* 2 · one slow, mysterious loop around the Earth */
+  const R = EARTH_R + 22;
+  const axis = new THREE.Vector3(0.22, 1, 0.12).normalize();
+  const start = plane.group.position.clone();
+  const u = start.clone().sub(EARTH_POS).projectOnPlane(axis).normalize();
+  const v = new THREE.Vector3().crossVectors(axis, u).normalize();
+  const ring = (a, r = R) => EARTH_POS.clone().addScaledVector(u, Math.cos(a) * r).addScaledVector(v, Math.sin(a) * r);
+  const pts = [start];
+  for (let k = 1; k <= 26; k++) pts.push(ring((k / 26) * Math.PI * 2.15, R + Math.sin(k / 26 * Math.PI) * 4));
+  const orbit = new THREE.CatmullRomCurve3(pts);
+  await flyAlong(orbit, 6200, {
+    ease: (k) => k,
+    cam: (k, at, dir) => {
+      const out = at.clone().sub(EARTH_POS).normalize();
+      return { pos: at.clone().addScaledVector(dir, -17).addScaledVector(out, 11), look: at.clone().lerp(EARTH_POS, 0.1), lerp: 0.09, lookLerp: 0.14 };
+    }
+  });
+
+  /* 3 · out of the orbit, down through the dusk to the house ground */
+  state.showHome = true;
+  bridgeSide(false);
+  sunOver(HOME_Z);
+  banner('There — the house island!', 'info', 2200);
+  const p0 = plane.group.position.clone();
+  const down = new THREE.CatmullRomCurve3([
+    p0,
+    new THREE.Vector3(-96, p0.y * 0.5 + 6, -205),
+    new THREE.Vector3(-86, 44, -172),
+    new THREE.Vector3(-40, 48, -152),
+    new THREE.Vector3(-14, 38, -140),
+    new THREE.Vector3(4, 28, -118),
+    new THREE.Vector3(18, 20, -88),
+    new THREE.Vector3(10, 12, -78),
+    new THREE.Vector3(1, 6, land.z + 18),
+    new THREE.Vector3(0, 2, land.z + 6),
+    land.clone()
+  ]);
+  await flyAlong(down, 5600, {
+    onK: (k) => {
+      setMystery(1 - k * 1.8);
+      if (k > 0.45){ earth.group.visible = false; trail.live = false; }
+    }
+  });
+  trail.live = false;
+  setMystery(0);
 
   plane.group.position.copy(land);
   plane.group.rotation.set(0, 0, 0);
@@ -3117,24 +3363,21 @@ async function flyVillage(from){
   });
   await sleep(700);
 
-  /* the crew hops out and the plane taxis off the lawn so it doesn't sit in
-     front of the three ways */
-  const taxi = new THREE.Vector3(land.x + 2, land.y + 5, land.z - 30);
+  /* the plane lifts away and is gone, leaving the crew at the three ways */
+  const taxi = new THREE.Vector3(land.x + 2, land.y + 14, land.z - 40);
   const t1 = performance.now();
   while (true){
-    const k = Math.min(1, (performance.now() - t1) / beat(1100));
-    plane.group.position.set(
-      land.x + (taxi.x - land.x) * k,
-      land.y + (taxi.y - land.y) * k,
-      land.z + (taxi.z - land.z) * k
-    );
-    plane.group.rotation.y += 0.02;
+    const k = Math.min(1, (performance.now() - t1) / beat(1300));
+    const e = k * k;
+    plane.group.position.set(land.x + (taxi.x - land.x) * e, land.y + (taxi.y - land.y) * e, land.z + (taxi.z - land.z) * e);
+    plane.group.rotation.x = 0.25 * k;
     plane.prop.rotation.z += 1.2;
     await frame();
     if (k >= 1) break;
   }
   plane.group.visible = false;
-  await sleep(420);
+  plane.group.rotation.set(0, 0, 0);
+  await sleep(300);
 }
 
 /* everyone is on the lawn: each hero picks one of the three ways */
@@ -3146,6 +3389,8 @@ function sunOver(z){
 
 async function villageStage(){
   sunOver(HOME_Z);
+  state.showHome = true;
+  state.showField = false;
   state.phase = 'ways';
   state.busy = true;
   state.cutscene = false;
@@ -3532,14 +3777,25 @@ async function raceStage(){
   })).then(() => ways.forEach((w) => { w.curtain.material.opacity = 0; }));
   await sleep(160);
 
+  /* one path at a time, left to right, each with its own camera running beside it */
   const race = { winner: null, house: null };
-  await Promise.all(cast.map((p) => runPath(p, ways[p.wayPick] || ways[0], race)));
-  if (race.house) await race.house;
-
-  ways.forEach((w) => { if (w !== win) mistAway(w); });
-  ways.forEach((w) => {
-    if (w !== win && w.pickers.length) rainCloud(w.group.position.x, 4.2, WAYS_Z + w.slabs[PATH_BREAK - 1].z);
-  });
+  for (const w of ways.filter((q) => q.pickers.length)){
+    state.runWay = w;
+    state.camMode = 'runway';
+    state.follow = w.pickers[0];
+    const who = w.pickers.map((q) => q.name).join(' & ');
+    banner(`${who} — the ${['plank', 'stone', 'crystal'][w.index]} path!`, 'info', 1500);
+    await sleep(900);
+    await Promise.all(w.pickers.map((p) => runPath(p, w, race)));
+    if (race.house){ await race.house; race.house = null; }
+    if (w !== win){
+      mistAway(w);
+      rainCloud(w.group.position.x, 4.2, WAYS_Z + w.slabs[PATH_BREAK - 1].z);
+    }
+    await sleep(900);
+  }
+  state.runWay = null;
+  ways.forEach((w) => { if (w !== win && !w.pickers.length) mistAway(w); });
 
   if (race.winner){
     const w = race.winner;
@@ -3559,11 +3815,167 @@ async function raceStage(){
     return;
   }
 
-  /* nobody chose the right door: show where the house was, then shuffle */
+  /* nobody chose the right door: show where the house was, then they fight for it */
+  state.camMode = 'ways';
+  state.waysHouse = state.houseWay;
   banner(`The house was behind the ${WAY_NAMES[state.houseWay]} door — nobody found it!`, 'info', 2400);
   await raiseHouse(win);
-  await sleep(900);
-  await luckyShuffle(cast);
+  await sleep(1300);
+  state.waysHouse = null;
+  await fightStage(cast);
+}
+
+/* nobody found the house: no lucky draw — they fight for it. One at a time a
+   random hero charges another and shoves them off the edge, until one is left */
+async function fightStage(cast){
+  state.phase = 'reveal';
+  state.camMode = 'fight';
+  setPhase('PUSH FIGHT');
+  banner('Nobody found the house — PUSH FIGHT! 💥', 'bad', 2600);
+  const C = new THREE.Vector3(0, 0, GATE_FRONT - 4.6);
+  const edgeZ = GATE_FRONT;
+  state.fight = { center: C.clone(), a: null, v: null };
+
+  /* a gold ring on the grass by the edge marks the fighting ground */
+  const ring = new THREE.Mesh(new THREE.RingGeometry(3.7, 4.1, 64),
+    new THREE.MeshBasicMaterial({ color: '#ffd23d', transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(C.x, 0.06, C.z);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(3.7, 64),
+    new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.28, depthWrite: false }));
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.set(C.x, 0.05, C.z);
+  scene.add(ring, disc);
+
+  /* everyone floats back up onto the field and stands round the ring */
+  const spot = (i, n) => {
+    const a = Math.PI * 0.15 + (i / Math.max(1, n)) * Math.PI * 2;
+    return C.clone().add(new THREE.Vector3(Math.cos(a) * 2.5, 0, Math.sin(a) * 2.1 - 0.5));
+  };
+  cast.forEach((p, i) => {
+    const s0 = spot(i, cast.length);
+    p.rig.root.visible = true;
+    p.shadow.visible = true;
+    p.tag.visible = true;
+    p.rig.root.rotation.set(0, 0, 0);
+    p.rig.root.position.set(s0.x, -9, s0.z);
+    p.rig.root.scale.setScalar(1);
+    p.spin = false;
+    p.fell = false;
+    setHeroMode(p.rig, 'idle');
+  });
+  await Promise.all(cast.map(async (p, i) => {
+    await sleep(i * 140);
+    const s0 = spot(i, cast.length);
+    await moveTo(p, s0, 900, 0);
+    p.yaw = Math.atan2(C.x - s0.x, C.z - s0.z);
+    makePuff(s0.x, 0.2, s0.z, 0.55);
+  }));
+  await sleep(500);
+
+  let alive = cast.slice();
+  while (alive.length > 1){
+    const a = alive[rndInt(alive.length)];
+    const others = alive.filter((q) => q !== a);
+    const v = others[rndInt(others.length)];
+    await pushDuel(a, v, C, edgeZ);
+    alive = alive.filter((q) => q !== v);
+    if (alive.length > 1){
+      banner(`${alive.length} left — keep fighting!`, 'info', 1400);
+      await Promise.all(alive.map((p, i) => {
+        const s0 = spot(i, alive.length);
+        setHeroMode(p.rig, 'run');
+        p.yaw = Math.atan2(s0.x - p.rig.root.position.x, s0.z - p.rig.root.position.z);
+        return moveTo(p, s0, 650, 0.2).then(() => { setHeroMode(p.rig, 'idle'); p.yaw = Math.atan2(C.x - s0.x, C.z - s0.z); });
+      }));
+      await sleep(400);
+    }
+  }
+
+  const w = alive[0];
+  state.fight.a = w; state.fight.v = null;
+  setHeroMode(w.rig, 'cheer');
+  w.yaw = 0;
+  banner(`${w.name} is the last one standing! 🏆`, 'good', 2600);
+  ringPulse(w.rig.root.position, '#ffd23d');
+  await fireworks(w.rig.root.position.x, 7, w.rig.root.position.z - 3, 6);
+  await sleep(700);
+  scene.remove(ring, disc);
+  ring.geometry.dispose(); ring.material.dispose();
+  disc.geometry.dispose(); disc.material.dispose();
+  state.fight = null;
+  state.follow = w;
+  endKind = 'fight';
+  showResult([w]);
+}
+
+/* one shove: the victim backs to the edge, the attacker charges, and over they go */
+async function pushDuel(a, v, C, edgeZ){
+  state.fight.a = a;
+  state.fight.v = v;
+  banner(`${a.name} charges at ${v.name}! 💨`, 'info', 1600);
+  const V = new THREE.Vector3(clamp(v.rig.root.position.x, -2.6, 2.6), 0, edgeZ - 1.6);
+  const S = V.clone().add(new THREE.Vector3(rand(-0.8, 0.8), 0, -4.6));
+  setHeroMode(v.rig, 'run');
+  setHeroMode(a.rig, 'run');
+  v.yaw = Math.atan2(V.x - v.rig.root.position.x, V.z - v.rig.root.position.z);
+  a.yaw = Math.atan2(S.x - a.rig.root.position.x, S.z - a.rig.root.position.z);
+  await Promise.all([moveTo(v, V, 700, 0.2), moveTo(a, S, 700, 0.2)]);
+  v.yaw = Math.PI;
+  a.yaw = Math.atan2(V.x - S.x, V.z - S.z);
+  setHeroMode(v.rig, 'hit');
+  setHeroMode(a.rig, 'idle');
+  await sleep(520);
+
+  /* the charge */
+  setHeroMode(a.rig, 'run');
+  const hitAt = V.clone().add(new THREE.Vector3(0, 0, -0.85));
+  await moveTo(a, hitAt, 300, 0.05);
+  setHeroMode(a.rig, 'cheer');
+  makePuff(V.x, 0.9, V.z - 0.4, 0.6);
+  sparkleBurst(V.x, 1.2, V.z, '#ffe27a', 16, 1.9);
+  ringPulse(V, '#ff7a45');
+  /* a little camera shake on the hit */
+  const sh0 = performance.now();
+  (async () => { while (performance.now() - sh0 < 260){ camera.position.x += rand(-0.12, 0.12); camera.position.y += rand(-0.08, 0.08); await frame(); } })();
+
+  /* the victim sails over the edge, tumbling, and drops into the sky */
+  v.spin = true;
+  v.moving = true;
+  const root = v.rig.root;
+  const E = new THREE.Vector3(V.x + rand(-0.6, 0.6), 0, edgeZ + 1.8);
+  let t0 = performance.now();
+  while (true){
+    const k = Math.min(1, (performance.now() - t0) / beat(560));
+    root.position.set(V.x + (E.x - V.x) * k, Math.sin(Math.PI * k) * 2.2 + 0.1 * k, V.z + (E.z - V.z) * k);
+    root.rotation.set(k * 1.5, Math.PI, k * 0.9);
+    await frame();
+    if (k >= 1) break;
+  }
+  banner(`${a.name} pushed ${v.name} off! 😱`, 'bad', 1800);
+  let vy = 1.8, last = performance.now();
+  t0 = last;
+  while (performance.now() - t0 < beat(1400)){
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    vy -= 22 * dt;
+    root.position.z += 3.2 * dt;
+    root.position.y += vy * dt;
+    root.rotation.x += dt * 5;
+    root.rotation.z += dt * 3;
+    await frame();
+  }
+  makePuff(root.position.x, root.position.y, root.position.z, 1.2);
+  root.visible = false;
+  v.shadow.visible = false;
+  v.tag.visible = false;
+  v.spin = false;
+  v.moving = false;
+  v.fell = true;
+  root.rotation.set(0, 0, 0);
+  setHeroMode(a.rig, 'idle');
+  await sleep(500);
 }
 
 /* nobody found the house: a spotlight hops between everyone and picks a winner */
@@ -3767,6 +4179,8 @@ function showResult(winnersIn){
       $('#resSub').textContent = 'raced down the right path and reached the house first!';
     } else if (endKind === 'lucky'){
       $('#resSub').textContent = 'nobody found the house — won the lucky shuffle!';
+    } else if (endKind === 'fight'){
+      $('#resSub').textContent = 'nobody found the house — pushed everyone off and won the fight!';
     } else if (endKind === 'solo'){
       $('#resSub').textContent = 'nobody else found a plane — #1 flew home to Earth!';
     } else {
@@ -3785,7 +4199,7 @@ function showResult(winnersIn){
   $('#resRows').innerHTML = state.players.map((p) => {
     const win = winners.some((w) => w.id === p.id);
     const note = win
-      ? (endKind === 'house' ? '🏠 House' : endKind === 'lucky' ? '🍀 Lucky' : '🏆 Home')
+      ? (endKind === 'house' ? '🏠 House' : endKind === 'lucky' ? '🍀 Lucky' : endKind === 'fight' ? '💥 Fight' : '🏆 Home')
       : p.across
         ? 'Crossed'
         : `Step ${p.step}/${COLS}`;
@@ -3893,6 +4307,14 @@ function startGame(){
   state.players.forEach((p) => { p.cratePick = null; p.wayPick = null; p.rank = 0; });
   plane.group.visible = false;
   plane.group.scale.setScalar(1);
+  plane.group.rotation.set(0, 0, 0);
+  state.showHome = false;
+  state.showField = true;
+  state.runWay = null;
+  state.fight = null;
+  bridgeSide(true);
+  setMystery(0);
+  trail.live = false;
   earth.group.visible = false;
   earth.group.position.copy(EARTH_POS);
   earth.group.scale.setScalar(1);
@@ -4176,11 +4598,11 @@ function tick(){
   tiles.forEach((row) => row.forEach((t) => {
     if (t.fallen || !t.group.visible) return;
     const lit = t.col === liveRow;
-    const glow = t.reveal ? 0.16 + Math.sin(elapsed * 3 + t.col) * 0.06 : lit ? pulse * 0.6 + 0.3 : 0.2;
+    const glow = t.reveal ? 0.16 + Math.sin(elapsed * 3 + t.col) * 0.06 : lit ? pulse * 0.9 + 0.3 : 0.08;
     t.mat.emissiveIntensity = glow + (lit && t === hoverTile ? 0.6 : 0);
-    t.mat.emissive.copy(lit ? LANE_TOP_GLOW[t.lane] : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE : LANE_GLOW[t.lane]);
-    t.mat.color.copy(lit ? LANE_GLOW[t.lane] : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE_BASE : LANE_GLOW[t.lane]);
-    t.capMat.color.copy(lit ? LANE_TOP_GLOW[t.lane] : t.powerTint ? tintColor(t.powerTint, 0.72) : t.reveal ? COL_CAP_SAFE : LANE_TOP_GLOW[t.lane]);
+    t.mat.emissive.copy(lit ? COL_LIT : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE : LANE_GLOW[t.lane]);
+    t.mat.color.copy(lit ? COL_LIT : t.powerTint ? tintColor(t.powerTint) : t.reveal ? COL_SAFE_BASE : LANE_GLOW[t.lane]);
+    t.capMat.color.copy(lit ? COL_CAP_LIT : t.powerTint ? tintColor(t.powerTint, 0.72) : t.reveal ? COL_CAP_SAFE : LANE_TOP_GLOW[t.lane]);
     const want = lit && t === hoverTile ? 1.06 : 1;
     const s = t.group.scale.x + (want - t.group.scale.x) * Math.min(1, dt * 12);
     if (!t.reveal) t.group.scale.setScalar(s);
@@ -4252,9 +4674,12 @@ function tick(){
     }
   }
 
-  const bridgeView = state.phase === 'bridge' && state.camMode !== 'home';
+  const bridgeView = state.phase === 'bridge' && state.camMode !== 'home' && !state.finale;
   farWorld.visible = !bridgeView;
-  bridgeScenery.endIsle.visible = bridgeView;
+  bridgeScenery.endIsle.visible = bridgeView && !state.homeStage;
+  homeWorld.visible = !!state.showHome;
+  planeWorld.visible = state.showField !== false;
+  if (trail.live) trail.tick(dt);
   if (plane.group.visible) plane.prop.rotation.z += dt * 9;
   if (earth.group.visible) earth.globe.rotation.y += dt * 0.03;
 
@@ -4302,22 +4727,39 @@ const farIsland = slabGround(FIELD_W, FAR_DEPTH, FAR_FRONT - FAR_DEPTH / 2, '#86
 scene.add(farIsland);
 
 buildBridge(3);
+/* everything on the bridge side, so the house stage can show its own ground only */
+scene.children.forEach((o) => { if (!o.isLight && o !== skyDome && o !== sun.target && !drifters.includes(o) && o !== farIsland) o.userData.bridgeSide = true; });
 const farStart = new Set(scene.children);
+/* the house island: hidden until the plane brings the crew there */
 buildHome();
 buildWays();
 buildWaysLawn();
+const homeWorld = new THREE.Group();
+scene.children.filter((o) => !farStart.has(o)).forEach((o) => homeWorld.add(o));
+scene.add(homeWorld);
+/* the plane field: its pad, the boxes, and a sea of cloud behind it */
+const fieldStart = new Set(scene.children);
 buildPlanePad();
 buildCrates();
+buildFieldClouds();
+const planeWorld = new THREE.Group();
+scene.children.filter((o) => !fieldStart.has(o)).forEach((o) => planeWorld.add(o));
+planeWorld.add(farIsland);
+scene.add(planeWorld);
 const plane = buildPlane();
+plane.group.rotation.order = 'YXZ';
 const earth = buildEarth();
+const stars = buildStars();
+const trail = buildTrail();
 /* everything past the bridge's end island lives in one group, hidden while the
    bridge is played: the camera sees only the bridge, its island and the sky */
 const farWorld = new THREE.Group();
-scene.children.filter((o) => !farStart.has(o)).forEach((o) => farWorld.add(o));
-farWorld.add(farIsland);
+scene.children.filter((o) => !farStart.has(o) && !o.userData.bridgeSide).forEach((o) => farWorld.add(o));
 drifters.filter((d) => d.userData.spin != null).forEach((d) => farWorld.add(d));
 scene.add(farWorld);
+const sceneryStart = new Set(scene.children);
 const bridgeScenery = buildBridgeScenery();
+scene.children.forEach((o) => { if (!sceneryStart.has(o)) o.userData.bridgeSide = true; });
 
 loadNames();
 renderCounts();
