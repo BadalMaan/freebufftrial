@@ -69,7 +69,7 @@
     });
     const B = S.players.filter((p) => p.team === 'blue'), R = S.players.filter((p) => p.team === 'red');
     S.order = []; for (let i = 0; i < n; i++) S.order.push(B[i], R[i]);
-    S.arrows = []; S.fx = []; S.pops = []; S.turn = -1; S.aim = null; S.fly = null;
+    S.arrows = []; S.fx = []; S.pops = []; S.turn = -1; S.lastTeam = null; S.ptr = { blue: -1, red: -1 }; S.aim = null; S.fly = null;
     buildHud();
     $('setup').hidden = true; $('over').hidden = true; $('tb').hidden = $('tr').hidden = false;
     S.phase = 'aim';
@@ -79,9 +79,13 @@
   function nextTurn() {
     const alive = (t) => S.players.some((p) => p.team === t && !p.dead);
     if (!alive('blue') || !alive('red')) { S.phase = 'over'; setTimeout(() => showWin(alive('blue') ? 'blue' : 'red'), 900); updateHud(); return; }
-    let k = S.turn;
-    do { k = (k + 1) % S.order.length; } while (S.order[k].dead);
-    S.turn = k;
+    // always one Blue turn, then one Red turn; each team takes its own living players in turn
+    const team = !S.lastTeam || S.lastTeam === 'red' ? 'blue' : 'red';
+    const mates = S.players.filter((q) => q.team === team);
+    let k = S.ptr[team];
+    do { k = (k + 1) % mates.length; } while (mates[k].dead);
+    S.ptr[team] = k; S.lastTeam = team;
+    S.turn = S.order.indexOf(mates[k]);
     const p = me();
     // every arrow is gone once the next turn starts, hits included
     S.arrows = [];
