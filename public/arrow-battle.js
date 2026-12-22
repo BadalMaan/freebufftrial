@@ -52,6 +52,7 @@
     });
   }
   function startGame() {
+    $('heal').hidden = true; if (typeof closeAsk === 'function') closeAsk();
     const n = setup.n;
     S.players = [];
     ['blue', 'red'].forEach((team) => {
@@ -59,7 +60,7 @@
       for (let i = 0; i < n; i++) {
         const name = (setup[team][i] || '').trim() || (team === 'blue' ? 'Blue' : 'Red') + (i + 1);
         S.players.push({ team, i, name, cloth: TEAM[team].cloth[i], isl: isl[i], x: isl[i].x, y: isl[i].y, hp: 100, shown: 100,
-          face: team === 'blue' ? 1 : -1, aim: team === 'blue' ? -0.2 : Math.PI + 0.2, pull: 0, dead: false, fall: null, hurt: 0, sway: Math.random() * 6 });
+          shields: 0, shieldOn: false, face: team === 'blue' ? 1 : -1, aim: team === 'blue' ? -0.2 : Math.PI + 0.2, pull: 0, dead: false, fall: null, hurt: 0, sway: Math.random() * 6 });
       }
     });
     const B = S.players.filter((p) => p.team === 'blue'), R = S.players.filter((p) => p.team === 'red');
@@ -78,8 +79,10 @@
     do { k = (k + 1) % S.order.length; } while (S.order[k].dead);
     S.turn = k;
     const p = me();
-    // clear arrows left lying around; only those stuck in players stay
-    S.arrows = S.arrows.filter((a) => a.stuck && a.stuck.p && !a.stuck.p.dead);
+    // every arrow is gone once the next turn starts, hits included
+    S.arrows = [];
+    S.players.forEach((q) => { q.shieldOn = false; });
+    closeAsk();
     p.pull = 0; p.aim = p.team === 'blue' ? -0.2 : Math.PI + 0.2; p.face = p.team === 'blue' ? 1 : -1;
     S.aim = null; S.phase = 'aim';
     $('shoot').classList.remove('on');
@@ -105,7 +108,8 @@
       const box = $(t === 'blue' ? 'ib' : 'ir'); box.innerHTML = '';
       S.players.filter((p) => p.team === t).forEach((p) => {
         const d = document.createElement('div'); d.className = 'pl';
-        d.innerHTML = '<span></span><b></b>'; d.querySelector('b').textContent = p.name;
+        d.innerHTML = '<span></span><i class="sh" hidden>🛡️</i><b></b>'; d.querySelector('b').textContent = p.name;
+        d.addEventListener('click', () => askShield(p));
         box.appendChild(d); hudEls.set(p, d);
       });
     });
@@ -117,12 +121,17 @@
       d.querySelector('span').innerHTML = iconSvg(p);
       d.classList.toggle('now', p === me() && S.phase !== 'over');
       d.classList.toggle('dead', p.dead);
+      const sh = d.querySelector('.sh');
+      sh.hidden = !(p.shields > 0) || p.dead;
+      sh.textContent = p.shields > 1 ? '🛡️' + p.shields : '🛡️';
+      d.classList.toggle('canshield', p.shields > 0 && !p.dead && canShield(p));
+      d.classList.toggle('shielded', !!p.shieldOn);
     });
   }
 
   /* ── aiming: drag anywhere, the line shows direction and pull ── */
   let drag = null;
-  cv.addEventListener('pointerdown', (e) => { ac(); if (S.phase !== 'aim') return; drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointerdown', (e) => { ac(); if (S.phase !== 'aim' || asking) return; drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', (e) => {
     if (!drag || S.phase !== 'aim') return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y, L = Math.hypot(dx, dy);
@@ -173,10 +182,11 @@
       a.t += h;
       for (const p of S.players) {
         if (p === a.by) continue;
+        if (p.shieldOn && !p.dead && Math.hypot(x - p.x, y - (p.y - 55)) < 74) { a.x = x; a.y = y; return blocked(a, p); }
         const part = hitPart(p, x, y);
         if (part) { a.x = x; a.y = y; return hit(a, p, part); }
       }
-      for (const p of S.players) if (p !== a.by && inIsland(p.isl, x, y)) { a.x = x; a.y = y; a.stuck = { isl: true }; dust(x, y); sfx.thunk(); return endShot(); }
+      for (const p of S.players) if (p !== a.by && inIsland(p.isl, x, y)) { a.x = x; a.y = y; a.stuck = { isl: true }; dust(x, y); sfx.thunk(); return islandPrize(a); }
       if (y > groundY(x)) { a.x = x; a.y = groundY(x); a.stuck = { ground: true }; dust(a.x, a.y); sfx.thunk(); return endShot(); }
       a.x = x; a.y = y;
     }
@@ -200,6 +210,65 @@
     updateHud();
     endShot(p.dead ? 2.2 : 1.3);
   }
+  /* ── powers: an arrow in another player's island may win one ── */
+  function islandPrize(a) {
+    const p = a.by;
+    if (Math.random() >= 0.5) return endShot();          // nothing this time
+    const kind = Math.random() < 0.5 ? 'heal' : 'shield';
+    sparks(a.x, a.y, kind === 'heal' ? '#4ee37a' : '#5fd0ff', 24);
+    sfx.power();
+    if (kind === 'shield') {
+      p.shields = (p.shields || 0) + 1;
+      S.pops.push({ text: '🛡️ SHIELD', x: a.x, y: a.y - 50, t: 0, c: '#9be7ff' });
+      updateHud();
+      return endShot(1.6);
+    }
+    S.pops.push({ text: '💚 +15', x: a.x, y: a.y - 50, t: 0, c: '#7dffa0' });
+    const team = S.players.filter((q) => q.team === p.team && !q.dead);
+    if (team.length === 1) { heal(p); return endShot(1.6); }
+    // give it to yourself or to a teammate
+    S.phase = 'prize';
+    setTimeout(() => {
+      const box = $('healWho'); box.innerHTML = '';
+      team.forEach((q) => {
+        const b = document.createElement('button'); b.className = 'who'; b.style.setProperty('--c', q.cloth);
+        b.innerHTML = '<i></i><span></span>'; b.querySelector('span').textContent = q.name + ' · ' + Math.ceil(q.hp);
+        b.onclick = () => { $('heal').hidden = true; heal(q); endShot(1.2); };
+        box.appendChild(b);
+      });
+      $('heal').hidden = false;
+    }, 700);
+  }
+  function heal(q) {
+    q.hp = Math.min(100, q.hp + 15);
+    S.pops.push({ text: '💚 +15', x: q.x, y: q.y - 150, t: 0, c: '#7dffa0' });
+    sparks(q.x, q.y - 60, '#4ee37a', 18);
+    updateHud();
+  }
+  function blocked(a, p) {
+    a.gone = true;
+    p.shieldOn = false; p.shields = Math.max(0, p.shields || 0);
+    S.pops.push({ text: '🛡️ BLOCKED', x: p.x, y: p.y - 150, t: 0, c: '#9be7ff' });
+    sparks(a.x, a.y, '#9be7ff', 26);
+    sfx.block();
+    updateHud();
+    endShot(1.3);
+  }
+  // a stored shield can be used on a rival's turn, before they shoot
+  const canShield = (p) => S.phase === 'aim' && me() && me().team !== p.team && !p.shieldOn;
+  let asking = null;
+  function askShield(p) {
+    if (!(p.shields > 0) || p.dead || !canShield(p)) return;
+    asking = p; $('askName').textContent = p.name; $('ask').hidden = false;
+  }
+  function closeAsk() { asking = null; $('ask').hidden = true; }
+  $('askUse').onclick = () => {
+    const p = asking; closeAsk();
+    if (!p || !canShield(p) || !(p.shields > 0)) return;
+    p.shields--; p.shieldOn = true; sfx.block(); updateHud();
+  };
+  $('askSkip').onclick = closeAsk;
+
   function endShot(hold = 1.1) { S.phase = 'hold'; S.hold = hold; }
   function dust(x, y) { for (let i = 0; i < 12; i++) S.fx.push({ k: 'dust', x, y, vx: rand(-90, 90), vy: rand(-140, -20), t: 0, r: rand(4, 9) }); }
   function sparks(x, y, c, n) { for (let i = 0; i < n; i++) { const a = rand(0, Math.PI * 2), v = rand(80, 360); S.fx.push({ k: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t: 0, c }); } }
@@ -389,6 +458,14 @@
     ctx.fillStyle = '#fff'; ctx.translate(x1, y1); ctx.rotate(p.aim); ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -11); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
+  function drawShield(p) {
+    const x = p.x, y = p.y - 55, r = 72 + Math.sin(S.t * 4) * 2;
+    const g = ctx.createRadialGradient(x, y, r * 0.55, x, y, r);
+    g.addColorStop(0, 'rgba(120,220,255,0)'); g.addColorStop(0.8, 'rgba(120,220,255,.25)'); g.addColorStop(1, 'rgba(180,240,255,.7)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(220,250,255,.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, r - 10, -2.4 + S.t, -1.6 + S.t); ctx.stroke();
+  }
   function drawTag(p) {
     if (p.dead) return;
     const x = p.x, y = p.y - 132 + Math.sin(S.t * 3 + p.sway) * 2;
@@ -437,6 +514,7 @@
     S.players.forEach((p) => drawIsland(p.isl));
     S.arrows.forEach((a) => { if (a.stuck && !a.stuck.p && !a.gone) drawArrow(a); });
     S.players.forEach((p) => { if (p.y < WH + 300) drawArcher(p); });
+    S.players.forEach((p) => { if (p.shieldOn && !p.dead) drawShield(p); });
     S.arrows.forEach((a) => { if (!a.gone && (!a.stuck || a.stuck.p)) drawArrow(a); });
     S.players.forEach(drawTag);
     drawAimLine();
@@ -454,6 +532,8 @@
     thunk: () => { noise(0.12, 0.4, 700); tone(160, 70, 0.1, 'square', 0.05); },
     hit: (head) => { tone(head ? 900 : 500, 150, 0.25, 'square', 0.08); noise(0.15, 0.35, 1600); if (head) tone(1320, 1320, 0.15, 'triangle', 0.08, 0.08); },
     turn: () => tone(520, 780, 0.15, 'sine', 0.06),
+    power: () => [660, 990, 1320].forEach((f, i) => tone(f, f, 0.14, 'triangle', 0.09, i * 0.08)),
+    block: () => { tone(1400, 700, 0.25, 'sine', 0.09); noise(0.15, 0.2, 4000); },
     win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.22, 'triangle', 0.1, i * 0.12)),
   };
 
@@ -473,5 +553,5 @@
 
   paintLayers(); paintWorld(); renderSetup();
   requestAnimationFrame(loop);
-  window.__arrow = { S, shootAt: (ang, pull) => { const p = me(); p.aim = ang; p.pull = pull; p.face = Math.cos(ang) >= 0 ? 1 : -1; S.aim = true; shoot(); } };
+  window.__arrow = { S, islandHit: () => { const p = me(), t = S.players.find((q) => q.team !== p.team); const a = { x: t.isl.x, y: t.isl.y + 30, vx: 0, vy: 0, by: p, stuck: { isl: true }, ang: 0, t: 0, trail: [] }; S.arrows.push(a); S.fly = a; S.phase = 'fly'; islandPrize(a); }, shootAt: (ang, pull) => { const p = me(); p.aim = ang; p.pull = pull; p.face = Math.cos(ang) >= 0 ? 1 : -1; S.aim = true; shoot(); } };
 })();

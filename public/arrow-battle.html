@@ -24,12 +24,26 @@
   .blue .tname { background: linear-gradient(180deg, #3f6fe0, #1f3f9e); border-radius: 6px 22px 22px 6px; }
   .red .tname { background: linear-gradient(180deg, #c02a3e, #7c1426); border-radius: 22px 6px 6px 22px; }
   .icons { display: flex; gap: 8px; padding: 0 4px; }
-  .pl { width: 64px; display: flex; flex-direction: column; align-items: center; gap: 1px; transition: opacity .3s, transform .3s; }
+  .pl { position: relative; pointer-events: auto; cursor: pointer; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 1px; transition: opacity .3s, transform .3s; }
   .pl svg { width: 56px; height: 56px; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
   .pl b { color: #fff; font-size: 13px; font-weight: 800; line-height: 1.1; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.7), 0 0 6px rgba(0,0,0,.4); }
   .pl.now { transform: scale(1.12); }
   .pl.now svg { filter: drop-shadow(0 0 8px #fff) drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
   .pl.dead { opacity: .45; filter: grayscale(1); }
+  .pl .sh { position: absolute; top: -4px; right: -2px; font-style: normal; font-size: 13px; font-weight: 800; color: #fff; line-height: 1; padding: 4px 5px 2px; border-radius: 12px; background: #1e9be0; box-shadow: 0 0 0 2px #fff, 0 3px 6px rgba(0,0,0,.4); }
+  .pl.canshield .sh { animation: shp 1s ease-in-out infinite; }
+  @keyframes shp { 50% { transform: scale(1.25); box-shadow: 0 0 0 2px #fff, 0 0 14px #5fd0ff; } }
+  .pl.shielded svg { filter: drop-shadow(0 0 10px #7fe0ff) drop-shadow(0 0 4px #fff); }
+  .pop { position: fixed; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center; background: rgba(20,30,70,.25); }
+  .pop .box { min-width: 260px; padding: 18px 20px 16px; border-radius: 24px; background: #fff; text-align: center; box-shadow: 0 20px 50px -15px rgba(0,0,0,.6); }
+  .pop h4 { font-size: 26px; font-weight: 800; line-height: 1.1; margin-bottom: 12px; color: #1c1a2e; }
+  .pop .row { display: flex; flex-direction: column; gap: 8px; }
+  .pop .who { display: flex; align-items: center; gap: 8px; padding: 8px 14px 6px; border-radius: 16px; font-size: 19px; font-weight: 800; background: #f2fff5; box-shadow: inset 0 0 0 3px var(--c); }
+  .pop .who i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); }
+  .pop .two { display: flex; gap: 10px; justify-content: center; }
+  .pop .two button { padding: 10px 26px 6px; border-radius: 16px; font-size: 21px; font-weight: 800; }
+  #askUse { color: #fff; background: linear-gradient(150deg, #36b6ff, #1468d8); box-shadow: 0 4px 0 #0d4a9e; }
+  #askSkip { color: #4b3f8a; background: #f0eefb; }
   #back { position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 5; width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.7); font-size: 20px; font-weight: 800; color: #2a2550; }
 
   #shoot { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 5; transform: translateX(-50%) scale(.7); opacity: 0; pointer-events: none;
@@ -67,6 +81,8 @@
 <div class="team red" id="tr" hidden><div class="tname">Team Red</div><div class="icons" id="ir"></div></div>
 <button id="shoot" aria-label="Shoot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3c6 2 12 8 16 16"/><path d="M3 21L20 4"/><path d="M15 4h5v5"/><path d="M3 21l1-4 3 3z" fill="#fff"/></svg>SHOOT</button>
 
+<div class="pop" id="heal" hidden><div class="box"><h4>💚 +15 health for…</h4><div class="row" id="healWho"></div></div></div>
+<div class="pop" id="ask" hidden><div class="box"><h4>🛡️ <span id="askName"></span><br>use shield?</h4><div class="two"><button id="askUse">USE</button><button id="askSkip">SKIP</button></div></div></div>
 <div class="screen" id="setup">
   <button class="sback" id="sback" aria-label="Back">←</button>
   <div class="card">
