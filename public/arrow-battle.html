@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#4daef0">
+<title>Arrow Battle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; overflow: hidden; background: #8fd0f7; touch-action: none; }
+  body { font-family: "Baloo 2", system-ui, sans-serif; color: #1c1a2e; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  button { font-family: inherit; border: 0; cursor: pointer; background: none; color: inherit; }
+  canvas#cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* the top: each team's name, and under it its players: a ring that shows their power, and their name */
+  .team { position: fixed; top: max(8px, env(safe-area-inset-top)); z-index: 5; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  .team.blue { left: 10px; align-items: flex-start; }
+  .team.red { right: 10px; align-items: flex-end; }
+  .tname { color: #fff; font-weight: 800; font-size: 19px; line-height: 1; padding: 8px 26px 5px; border-radius: 14px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25), 0 6px 14px -8px rgba(0,0,0,.6); }
+  .blue .tname { background: linear-gradient(180deg, #3f6fe0, #1f3f9e); border-radius: 6px 22px 22px 6px; }
+  .red .tname { background: linear-gradient(180deg, #c02a3e, #7c1426); border-radius: 22px 6px 6px 22px; }
+  .icons { display: flex; gap: 8px; padding: 0 4px; }
+  .pl { width: 64px; display: flex; flex-direction: column; align-items: center; gap: 1px; transition: opacity .3s, transform .3s; }
+  .pl svg { width: 56px; height: 56px; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+  .pl b { color: #fff; font-size: 13px; font-weight: 800; line-height: 1.1; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.7), 0 0 6px rgba(0,0,0,.4); }
+  .pl.now { transform: scale(1.12); }
+  .pl.now svg { filter: drop-shadow(0 0 8px #fff) drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+  .pl.dead { opacity: .45; filter: grayscale(1); }
+  #back { position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 5; width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.7); font-size: 20px; font-weight: 800; color: #2a2550; }
+
+  #shoot { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 5; transform: translateX(-50%) scale(.7); opacity: 0; pointer-events: none;
+    display: flex; align-items: center; gap: 10px; padding: 10px 34px 6px; border-radius: 20px; background: #1d1b2e; color: #fff; font-size: 30px; font-weight: 800; font-style: italic; letter-spacing: .02em;
+    box-shadow: 0 0 0 4px #f5b400, 0 10px 24px -8px rgba(0,0,0,.7); transition: transform .2s cubic-bezier(.3,1.6,.5,1), opacity .2s; }
+  #shoot.on { transform: translateX(-50%) scale(1); opacity: 1; pointer-events: auto; }
+  #shoot:active { transform: translateX(-50%) translateY(3px) scale(.97); }
+  #shoot svg { width: 34px; height: 34px; margin-top: -4px; }
+
+  .screen { position: fixed; inset: 0; z-index: 20; display: flex; overflow: auto; padding: 16px; background: rgba(40, 30, 80, .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .card { margin: auto; width: min(640px, 100%); padding: 22px; border-radius: 30px; background: #fbfaff; text-align: center; box-shadow: 0 0 0 8px rgba(255,255,255,.45), 0 40px 80px -30px rgba(30,20,70,.8); }
+  .logo { font-size: clamp(38px, 7vh, 56px); font-weight: 800; line-height: 1; background: linear-gradient(90deg, #2f6fe0, #8a4dd8 50%, #d62f4a); -webkit-background-clip: text; background-clip: text; color: transparent; margin: 4px 0 16px; }
+  .modes { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
+  .modes button { padding: 10px 20px 6px; border-radius: 18px; font-size: 24px; font-weight: 800; color: #4b3f8a; background: #fff; box-shadow: inset 0 0 0 2.5px #e2dcf5; }
+  .modes button.on { color: #fff; background: linear-gradient(150deg, #7a5cf0, #4a2fc0); box-shadow: 0 5px 0 #2e1b85; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .side { display: flex; flex-direction: column; gap: 8px; }
+  .side h3 { color: #fff; font-size: 18px; padding: 6px 0 3px; border-radius: 12px; }
+  .side.b h3 { background: #2f5fd0; } .side.r h3 { background: #b8243a; }
+  .nm { display: flex; align-items: center; gap: 6px; padding: 5px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 2.5px var(--c); }
+  .nm i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #1c1a2e; box-shadow: inset 0 -9px 0 -4px var(--c), inset 0 9px 0 -4px #1c1a2e; position: relative; }
+  .nm i::after { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 6px; background: var(--c); }
+  .nm input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: 800 16px "Baloo 2", sans-serif; color: #1c1a2e; }
+  .go { font-size: 26px; font-weight: 800; color: #fff; padding: 12px 54px 8px; border-radius: 22px; background: linear-gradient(150deg, #f5b400, #e0700a); box-shadow: 0 6px 0 #a34c06, 0 18px 30px -12px rgba(224, 112, 10, .8); }
+  .go:active { transform: translateY(4px); box-shadow: 0 2px 0 #a34c06; }
+  .go.alt { background: #fff; color: #4b3f8a; box-shadow: inset 0 0 0 3px #e2dcf5; padding: 10px 30px 6px; font-size: 20px; margin-left: 8px; }
+  .win { font-size: 46px; font-weight: 800; line-height: 1.05; margin: 6px 0 4px; }
+  .wnames { font-size: 20px; font-weight: 700; color: #5a547a; margin-bottom: 18px; }
+  .sback { position: absolute; left: 14px; top: 14px; width: 42px; height: 42px; border-radius: 14px; background: rgba(255,255,255,.85); font-size: 22px; font-weight: 800; color: #2a2550; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="team blue" id="tb" hidden><div class="tname">Team Blue</div><div class="icons" id="ib"></div></div>
+<div class="team red" id="tr" hidden><div class="tname">Team Red</div><div class="icons" id="ir"></div></div>
+<button id="shoot" aria-label="Shoot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3c6 2 12 8 16 16"/><path d="M3 21L20 4"/><path d="M15 4h5v5"/><path d="M3 21l1-4 3 3z" fill="#fff"/></svg>SHOOT</button>
+
+<div class="screen" id="setup">
+  <button class="sback" id="sback" aria-label="Back">←</button>
+  <div class="card">
+    <div class="logo">ARROW BATTLE</div>
+    <div class="modes" id="modes"></div>
+    <div class="sides">
+      <div class="side b"><h3>Team Blue</h3><div id="nb"></div></div>
+      <div class="side r"><h3>Team Red</h3><div id="nr"></div></div>
+    </div>
+    <button class="go" id="start">▶ PLAY</button>
+  </div>
+</div>
+<div class="screen" id="over" hidden>
+  <div class="card">
+    <div class="win" id="wteam"></div>
+    <div class="wnames" id="wnames"></div>
+    <button class="go" id="again">🔁 AGAIN</button><button class="go alt" id="menu">MENU</button>
+  </div>
+</div>
+
+<script src="arrow-battle.js"></script>
+<script src="/fullscreen.js"></script>
+</body>
+</html>
