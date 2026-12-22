@@ -78,6 +78,8 @@
     do { k = (k + 1) % S.order.length; } while (S.order[k].dead);
     S.turn = k;
     const p = me();
+    // clear arrows left lying around; only those stuck in players stay
+    S.arrows = S.arrows.filter((a) => a.stuck && a.stuck.p && !a.stuck.p.dead);
     p.pull = 0; p.aim = p.team === 'blue' ? -0.2 : Math.PI + 0.2; p.face = p.team === 'blue' ? 1 : -1;
     S.aim = null; S.phase = 'aim';
     $('shoot').classList.remove('on');
@@ -126,7 +128,8 @@
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y, L = Math.hypot(dx, dy);
     if (L < 10) return;
     const p = me();
-    p.aim = Math.atan2(dy, dx); p.face = dx >= 0 ? 1 : -1;
+    // pull back like a bow: the arrow flies the opposite way to the drag
+    p.aim = Math.atan2(-dy, -dx); p.face = -dx >= 0 ? 1 : -1;
     p.pull = clamp(L / Math.min(260, innerWidth * 0.32), 0.08, 1);
     S.aim = true;
     $('shoot').classList.add('on');
@@ -169,11 +172,11 @@
       const x = a.x + a.vx * h, y = a.y + a.vy * h;
       a.t += h;
       for (const p of S.players) {
-        if (p === a.by && a.t < 0.15) continue;
+        if (p === a.by) continue;
         const part = hitPart(p, x, y);
         if (part) { a.x = x; a.y = y; return hit(a, p, part); }
       }
-      for (const p of S.players) if (inIsland(p.isl, x, y)) { a.x = x; a.y = y; a.stuck = { isl: true }; dust(x, y); sfx.thunk(); return endShot(); }
+      for (const p of S.players) if (p !== a.by && inIsland(p.isl, x, y)) { a.x = x; a.y = y; a.stuck = { isl: true }; dust(x, y); sfx.thunk(); return endShot(); }
       if (y > groundY(x)) { a.x = x; a.y = groundY(x); a.stuck = { ground: true }; dust(a.x, a.y); sfx.thunk(); return endShot(); }
       a.x = x; a.y = y;
     }
