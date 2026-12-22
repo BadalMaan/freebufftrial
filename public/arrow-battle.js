@@ -45,11 +45,15 @@
   function islandsFor(n, side) {
     // spread over this team's half of the sky, each one at its own height
     const x0 = side === 'blue' ? 330 : WW - 330 - 1250, span = 1250, w = span / n;
-    const heights = [rand(330, 520), rand(560, 760), rand(800, 960)].sort(() => Math.random() - 0.5);
-    return Array.from({ length: n }, (_, i) => {
+    // the one furthest back stands highest and the one nearest the middle lowest,
+    // so nobody stands in a teammate's way
+    const heights = n === 3 ? [rand(330, 410), rand(580, 650), rand(830, 900)] : [rand(380, 470), rand(780, 870)];
+    const isl = Array.from({ length: n }, (_, i) => {
       const x = x0 + w * i + rand(140, Math.max(160, w - 140));
-      return { x, y: n === 1 ? rand(520, 820) : heights[i], w: rand(190, 240), d: rand(120, 170), seed: Math.random() * 100 };
+      return { x, y: rand(520, 820), w: rand(190, 240), d: rand(120, 170), seed: Math.random() * 100 };
     });
+    if (n > 1) isl.slice().sort((a, b) => Math.abs(b.x - WW / 2) - Math.abs(a.x - WW / 2)).forEach((q, k) => { q.y = heights[k]; });
+    return isl;
   }
   function startGame() {
     $('heal').hidden = true; if (typeof closeAsk === 'function') closeAsk();
@@ -181,12 +185,12 @@
       const x = a.x + a.vx * h, y = a.y + a.vy * h;
       a.t += h;
       for (const p of S.players) {
-        if (p === a.by) continue;
+        if (p.team === a.by.team) continue;   // no hitting your own team
         if (p.shieldOn && !p.dead && Math.hypot(x - p.x, y - (p.y - 55)) < 74) { a.x = x; a.y = y; return blocked(a, p); }
         const part = hitPart(p, x, y);
         if (part) { a.x = x; a.y = y; return hit(a, p, part); }
       }
-      for (const p of S.players) if (p !== a.by && inIsland(p.isl, x, y)) { a.x = x; a.y = y; a.stuck = { isl: true }; dust(x, y); sfx.thunk(); return islandPrize(a); }
+      for (const p of S.players) if (p.team !== a.by.team && inIsland(p.isl, x, y)) { a.x = x; a.y = y; a.stuck = { isl: true }; dust(x, y); sfx.thunk(); return islandPrize(a); }
       if (y > groundY(x)) { a.x = x; a.y = groundY(x); a.stuck = { ground: true }; dust(a.x, a.y); sfx.thunk(); return endShot(); }
       a.x = x; a.y = y;
     }
