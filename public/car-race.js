@@ -47,7 +47,7 @@ const NG_MAX = 9;
 let NG = 7;              // levels (gates) before the finish: Easy 9, Hard 7
 const GAP = 150;         // a long run of open road between levels
 const X0 = 40;           // first gate
-// Easy: 3 doors (1 trap), 9 levels. Hard: 4 doors (2 traps), 7 levels. Set before a world is built.
+// Easy: 3 doors (2 traps), 9 levels. Hard: 4 doors (3 traps), 7 levels. Set before a world is built.
 // a wide road: 22 across, lanes between the white edge lines at ±9.6
 const ROAD_W = 22, RH = ROAD_W / 2, EDGE = 9.6;
 let LANES = 4, LANE = 2 * EDGE / 4;
@@ -745,7 +745,7 @@ function buildWorld(mapIndex) {
   const map = MAPS[mapIndex];
   const r = rng(1234 + mapIndex * 77);
   MAP_BUILD[map.id](world, r);
-  world.add(buildRoad({ road: '#262a33' }));
+  world.add(buildRoad(map.id === 'desert' ? { road: '#6b6a6a' } : map.id === 'snow' ? { road: '#858c97' } : {}));
   world.add(buildGates());
   world.add(buildPodium());
   const hemi = new THREE.HemisphereLight('#ffffff', map.id === 'jungle' ? '#5d9e4f' : '#d8c8a8', 1.2);
@@ -1843,8 +1843,9 @@ function goFull() {
    it runs: one safe door per level (e.g. 1 3 2 1 4 2 3), and a fixed trap behind
    each of the other doors. It is never shown; a new race rolls a new one. */
 function makePlan() {
-  const nBad = LANES === 3 ? 1 : 2;
-  const bad = Array.from({ length: NG }, () => shuffle([...Array(LANES).keys()]).slice(0, nBad));
+  // hard: only ONE door is safe on every level, and its place jumps about (e.g. 1 3 2 2 2 3 2)
+  const safe = Array.from({ length: NG }, () => Math.floor(rand() * LANES));
+  const bad = safe.map((k) => [...Array(LANES).keys()].filter((l) => l !== k));
   const traps = bad.map(() => [...Array(LANES).keys()].map(() => OB_TYPES[Math.floor(rand() * OB_TYPES.length)]));
   return { bad, traps };
 }
