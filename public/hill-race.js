@@ -30,12 +30,10 @@
     bomb: { label: 'BOMB!', color: '#ff6a00', dark: '#b84a00', steps: 0, other: true },
     shock: { label: 'SHOCK!', color: '#8a52e6', dark: '#5f32b3', steps: 0, other: true },
   };
-  // every stack of three holds exactly one BOOST or FUEL (never both), plus two of the rest
+  // every box: 45 % FUEL, 20 % BOOST, 35 % a power (hit back, bomb or shock)
   const REST = ['hit', 'bomb', 'shock'];
-  const planSet = () => {
-    const good = Math.random() < 0.5 ? 'boost' : 'fuel';
-    return shuffle([good, ...shuffle(REST).slice(0, 2)]);
-  };
+  const pickItem = () => { const r = Math.random(); return r < 0.45 ? 'fuel' : r < 0.65 ? 'boost' : REST[Math.floor(Math.random() * 3)]; };
+  const planSet = () => [pickItem(), pickItem(), pickItem()];
 
   /* ── the road ─────────────────────────────────────────────────── */
   const N = 10;               // stops: 0 m … 1000 m
@@ -726,12 +724,23 @@
       const q = await pickTarget(p, kind, !fromBag);
       if (id !== gameId) return;
       if (!q) {
-        // saved in the bag for a later turn
+        // saved in the bag for a later turn, and the saver moves forward 50 m too
         boxes = null; phase = 'move';
         p.bag[kind]++; renderPills();
         sfx.fuel();
         popText(kind === 'bomb' ? '🎒 BOMB SAVED' : '🎒 SHOCK SAVED', c.x, Y(c.x) - 230, it.color);
-        await wait(1300); if (id !== gameId) return;
+        await wait(900); if (id !== gameId) return;
+        const before = p.step;
+        p.step = Math.min(N, p.step + 0.5);
+        p.arrive = ++arriveN;
+        popText(`+${Math.round((p.step - before) * 100)} m`, c.x, Y(c.x) - 230, it.color);
+        sfx.fuel(); c.vmax = 720; c.acc = 950;
+        layout();
+        await until(() => settled(c), 12000);
+        c.vmax = 640; c.acc = 900;
+        if (id !== gameId) return;
+        if (p.step >= N) return finish(p);
+        await wait(250);
         return nextTurn();
       }
       boxes = null; phase = 'strike';

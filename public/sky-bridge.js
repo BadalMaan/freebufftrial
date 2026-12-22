@@ -97,7 +97,7 @@ let LANE_X = [-LANE_STEP, 0, LANE_STEP];
 const HOME_Z = -126, HOME_R = 11.5;   /* the house stage sits far out in the sky, well behind the plane field */
 /* the two big fields: the plane field after the bridge and the house field */
 const FIELD_W = 150;
-const FAR_FRONT = -27.8, FAR_DEPTH = 36;
+const FAR_FRONT = -27.8, FAR_DEPTH = 56;
 /* the house stage is two fields with open sky between them: the gate field in
    front, and the house field behind it. Three stone paths cross the gap, but
    only one really reaches the far side — the other two break off mid-air. */
@@ -1605,15 +1605,17 @@ function updateCamera(dt, elapsed){
     /* the camera runs beside one path: just its runners, the path ahead and the drop */
     const w = state.runWay;
     const wx = w.group.position.x;
-    const live = w.pickers.filter((q) => q.rig.root.visible);
+    const one = state.runOne && state.runOne.rig.root.visible ? [state.runOne] : null;
+    const live = one || w.pickers.filter((q) => q.rig.root.visible);
     let z = WAYS_Z + 2, y = 0;
     if (live.length){
       z = Math.min(...live.map((q) => q.rig.root.position.z));
       y = Math.min(...live.map((q) => q.rig.root.position.y));
     }
-    const side = w.index === 0 ? -1 : 1;
-    camLook.set(wx, Math.max(-5, y * 0.75) + 0.9, z - 4.5);
-    camOffset.set(side * 5.0 + wx * 0.15, 6.6, 8.6);
+    const side = state.runSide || (w.index === 0 ? -1 : 1);
+    const rx = one ? one[0].rig.root.position.x : wx;
+    camLook.set(rx, Math.max(-5, y * 0.75) + 0.9, z - 4.5);
+    camOffset.set(one ? side * 2.2 : side * 5.0 + wx * 0.15, one ? 7.2 : 6.6, one ? 7.0 : 8.6);
   } else if (state.camMode === 'fight' && state.fight){
     /* from the side of the ring, so the edge and the drop are in view */
     const f = state.fight;
@@ -3288,7 +3290,7 @@ async function flyVillage(from){
     new THREE.Vector3(-52, 36, -178)
   ]);
   revealEarth();
-  await flyAlong(climb, 4300, {
+  await flyAlong(climb, 3000, {
     ease: (k) => k * k * (3 - 2 * k) * 0.6 + k * 0.4,
     onK: (k) => {
       if (k > 0.5 && state.showField !== false){ state.showField = false; bridgeSide(false); }
@@ -3308,11 +3310,11 @@ async function flyVillage(from){
   const pts = [start];
   for (let k = 1; k <= 26; k++) pts.push(ring((k / 26) * Math.PI * 2.15, R + Math.sin(k / 26 * Math.PI) * 4));
   const orbit = new THREE.CatmullRomCurve3(pts);
-  await flyAlong(orbit, 6200, {
+  await flyAlong(orbit, 2500, {
     ease: (k) => k,
     cam: (k, at, dir) => {
       const out = at.clone().sub(EARTH_POS).normalize();
-      return { pos: at.clone().addScaledVector(dir, -17).addScaledVector(out, 11), look: at.clone().lerp(EARTH_POS, 0.1), lerp: 0.09, lookLerp: 0.14 };
+      return { pos: at.clone().addScaledVector(dir, -17).addScaledVector(out, 11), look: at.clone().lerp(EARTH_POS, 0.1), lerp: 0.22, lookLerp: 0.3 };
     }
   });
 
@@ -3335,7 +3337,7 @@ async function flyVillage(from){
     new THREE.Vector3(0, 2, land.z + 6),
     land.clone()
   ]);
-  await flyAlong(down, 5600, {
+  await flyAlong(down, 3900, {
     onK: (k) => {
       setMystery(1 - k * 1.8);
       if (k > 0.45){ earth.group.visible = false; trail.live = false; }
@@ -3782,12 +3784,19 @@ async function raceStage(){
   for (const w of ways.filter((q) => q.pickers.length)){
     state.runWay = w;
     state.camMode = 'runway';
-    state.follow = w.pickers[0];
-    const who = w.pickers.map((q) => q.name).join(' & ');
-    banner(`${who} — the ${['plank', 'stone', 'crystal'][w.index]} path!`, 'info', 1500);
-    await sleep(900);
-    await Promise.all(w.pickers.map((p) => runPath(p, w, race)));
-    if (race.house){ await race.house; race.house = null; }
+    /* one runner at a time, each with their own camera angle */
+    for (let r = 0; r < w.pickers.length; r++){
+      const p = w.pickers[r];
+      state.follow = p;
+      state.runOne = p;
+      state.runSide = (r % 2 ? 1 : -1) * (w.index === 0 ? 1 : -1);
+      banner(`${p.name} — the ${['plank', 'stone', 'crystal'][w.index]} path!`, 'info', 1500);
+      await sleep(850);
+      await runPath(p, w, race);
+      if (race.house){ await race.house; race.house = null; }
+      await sleep(450);
+    }
+    state.runOne = null; state.runSide = 0;
     if (w !== win){
       mistAway(w);
       rainCloud(w.group.position.x, 4.2, WAYS_Z + w.slabs[PATH_BREAK - 1].z);
@@ -4266,7 +4275,11 @@ function startGame(){
   const lanes = 3;
   state.lanes = lanes;
   buildBridge(lanes);
-  state.players.forEach((p) => { p.deck = makeDeck(lanes, state.difficulty); });
+  // ONE bridge for everyone, fixed before the game starts: the same safe tile in every row
+  // for all players (e.g. 1 3 2 2 2 3 2), and a tile that breaks stays broken for the rest
+  const bridge = makeDeck(lanes, state.difficulty);
+  state.bridgePattern = bridge.safe.map((r) => r[0]);
+  state.players.forEach((p) => { const own = makeDeck(lanes, state.difficulty); own.safe = bridge.safe; own.broken = bridge.broken; p.deck = own; });
 
   state.players.forEach((p, i) => {
     const spot = waitSpot(i, state.players.length);
@@ -4310,7 +4323,7 @@ function startGame(){
   plane.group.rotation.set(0, 0, 0);
   state.showHome = false;
   state.showField = true;
-  state.runWay = null;
+  state.runWay = null; state.runOne = null; state.runSide = 0;
   state.fight = null;
   bridgeSide(true);
   setMystery(0);
