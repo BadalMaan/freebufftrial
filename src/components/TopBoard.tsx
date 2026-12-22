@@ -73,13 +73,15 @@ function RaceLines({ rows }: { rows: RankedRow[] }) {
   )
 }
 
-export default function TopBoard({ version, note }: { version: number; note?: string }) {
-  const [range, setRange] = useState<Range>('all')
-  const rows = useMemo(() => rankedBoard(range, 10).filter(row => row.points > 0), [range, version])
+export default function TopBoard({ version, note, klassId }: { version: number; note?: string; klassId?: string }) {
+  // a class board shows today, this week and this month; the global board also all time
+  const ranges = klassId ? RANGES.filter(r => r.id !== 'all') : RANGES
+  const [range, setRange] = useState<Range>(klassId ? 'today' : 'all')
+  const rows = useMemo(() => rankedBoard(range, 10, klassId).filter(row => row.points > 0), [range, version, klassId])
   return (
     <div className="tb">
       <div className="tb-ranges" role="tablist" aria-label="Time range">
-        {RANGES.map(r => (
+        {ranges.map(r => (
           <button key={r.id} role="tab" aria-selected={range === r.id} className={range === r.id ? 'is-on' : ''} onClick={() => setRange(r.id)}>
             {r.label}
           </button>

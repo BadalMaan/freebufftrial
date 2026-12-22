@@ -2813,3 +2813,8 @@ img {
   margin-left: auto;
   align-items: center;
 }
+
+/* per class: the open board, then the password button under it */
+.gp-pass-row { display: flex; justify-content: center; margin: 18px 0 6px; }
+.gp-pass-row button { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 999px; border: 0; cursor: pointer; font: inherit; font-weight: 800; color: #fff; background: linear-gradient(150deg, #7b5cff, #4b32d6); box-shadow: 0 6px 16px -6px rgba(75, 50, 214, .55); }
+.gp-pass-row button:hover { filter: brightness(1.07); }

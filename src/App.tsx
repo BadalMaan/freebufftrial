@@ -1070,11 +1070,7 @@ export default function App() {
               <button className="gp-teacher-exit" onClick={() => setTeacherClass(null)}>
                 <Lock size={15} /> Exit teacher mode
               </button>
-            ) : (
-              <span className="gp-lock-chip">
-                <Lock size={14} /> Teacher only
-              </span>
-            ))}
+            ) : null)}
         </div>
         {boardTab === 'class' && !!classList.length && (
           <div className="gp-class-chips">
@@ -1084,7 +1080,7 @@ export default function App() {
                 className={activeClassData?.id === item.id ? 'is-on' : ''}
                 onClick={() => {
                   setActiveClass(item.id)
-                  if (teacherClass !== item.id) openTeacher(item.id)
+                  if (teacherClass !== item.id) setTeacherClass(null)
                 }}
               >
                 {item.name}
@@ -1107,24 +1103,24 @@ export default function App() {
                 <Plus size={16} /> Create class
               </button>
             </div>
-          ) : inTeacher && activeClassData ? (
-            <TeacherPanel
-              key={activeClassData.id}
-              klass={activeClassData}
-              onChange={refreshClasses}
-              onClassGone={handleClassGone}
-            />
           ) : (
-            <div className="gp-locked">
-              <span className="gp-locked-icon">
-                <Lock size={24} />
-              </span>
-              <b>{activeClassData?.name}</b>
-              <p>Class scores are for teachers. Enter the passcode to open this class and give points.</p>
-              <button onClick={() => openTeacher(activeClassData?.id)}>
-                <KeyRound size={16} /> Enter passcode
-              </button>
-            </div>
+            <>
+              <TopBoard key={activeClassData?.id} version={boardVersion} klassId={activeClassData?.id} />
+              {inTeacher && activeClassData ? (
+                <TeacherPanel
+                  key={activeClassData.id}
+                  klass={activeClassData}
+                  onChange={refreshClasses}
+                  onClassGone={handleClassGone}
+                />
+              ) : (
+                <div className="gp-pass-row">
+                  <button onClick={() => openTeacher(activeClassData?.id)}>
+                    <KeyRound size={16} /> Enter password
+                  </button>
+                </div>
+              )}
+            </>
           )
         ) : (
           <TopBoard version={boardVersion} note={boardNote()} />
