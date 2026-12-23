@@ -525,7 +525,7 @@
     S.players.forEach((p) => { if (p.shieldOn && !p.dead) drawShield(p); });
     S.arrows.forEach((a) => { if (!a.gone && (!a.stuck || a.stuck.p)) drawArrow(a); });
     S.players.forEach(drawTag);
-    drawAimLine();
+    // no aim line: players guess the angle from the bow alone
     drawFx(dt);
     ctx.restore();
   }
