@@ -251,13 +251,14 @@ function buildIsland(team) {
   palm(-15.6, c - s * 3, 0.25, g); palm(15.4, c - s * 4.5, -0.3, g);
 
   // the sniper deck at the back, raised above the walls
-  const dz = c - s * 8.6;
+  const dz = c - s * 8.6, deckFrom = g.children.length;
   addMesh(boxGeo(10, 0.3, 2.8, 2, 2), M.plank, 0, DECK_Y - 0.15, dz, 'solid', g);
   for (const lx of [-4.7, 4.7]) for (const lz of [-1.2, 1.2]) addMesh(new THREE.CylinderGeometry(0.13, 0.13, DECK_Y, 8), M.plank, lx, DECK_Y / 2 - 0.3, dz + lz, 'solid', g);
   addMesh(new THREE.BoxGeometry(10, 0.12, 0.12), M.plank, 0, DECK_Y + 0.75, dz + s * 1.35, 'solid', g);
   for (let i = 0; i < 6; i++) addMesh(new THREE.BoxGeometry(0.1, 0.75, 0.1), M.plank, -4.8 + i * 1.92, DECK_Y + 0.37, dz + s * 1.35, 'solid', g);
 
-  ISL[team] = { c, s, zf, dz, group: g, spawn: new THREE.Vector3(0, 0, c - s * 6.2) };
+  const deck = g.children.slice(deckFrom);
+  ISL[team] = { deck, c, s, zf, dz, group: g, spawn: new THREE.Vector3(0, 0, c - s * 6.2) };
 }
 buildIsland('blue'); buildIsland('red');
 
@@ -298,7 +299,8 @@ function makeSoldier(pl) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root.add(shadow);
   root.traverse((o) => { if (o.isMesh && o !== shadow) o.userData.pl = pl; });
-  return { root, body, head, legL, legR, armL, armR, gun, tip, mode: 'idle', t: rand(0, 5), path: null, yawT: null, aim: 0, fall: 0 };
+  head.traverse((o) => { if (o.isMesh) o.userData.part = 'head'; });
+  return { root, body, head, legL, legR, armL, armR, gun, tip, mode: 'idle', t: rand(0, 5), path: null, yawT: null, aim: 0, fall: 0, sit: false, sitK: 0, hitT: 1 };
 }
 function stepRig(r, dt) {
   r.t += dt;
@@ -311,8 +313,13 @@ function stepRig(r, dt) {
   }
   if (r.yawT != null) { let dy = r.yawT - r.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.root.rotation.y += dy * Math.min(1, dt * 12); }
   const run = r.mode === 'run' ? 1 : 0, sw = Math.sin(r.t * 11) * run;
-  r.legL.rotation.x = sw * 0.85; r.legR.rotation.x = -sw * 0.85;
-  r.body.position.y = Math.abs(Math.sin(r.t * 11)) * 0.06 * run + Math.sin(r.t * 2) * 0.01;
+  r.sitK += ((r.sit ? 1 : 0) - r.sitK) * Math.min(1, dt * 9);
+  const sk = r.sitK;
+  // sitting on the sand: hips down, legs out in front
+  r.legL.rotation.set(THREE.MathUtils.lerp(sw * 0.85, -1.45, sk), 0, -0.12 * sk);
+  r.legR.rotation.set(THREE.MathUtils.lerp(-sw * 0.85, -1.45, sk), 0, 0.12 * sk);
+  r.body.position.y = Math.abs(Math.sin(r.t * 11)) * 0.06 * run + Math.sin(r.t * 2) * 0.01 - sk * 0.76;
+  if (r.hitT < 1) { r.hitT = Math.min(1, r.hitT + dt * 2.2); r.body.rotation.z = Math.sin(r.hitT * 24) * 0.22 * (1 - r.hitT); } else r.body.rotation.z *= 0.8;
   r.aim += ((r.mode === 'aim' ? 1 : 0) - r.aim) * Math.min(1, dt * 10);
   const a = r.aim;
   // arms: holding the rifle low, or up at the shoulder when aiming
@@ -366,7 +373,7 @@ function deckSpot(p) {
 function placeOnDeck(p) {
   const r = p.rig, v = deckSpot(p);
   r.root.position.copy(v); r.baseY = DECK_Y; r.root.rotation.set(0, ISL[p.team].s > 0 ? 0 : Math.PI, 0); r.yawT = r.root.rotation.y;
-  r.mode = 'idle'; r.path = null; r.fall = 0; r.root.visible = true;
+  r.mode = 'idle'; r.path = null; r.fall = 0; r.root.visible = true; r.sit = false; r.root.rotation.x = 0;
 }
 function startRound() {
   S.holes.forEach((h) => scene.remove(h)); S.holes = [];
@@ -382,6 +389,7 @@ function startHalf() {
   showCover(S.hideTeam, 'HIDE', () => beginHiding());
 }
 function showCover(team, word, go) {
+  $('sit').classList.remove('on');
   $('cover').className = team; $('cvT').textContent = TEAM[team].name; $('cvS').textContent = word;
   $('cover').hidden = false; $('act').classList.remove('on'); $('banner').hidden = true;
   $('cvGo').onclick = () => { ac(); sfx.turn(); $('cover').hidden = true; go(); };
@@ -398,7 +406,7 @@ function nextHider() {
   S.cur = p; S.phase = 'hide';
   const r = p.rig, isl = ISL[p.team];
   r.root.position.copy(isl.spawn); r.baseY = 0; r.root.rotation.set(0, isl.s > 0 ? 0 : Math.PI, 0); r.yawT = r.root.rotation.y; r.mode = 'idle'; r.path = null;
-  setBanner(p.name, 'Hiding'); setAct('HIDE', true); updateHud();
+  r.sit = false; setBanner(p.name, 'Hiding'); setAct('HIDE', true); setSit(true); updateHud();
 }
 function inIsland(x, z, c) { return (x / 16.4) ** 2 + ((z - c) / 10.6) ** 2 <= 1; }
 function blockedAt(x, z, pad = 0.45) { return covers.find((b) => x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad); }
@@ -429,6 +437,7 @@ function hideTap(pt) {
     cx = side; cz = far;
   }
   path.push(new THREE.Vector3(x, 0, z));
+  r.sit = false; setSit(true);
   r.path = path; r.mode = 'run'; r.onArrive = () => { r.yawT = isl.s > 0 ? 0 : Math.PI; };
   marker(x, z, p.cloth); sfx.tap();
 }
@@ -475,11 +484,16 @@ function fire() {
   const targets = solids.concat([sea]);
   S.players.forEach((p) => { if (p !== S.cur) p.rig.root.traverse((o) => { if (o.isMesh && o.userData.pl) targets.push(o); }); });
   const hits = ray.intersectObjects(targets, false);
-  let killed = null, endPoint = from.clone().addScaledVector(dir, 200);
+  let killed = null, hurt = null, head = false, endPoint = from.clone().addScaledVector(dir, 200);
   for (const h of hits) {
     const pl = h.object.userData.pl;
     if (pl) {
-      if (pl.team === S.hideTeam && !pl.dead) { killed = pl; endPoint = h.point; break; }
+      if (pl.team === S.hideTeam && !pl.dead) {
+        head = h.object.userData.part === 'head';
+        pl.hp = Math.max(0, pl.hp - (head ? 100 : 70));
+        if (pl.hp <= 0) killed = pl; else hurt = pl;
+        endPoint = h.point; break;
+      }
       if (pl.team === S.hideTeam) { endPoint = h.point; break; } // a body stops it
       continue; // the shooter's own team on the deck
     }
@@ -492,7 +506,9 @@ function fire() {
   if (killed) {
     killed.dead = true; killed.hp = 0; S.cur.kills++;
     killed.rig.mode = 'dead'; killed.rig.fall = 0; killed.rig.baseY = 0; killed.rig.path = null;
-    burst(endPoint); sfx.kill(); showMsg('ELIMINATED!', true);
+    burst(endPoint); sfx.kill(); showMsg(head ? 'HEADSHOT!' : 'ELIMINATED!', true);
+  } else if (hurt) {
+    hurt.rig.hitT = 0; burst(endPoint); sfx.wall(); showMsg('-70', true);
   }
   updateHud();
   setTimeout(() => {
@@ -503,7 +519,7 @@ function fire() {
       if (S.shots > 0) { S.busy = false; setBanner(S.cur.name, ''); return; }
       nextShooter();
     }, 550);
-  }, killed ? 1300 : 900);
+  }, killed || hurt ? 1300 : 900);
 }
 function addHole(h, scale = 1) {
   if (!h.face) return;
@@ -597,6 +613,10 @@ function setBanner(name, sub) {
   const bb = $('bb'); bb.innerHTML = '';
   if (S.phase === 'shoot') for (let i = 0; i < 2; i++) { const b = document.createElement('i'); if (i >= S.shots) b.className = 'used'; bb.appendChild(b); }
 }
+function setSit(on) {
+  const b = $('sit'); b.classList.toggle('on', on && S.phase === 'hide');
+  if (S.cur) b.textContent = S.cur.rig.sit ? 'STAND' : 'SIT';
+}
 function setAct(text, on) { if (text) $('actT').textContent = text; $('act').classList.toggle('on', on); }
 
 /* ── input ─────────────────────────────────────────────── */
@@ -630,25 +650,34 @@ cv.addEventListener('pointerup', (e) => {
 });
 $('act').onclick = () => {
   ac();
-  if (S.phase === 'hide') { if (S.cur.rig.path) return; setAct('', false); sfx.tap(); setTimeout(nextHider, 250); }
+  if (S.phase === 'hide') { if (S.cur.rig.path) return; setAct('', false); setSit(false); sfx.tap(); setTimeout(nextHider, 250); }
   else if (S.phase === 'shoot') fire();
 };
+$('sit').onclick = () => { if (S.phase !== 'hide' || S.cur.rig.path) return; S.cur.rig.sit = !S.cur.rig.sit; sfx.tap(); setSit(true); };
 $('start').onclick = () => { ac(); $('setup').hidden = true; newGame(); };
 $('again').onclick = () => { $('over').hidden = true; newGame(); };
 $('menu').onclick = () => { $('over').hidden = true; $('tb').hidden = $('tr').hidden = true; $('banner').hidden = true; S.phase = 'setup'; renderSetup(); $('setup').hidden = false; };
 $('sback').onclick = () => { if (history.length > 1) history.back(); else location.href = '/'; };
 
 /* ── camera and loop ───────────────────────────────────── */
+const hiddenCover = new Set(), viewRay = new THREE.Raycaster();
+function clearView(cam, target) {
+  hiddenCover.forEach((m) => { m.visible = true; }); hiddenCover.clear();
+  if (!cam) return;
+  const to = target.clone().add(new THREE.Vector3(0, 1, 0)), d = to.clone().sub(cam), len = d.length();
+  viewRay.set(cam, d.normalize()); viewRay.far = len - 0.4;
+  viewRay.intersectObjects(solids, false).forEach((h) => { if (h.object.userData.kind !== 'ground') { h.object.visible = false; hiddenCover.add(h.object); } });
+}
 const tmp = new THREE.Vector3();
 function placeCamera(dt) {
   const f = 1 - Math.pow(0.0015, dt);
   let pos, look, fov = 50;
   if (S.phase === 'hide' && S.cur) {
-    const isl = ISL[S.cur.team], hx = S.cur.rig.root.position.x * 0.5;
-    const narrow = innerWidth < innerHeight;
-    pos = tmp.set(hx * 0.8, narrow ? 15 : 10.5, isl.c - isl.s * (narrow ? 11 : 9.5));
-    look = new THREE.Vector3(hx, 0, isl.c + isl.s * 2.2);
-    fov = narrow ? 66 : 56;
+    const isl = ISL[S.cur.team], hp = S.cur.rig.root.position, narrow = innerWidth < innerHeight;
+    pos = tmp.set(hp.x, 2.3, hp.z - isl.s * (narrow ? 5.6 : 4.6));
+    look = new THREE.Vector3(hp.x, 0.9, hp.z + isl.s * 7);
+    fov = narrow ? 72 : 60;
+    clearView(pos, hp);
   } else if ((S.phase === 'shoot' || S.phase === 'reveal') && S.cur && S.cur.team !== S.hideTeam) {
     S.zoom += (S.zoomT - S.zoom) * Math.min(1, dt * 9);
     const z = S.zoom, eye = shooterEye(S.cur), d = aimDir();
@@ -671,6 +700,8 @@ function placeCamera(dt) {
     const a = performance.now() / 9000;
     pos = tmp.set(Math.sin(a) * 70, 26, Math.cos(a) * 70); look = new THREE.Vector3(0, 0, 0);
   }
+  if (S.phase !== 'hide') clearView(null);
+  ['blue', 'red'].forEach((t) => { const show = !(S.phase === 'hide' && S.cur && S.cur.team === t); ISL[t].deck.forEach((m) => { m.visible = show; }); });
   S.camPos.lerp(pos, f); S.camLook.lerp(look, f);
   camera.position.copy(S.camPos); camera.lookAt(S.camLook);
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * f; camera.updateProjectionMatrix(); }

@@ -52,6 +52,10 @@
   #act:active { transform: translateX(-50%) translateY(3px) scale(.97); }
   #act svg { width: 32px; height: 32px; margin-top: -4px; }
 
+  #sit { position: fixed; left: calc(50% + 118px); bottom: max(18px, calc(env(safe-area-inset-bottom) + 4px)); z-index: 5; min-width: 96px; padding: 9px 18px 5px; border-radius: 18px;
+    font-size: 22px; font-weight: 800; color: #1d1b2e; background: #fff; box-shadow: 0 0 0 3px #1d1b2e, 0 8px 18px -8px rgba(0,0,0,.6); opacity: 0; pointer-events: none; transform: scale(.7); transition: transform .2s cubic-bezier(.3,1.6,.5,1), opacity .2s; }
+  #sit.on { opacity: 1; pointer-events: auto; transform: none; }
+  #sit:active { transform: translateY(3px); }
   /* the scope and the small crosshair */
   #scope { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
     background: radial-gradient(circle at 50% 50%, transparent 0, transparent 36vmin, rgba(0,0,0,.6) 36.3vmin, rgba(5,8,14,.94) 38vmin); }
@@ -101,6 +105,7 @@
     .pl .k { font-size: 11px; } .pl .k svg { width: 11px; height: 11px; }
     #banner { top: max(8px, env(safe-area-inset-top)); padding: 3px 30px 2px; }
     #banner .n { font-size: 20px; } #banner .s { font-size: 14px; } #banner .bul i { width: 7px; height: 18px; }
+    #sit { left: calc(50% + 86px); font-size: 17px; min-width: 76px; padding: 6px 12px 3px; }
     #act { font-size: 22px; padding: 7px 24px 4px; border-radius: 16px; } #act svg { width: 24px; height: 24px; }
   }
   #loading { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: linear-gradient(180deg, #3d9be9, #bfe7ff); color: #fff; font-size: 30px; font-weight: 800; }
@@ -118,6 +123,7 @@
 <div id="banner" hidden><div class="n" id="bn"></div><div class="s" id="bs"></div><div class="bul" id="bb"></div></div>
 <button id="act"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="1.5" fill="#fff"/></svg><span id="actT">SHOOT</span></button>
 
+<button id="sit">SIT</button>
 <div id="cover" hidden><h2 id="cvT"></h2><p id="cvS"></p><button id="cvGo">GO</button></div>
 
 <div class="screen" id="setup">
