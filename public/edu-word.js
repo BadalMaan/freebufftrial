@@ -39,7 +39,7 @@
   #eduW .ask b{font-family:"Baloo Paaji 2","Baloo 2",sans-serif;color:#4c1d95}
   #eduW .em{font-size:clamp(46px,9vh,72px);line-height:1.15;margin-top:12px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.18));animation:eduBob 1.6s ease-in-out infinite}
   @keyframes eduBob{50%{transform:translateY(-6px) rotate(3deg)}}
-  #eduW .word{font-family:"Baloo Paaji 2","Baloo 2",sans-serif;font-weight:800;font-size:clamp(64px,15vh,124px);line-height:1.1;padding-top:.06em;color:#3b0f8a;
+  #eduW .word{margin-top:14px;font-family:"Baloo Paaji 2","Baloo 2",sans-serif;font-weight:800;font-size:clamp(64px,15vh,124px);line-height:1.1;padding-top:.06em;color:#3b0f8a;
     text-shadow:0 4px 0 #ffd84d,0 8px 18px rgba(76,29,149,.25)}
   #eduW .hint{display:inline-block;margin-top:2px;padding:2px 14px 0;border-radius:99px;font-weight:800;font-size:18px;color:#7c6aa8;background:#f1ecff;cursor:pointer}
   #eduW .hint.hid span{filter:blur(6px)}
@@ -142,15 +142,12 @@
     window.eduCancel();
     const [w, roman, em] = next();
     const el = document.createElement('div'); el.id = 'eduW';
-    el.innerHTML = `<div class="card" style="--c:${color}"><span class="who"></span><div class="ask">Say this word · <b>ਇਹ ਸ਼ਬਦ ਬੋਲੋ</b></div>
-      <div class="em"></div><div class="word"></div><span class="hint hid" title="Show the sound"><span></span></span>
-      <div class="btns"><button class="no">✗ Wrong</button><button class="ok">✓ Right</button></div><div class="res"></div></div>`;
-    el.querySelector('.who').textContent = '🎤 ' + name;
-    el.querySelector('.em').textContent = em || '🗣️';
+    el.innerHTML = `<div class="card" style="--c:${color}"><span class="who"></span>
+      <div class="word"></div>
+      <div class="btns"><button class="no">Wrong</button><button class="ok">Right</button></div><div class="res"></div></div>`;
+    // only the word: no picture, no hint, no extra lines
+    el.querySelector('.who').textContent = name;
     el.querySelector('.word').textContent = w;
-    el.querySelector('.hint span').textContent = roman || '·';
-    if (!roman) el.querySelector('.hint').style.display = 'none';
-    el.querySelector('.hint').onclick = (e) => e.currentTarget.classList.toggle('hid');
     document.body.appendChild(el);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
     open = { el, res };
@@ -158,7 +155,7 @@
       if (!open || open.el !== el) return;
       open = null; tone(ok);
       const r = el.querySelector('.res'); r.className = 'res ' + (ok ? 'good' : 'bad');
-      r.textContent = ok ? '🎉 Shabaash! Go!' : '😕 Turn skipped';
+      r.textContent = ok ? 'Shabaash!' : 'Turn skipped';
       setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 220); res(ok); }, 900);
     };
     el.querySelector('.ok').onclick = () => done(true);
