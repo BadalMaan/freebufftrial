@@ -406,7 +406,7 @@ function nextHider() {
   S.cur = p; S.phase = 'hide';
   const r = p.rig, isl = ISL[p.team];
   r.root.position.copy(isl.spawn); r.baseY = 0; r.root.rotation.set(0, isl.s > 0 ? 0 : Math.PI, 0); r.yawT = r.root.rotation.y; r.mode = 'idle'; r.path = null;
-  r.sit = false; setBanner(p.name, 'Hiding'); setAct('HIDE', true); setSit(true); updateHud();
+  r.sit = false; S.orb = { yaw: ISL[p.team].s > 0 ? Math.PI : 0, pitch: 0.32, dist: innerWidth < innerHeight ? 5.8 : 4.8 }; setBanner(p.name, 'Hiding'); setAct('HIDE', true); setSit(true); updateHud();
 }
 function inIsland(x, z, c) { return (x / 16.4) ** 2 + ((z - c) / 10.6) ** 2 <= 1; }
 function blockedAt(x, z, pad = 0.45) { return covers.find((b) => x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad); }
@@ -620,27 +620,45 @@ function setSit(on) {
 function setAct(text, on) { if (text) $('actT').textContent = text; $('act').classList.toggle('on', on); }
 
 /* ── input ─────────────────────────────────────────────── */
-let drag = null;
-const cv = renderer.domElement;
+let drag = null, pinch = null;
+const cv = renderer.domElement, touches = new Map();
+S.orb = { yaw: 0, pitch: 0.32, dist: 4.8 }; S.scopeFov = 9;
+function zoomBy(f) { // f > 1 = zoom out
+  if (S.phase === 'hide') S.orb.dist = clamp(S.orb.dist * f, 2.4, 34);
+  else if (S.phase === 'shoot' && !S.busy) { S.zoomT = 1; S.scopeFov = clamp(S.scopeFov * f, 4, 40); }
+}
+const pinchLen = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 cv.addEventListener('pointerdown', (e) => {
   ac();
-  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0 };
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   cv.setPointerCapture(e.pointerId);
+  if (touches.size === 2) { pinch = pinchLen(); if (drag) drag.moved = 99; return; }
+  drag = { x: e.clientX, y: e.clientY, moved: 0 };
   if (S.phase === 'shoot' && !S.busy) S.zoomT = 1;
 });
 cv.addEventListener('pointermove', (e) => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size >= 2 && pinch) { const l = pinchLen(); zoomBy(pinch / l); pinch = l; return; }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
   drag.moved += Math.abs(dx) + Math.abs(dy);
   if (S.phase === 'shoot' && !S.busy) {
     const k = (camera.fov * Math.PI / 180) / innerHeight * 0.9;
-    S.yaw = clamp(S.yaw - dx * k, S.yaw0 - 0.42, S.yaw0 + 0.42);
-    S.pitch = clamp(S.pitch - dy * k, S.pitch0 - 0.12, S.pitch0 + 0.16);
+    S.yaw -= dx * k; // full 360 turn
+    S.pitch = clamp(S.pitch - dy * k, -0.6, 0.6);
+  } else if (S.phase === 'hide' && drag.moved > 6) {
+    S.orb.yaw -= dx * 0.008;
+    S.orb.pitch = clamp(S.orb.pitch + dy * 0.006, 0.04, 1.45);
   }
 });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (!touches.size) drag = null; };
+cv.addEventListener('pointercancel', lift);
 cv.addEventListener('pointerup', (e) => {
-  if (!drag) return;
-  const tap = drag.moved < 10; drag = null;
+  const d = drag; lift(e);
+  if (!d || touches.size) return;
+  const tap = d.moved < 10;
   if (tap && S.phase === 'hide' && !S.cur.rig.path) {
     const ndc = new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, camera);
@@ -674,8 +692,9 @@ function placeCamera(dt) {
   let pos, look, fov = 50;
   if (S.phase === 'hide' && S.cur) {
     const isl = ISL[S.cur.team], hp = S.cur.rig.root.position, narrow = innerWidth < innerHeight;
-    pos = tmp.set(hp.x, 2.3, hp.z - isl.s * (narrow ? 5.6 : 4.6));
-    look = new THREE.Vector3(hp.x, 0.9, hp.z + isl.s * 7);
+    const o = S.orb, hd = o.dist * Math.cos(o.pitch);
+    look = new THREE.Vector3(hp.x, 0.9, hp.z);
+    pos = tmp.set(hp.x + Math.sin(o.yaw) * hd, 0.9 + o.dist * Math.sin(o.pitch), hp.z + Math.cos(o.yaw) * hd);
     fov = narrow ? 72 : 60;
     clearView(pos, hp);
   } else if ((S.phase === 'shoot' || S.phase === 'reveal') && S.cur && S.cur.team !== S.hideTeam) {
@@ -686,7 +705,7 @@ function placeCamera(dt) {
     pos = shoulder.lerp(eye.clone().addScaledVector(d, 0.4), z);
     if (S.kick) { pos.y += S.kick * 0.08; S.kick = Math.max(0, S.kick - dt * 6); }
     look = pos.clone().addScaledVector(d, 50);
-    fov = THREE.MathUtils.lerp(50, 9, z);
+    fov = THREE.MathUtils.lerp(50, S.scopeFov, z);
     S.cur.rig.root.visible = z < 0.15;
     S.cur.rig.yawT = S.yaw; if (!S.busy) S.cur.rig.mode = z > 0.05 || drag ? 'aim' : 'idle';
     S.camPos.copy(pos); S.camLook.copy(look);
@@ -701,6 +720,7 @@ function placeCamera(dt) {
     pos = tmp.set(Math.sin(a) * 70, 26, Math.cos(a) * 70); look = new THREE.Vector3(0, 0, 0);
   }
   if (S.phase !== 'hide') clearView(null);
+  S.players.forEach((p) => { if (p === S.cur) return; p.rig.root.visible = !(S.phase === 'hide' && p.team === S.hideTeam && p.rig.root.position.y > 1); });
   ['blue', 'red'].forEach((t) => { const show = !(S.phase === 'hide' && S.cur && S.cur.team === t); ISL[t].deck.forEach((m) => { m.visible = show; }); });
   S.camPos.lerp(pos, f); S.camLook.lerp(look, f);
   camera.position.copy(S.camPos); camera.lookAt(S.camLook);
