@@ -30,10 +30,8 @@
     bomb: { label: 'BOMB!', color: '#ff6a00', dark: '#b84a00', steps: 0, other: true },
     shock: { label: 'SHOCK!', color: '#8a52e6', dark: '#5f32b3', steps: 0, other: true },
   };
-  // every box: 45 % FUEL, 20 % BOOST, 35 % a power (hit back, bomb or shock)
-  const REST = ['hit', 'bomb', 'shock'];
-  const pickItem = () => { const r = Math.random(); return r < 0.45 ? 'fuel' : r < 0.65 ? 'boost' : REST[Math.floor(Math.random() * 3)]; };
-  const planSet = () => [pickItem(), pickItem(), pickItem()];
+  // three DIFFERENT things in the three boxes, every time
+  const planSet = () => { const all = Object.keys(ITEMS); for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; } return all.slice(0, 3); };
 
   /* ── the road ─────────────────────────────────────────────────── */
   const N = 10;               // stops: 0 m … 1000 m

@@ -184,7 +184,8 @@ function addMesh(geo, mat, x, y, z, kind, parent = scene) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; m.userData.kind = kind;
   parent.add(m); if (kind) solids.push(m); return m;
 }
-function addCover(x, z, w, d) { covers.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
+let coverTeam = null;
+function addCover(x, z, w, d) { covers.push({ team: coverTeam, x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }); }
 
 function wall(x, z, len, withWindow, group) {
   const H = 2.5, D = 0.5;
@@ -223,7 +224,16 @@ function palm(x, z, lean, group) {
   addCover(x, z, 0.6, 0.6);
 }
 
-function buildIsland(team) {
+function buildIsland(team, solo) {
+  // rebuilding: take away the old island first
+  const old = ISL[team];
+  if (old) {
+    scene.remove(old.group);
+    const mine = new Set(); old.group.traverse((o) => mine.add(o));
+    for (let i = solids.length - 1; i >= 0; i--) if (mine.has(solids[i])) solids.splice(i, 1);
+    for (let i = covers.length - 1; i >= 0; i--) if (covers[i].team === team) covers.splice(i, 1);
+  }
+  coverTeam = team;
   const { z: c, s } = TEAM[team], g = new THREE.Group(); scene.add(g);
   const ground = addMesh(new THREE.CylinderGeometry(1, 1.06, 1, 72), M.sand, 0, -0.5, c, 'ground', g);
   ground.scale.set(18, 1, 12);
@@ -235,15 +245,27 @@ function buildIsland(team) {
   // front row of walls, facing the other island, with gaps between them
   const zf = c + s * 3.5;
   let x = -14.5;
-  while (x < 13.5) {
+  if (solo) {
+    // 1 vs 1: just this one row of walls, with some open gaps and a few crates in the gaps
+    let n = 0;
+    while (x < 13.5) {
+      const len = rand(3.6, 5.4); if (x + len > 14.5) break;
+      wall(x + len / 2, zf, len, len > 4.2 && Math.random() < 0.35, g);
+      x += len;
+      const gap = rand(1.6, 2.6);
+      if (n % 2 === 1 && x + gap < 14) crate(x + gap / 2, zf, Math.random() < 0.5 ? 2 : 1, g);
+      x += gap; n++;
+    }
+  }
+  while (!solo && x < 13.5) {
     const len = rand(3.4, 5.6); if (x + len > 14.5) break;
     wall(x + len / 2, zf, len, len > 4 && Math.random() < 0.45, g);
     x += len + rand(1.1, 2.3);
   }
   // a second, broken row and some crates and barrels behind
   const z2 = c - s * 0.6;
-  [-9.5, 0.5, 9].forEach((bx) => { const len = rand(2.2, 3.4); wall(bx + rand(-1.5, 1.5), z2 + rand(-0.4, 0.4), len, false, g); });
-  const extras = [[-5, 0.9], [4.8, 1.6], [-12.4, -2.2], [12.2, -2.4], [-2.2, -3.2], [7.6, -3.6]];
+  if (!solo) [-9.5, 0.5, 9].forEach((bx) => { const len = rand(2.2, 3.4); wall(bx + rand(-1.5, 1.5), z2 + rand(-0.4, 0.4), len, false, g); });
+  const extras = solo ? [] : [[-5, 0.9], [4.8, 1.6], [-12.4, -2.2], [12.2, -2.4], [-2.2, -3.2], [7.6, -3.6]];
   extras.forEach(([ex, ez], i) => {
     const px = ex + rand(-0.6, 0.6), pz = c + s * ez;
     if (i % 3 === 2) barrel(px, pz, g); else crate(px, pz, Math.random() < 0.5 ? 2 : 1, g);
@@ -258,7 +280,8 @@ function buildIsland(team) {
   for (let i = 0; i < 6; i++) addMesh(new THREE.BoxGeometry(0.1, 0.75, 0.1), M.plank, -4.8 + i * 1.92, DECK_Y + 0.37, dz + s * 1.35, 'solid', g);
 
   const deck = g.children.slice(deckFrom);
-  ISL[team] = { deck, c, s, zf, dz, group: g, spawn: new THREE.Vector3(0, 0, c - s * 6.2) };
+  ISL[team] = { solo, deck, c, s, zf, dz, group: g, spawn: new THREE.Vector3(0, 0, c - s * 6.2) };
+  coverTeam = null;
 }
 buildIsland('blue'); buildIsland('red');
 
@@ -356,6 +379,7 @@ const teamOf = (t) => S.players.filter((p) => p.team === t);
 const kills = (t) => teamOf(t).reduce((n, p) => n + p.kills, 0);
 
 function newGame() {
+  ['blue', 'red'].forEach((t) => { if (ISL[t].solo !== (setup.n === 1)) buildIsland(t, setup.n === 1); });
   S.players.forEach((p) => scene.remove(p.rig.root));
   S.players = [];
   ['blue', 'red'].forEach((team) => {
@@ -490,7 +514,7 @@ function fire() {
     if (pl) {
       if (pl.team === S.hideTeam && !pl.dead) {
         head = h.object.userData.part === 'head';
-        pl.hp = Math.max(0, pl.hp - (head ? 100 : 70));
+        pl.hp = 0; // one bullet touch kills
         if (pl.hp <= 0) killed = pl; else hurt = pl;
         endPoint = h.point; break;
       }

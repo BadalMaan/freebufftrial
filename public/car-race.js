@@ -1842,10 +1842,23 @@ function goFull() {
 /* every player's road is decided before the race starts and never changes while
    it runs: one safe door per level (e.g. 1 3 2 1 4 2 3), and a fixed trap behind
    each of the other doors. It is never shown; a new race rolls a new one. */
-function makePlan() {
-  // hard: only ONE door is safe on every level, and its place jumps about (e.g. 1 3 2 2 2 3 2)
-  const safe = Array.from({ length: NG }, () => Math.floor(rand() * LANES));
-  const bad = safe.map((k) => [...Array(LANES).keys()].filter((l) => l !== k));
+function makePlan(others = []) {
+  let bad;
+  if (LANES === 3) {
+    // easy (3 doors): always 2 safe doors and 1 trap; the trap moves to a new door on every
+    // level, so the road is never the same lane all the way, and no two players share one
+    const key = (b) => b.map((x) => x[0]).join('');
+    for (let tries = 0; tries < 50; tries++) {
+      const trap = [];
+      for (let g = 0; g < NG; g++) { let t; do { t = Math.floor(rand() * 3); } while (g && t === trap[g - 1]); trap.push(t); }
+      bad = trap.map((t) => [t]);
+      if (!others.some((o) => key(o) === key(bad))) break;
+    }
+  } else {
+    // hard: only ONE door is safe on every level, and its place jumps about (e.g. 1 3 2 2 2 3 2)
+    const safe = Array.from({ length: NG }, () => Math.floor(rand() * LANES));
+    bad = safe.map((k) => [...Array(LANES).keys()].filter((l) => l !== k));
+  }
   const traps = bad.map(() => [...Array(LANES).keys()].map(() => OB_TYPES[Math.floor(rand() * OB_TYPES.length)]));
   return { bad, traps };
 }
@@ -1935,18 +1948,19 @@ async function startRace() {
   mergeStatic(blocksGroup, []);
   world.add(blocksGroup);
   $('#lanes').classList.toggle('three', LANES === 3);
+  const plans = [];
   G.players = ids.map((carIndex, i) => {
     const obj = carObj(carIndex + ':' + i, srcs[i]);
     const tag = nameTag(setup.names[i], COLORS[i]); tag.position.y = (obj.userData.h || 1.3) + 0.9; obj.add(tag); obj.userData.tag = tag;
     scene.add(obj);
-    return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, hit: {}, obj, ...makePlan() };
+    return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, hit: {}, obj, ...(() => { const pl = makePlan(plans.map((x) => x.bad)); plans.push(pl); return pl; })() };
   });
-  G.turn = -1; G.phase = 'idle'; G.winner = null; G.running = true; G.shotView = null; G.raceId = (G.raceId || 0) + 1;
+  G.turn = Math.floor(rand() * ids.length) - 1; G.phase = 'idle'; G.winner = null; G.running = true; G.shotView = null; G.raceId = (G.raceId || 0) + 1;
   $('#lanes').style.visibility = '';
   $('#track').dataset.built = '';
   // start grid
   G.players.forEach((p, i) => { p.obj.position.set(16 - Math.floor(i / LANES) * 7, 0, laneZ(i % LANES)); p.obj.rotation.y = 0; });
-  G.focus = G.players[0];
+  G.focus = G.players[G.turn + 1];
   // the camera starts right behind the first car: no long fly-in
   G.camPos.set(G.focus.obj.position.x - 15, 7.2, G.focus.obj.position.z * 0.35); G.camLook.set(G.focus.obj.position.x + 14, 2.4, 0);
   camera.position.copy(G.camPos); camera.lookAt(G.camLook);
