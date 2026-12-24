@@ -10,8 +10,8 @@ const shout=t=>{$('big').hidden=!t;$('big').textContent=t||''};
 const DT=1/120,G=9.81,DRAG=.018,BOUNCE=.36,MU=.5,HAND=1.55;
 function sim(s,g){
   const d=dir(s.yaw),p=[s.from[0],s.h,s.from[1]],h=s.v*Math.cos(s.el);
-  let vx=d[0]*h,vz=d[1]*h,vy=s.v*Math.sin(s.el),air=true,hit=-1,caught=null,spin=0,rate=s.v*1.5;
-  const pts=[p.slice()],turn=[0],hops=[],ax=dir(Math.atan2(s.from[0],-s.from[1])),n=g.n[1-g.team],speed=[0,7.6,6.6,5.8][n];
+  let vx=d[0]*h,vz=d[1]*h,vy=s.v*Math.sin(s.el),air=true,hit=-1,caught=null,drop=null,spin=0,rate=s.v*1.5;
+  const pts=[p.slice()],turn=[0],hops=[],ax=dir(Math.atan2(s.from[0],-s.from[1])),n=g.n[1-g.team],speed=[0,5.4,4.6,4][n];
   for(let i=1;i<2400;i++){
     const v=Math.hypot(vx,vy,vz),k=1-DRAG*v*DT;
     vx*=k;vz*=k;vy=vy*k-G*DT;
@@ -29,15 +29,20 @@ function sim(s,g){
     if(s.k=='throw'){
       const perp=Math.abs(p[0]*ax[0]+p[2]*ax[1]),along=Math.abs(p[0]*-ax[1]+p[2]*ax[0]);
       if(hit<0&&perp<.13&&along<.51&&p[1]<.24){hit=i;vx*=-.22;vz*=-.22;vy=1.6}
-    }else if(air&&p[1]<2.25){
+    }else if(air&&!drop&&p[1]<2.25){
       const t=i*DT;
-      for(let j=0;j<n;j++)if(dist(g.f[j],[p[0],p[2]])<=.8+speed*Math.max(0,t-.3)){caught={i:j,k:i};break}
+      for(let j=0;j<n;j++){const far=dist(g.f[j],[p[0],p[2]]);if(far>.75+speed*Math.max(0,t-.45))continue;
+        // a running or fast catch is harder to hold
+        const x=Math.sin(s.yaw*127.1+s.v*311.7+j*74.7+g.seq*19.3)*43758.5,luck=x-Math.floor(x);
+        if(luck<clamp(.85-far*.07-Math.max(0,v-12)*.03,.25,.85))caught={i:j,k:i};
+        else{drop={i:j,k:i};vx*=.22;vz*=.22;vy=1.1}
+        break}
       if(caught)break;
     }
     if(!air&&vy==0&&Math.hypot(vx,vz)<.04)break;
   }
   const e=pts[pts.length-1],q=Math.hypot(e[0],e[2]),z=q>R-1?(R-1)/q:1;
-  return{pts,turn,hops,hit,caught,rest:[r3(e[0]*z),r3(e[2]*z)],time:hit>0?hit*DT+1.1:pts.length*DT};
+  return{pts,turn,hops,hit,caught,drop,rest:[r3(e[0]*z),r3(e[2]*z)],time:hit>0?hit*DT+1.1:pts.length*DT};
 }
 
 /* ---------- rules ---------- */
@@ -92,11 +97,11 @@ function quit(){
 /* ---------- screens ---------- */
 const mine=()=>!!g&&['place','bat','throw'].includes(g.ph)&&$('veil').hidden;
 const secret=()=>!!g&&g.ph=='bat'&&g.k=='khutti'; // batter must not learn the field before the first hit
-let view='home',spots=[],sel=0,run=null,t0=0,held=-1,pop=-1,yaw=0,pit=.5,zoom=24,lastBat=0,swing=-9,snap=false,drag=null,plan=null;
+let view='home',spots=[],sel=0,run=null,t0=0,held=-1,pop=-1,yaw=0,pit=.5,zoom=24,lastBat=0,swing=-9,snap=false,drag=null,plan=null,mid=0,tapAt=-1,end=1;
 function veil(team,a,b){const v=$('veil');v.hidden=false;v.className=team?'blue':'red';v.textContent='';
   for(const[t,x]of[['span',a],['small',b],['em','Ready']]){const e=document.createElement(t);e.textContent=x;v.append(e)}}
 function enter(){
-  $('home').hidden=true;shout('');held=pop=-1;drag=plan=null;$('act').style.setProperty('--p',0);$('veil').hidden=true;
+  $('home').hidden=true;shout('');held=pop=tapAt=-1;drag=plan=null;$('act').style.setProperty('--p',0);$('veil').hidden=true;
   spots=g.f.map(q=>q.slice());const F=1-g.team;
   if(g.ph=='fly'){run=sim(g.shot,g);t0=clock();view='fly';swing=t0;snap=g.shot.k=='khutti';line(run);if(g.shot.k!='throw')knock(520);else whoosh()}
   else if(g.ph=='out')shout(g.why=='catch'?`Out! Caught by ${nm(F,g.who)}`:`Out! ${nm(F,g.who)} hit the danda`);
@@ -104,8 +109,8 @@ function enter(){
   else{
     run=null;
     if(g.ph=='place'){if(view!='orbit'){pit=.62;zoom=24}view='orbit';sel=0;if(g.k=='khutti'){yaw=0;veil(F,`${TEAM[F]} team, set your field`,`${TEAM[g.team]} team, look away`)}}
-    else if(g.ph=='bat'){view='bat';yaw=lastBat;pit=.5;if(g.k=='khutti')veil(g.team,`${nm(g.team,g.bi)} to hit`,`Pass the screen to ${TEAM[g.team]} team`)}
-    else{view='throw';yaw=Math.atan2(-g.gp[0],g.gp[1])+(g.seq%2?1:-1)*(.28+g.seq%5*.05);pit=.12}
+    else if(g.ph=='bat'){view='bat';mid=yaw=0;pit=.5;if(g.k=='khutti')veil(g.team,`${nm(g.team,g.bi)} to hit`,`Pass the screen to ${TEAM[g.team]} team`)}
+    else{view='throw';yaw=Math.atan2(-g.gp[0],g.gp[1])+(g.seq%2?1:-1)*(.18+g.seq%5*.05);mid=yaw;pit=.12}
   }
   paint();
 }
@@ -128,9 +133,9 @@ function paint(){
   const my=['place','bat','throw'].includes(g.ph),F=1-g.team;
   $('act').hidden=!(g.ph=='place'||g.ph=='over'||pop>=0);$('act').className=(g.ph=='bat'?g.team:F)?'blue':'red';label();
   say(g.ph=='place'?`${TEAM[F]} team: tap where to stand`:
-    pop>=0?'Tap to hit it now':
-    g.ph=='bat'?nm(g.team,g.bi)+(g.k=='bug'?`, bug ${g.b-g.left+1} of ${g.b}`:'')+': drag the arrow, let go':
-    g.ph=='throw'?nm(F,g.thr)+': drag the arrow at the danda':'');
+    tapAt>=0?'Danda on the tip...':pop>=0?'Now press Hit!':
+    g.ph=='bat'?nm(g.team,g.bi)+(g.k=='bug'?`, bug ${g.b-g.left+1} of ${g.b}`:'')+(g.k=='bug'?': pull from a tip, let go':': pull to aim, let go'):
+    g.ph=='throw'?nm(F,g.thr)+': aim at the danda, let go':'');
 }
 function label(){$('act').firstChild.textContent=g.ph=='over'?'Play again':g.ph=='place'?'Ready':'Hit!'}
 
@@ -150,24 +155,27 @@ $('one').onclick=()=>{sound();document.activeElement?.blur();lastBat=0;g=fresh(o
 $('veil').onclick=()=>{$('veil').hidden=true};
 function power(){const x=(clock()-held)/1.25%2;return ease(x<1?x:2-x)}
 const sway=()=>{if((held<0&&!drag)||view!='throw')return[0,0];const t=clock()-(drag?drag.t:held),a=.004+Math.min(t,4)*.005;return[Math.sin(t*3.1)*a,Math.sin(t*4.3+1)*a*.6]};
+const LIM=.5,near=a=>mid+clamp(Math.atan2(Math.sin(a-mid),Math.cos(a-mid)),-LIM,LIM); // shots stay inside a front sector, as in discus
+const SLOW=.4; // the tapped gulli is shown in slow motion so there is time to hit
 const lift0=(k,p)=>k=='throw'?.03+.2*p:.6; // launch angle: a throw is flat, a danda hit goes up
 const force=(k,p)=>k=='throw'?6+20*p:k=='bug'?9+17*p:7+14*p;
+const popT=()=>(clock()-pop)*SLOW;
 const aimNow=()=>drag?drag:plan?plan:{yaw,p:held>=0?power():0};
 const popY=t=>.08+4.7*t-G*t*t/2; // the tapped gulli rises and falls freely
-const timing=()=>pop<0?0:clamp(1-Math.abs(popY(clock()-pop)-1)/.62,0,1);
+const timing=()=>pop<0?0:clamp(1-Math.abs(popY(popT())-1)/.62,0,1);
 function shoot(yw,p){ // let go of the arrow
   const k=g.ph=='throw'?'throw':g.k;
-  if(k=='bug'){plan={yaw:yw,p};lastBat=yw;pop=clock();knock(760);return paint()}
+  if(k=='bug'){plan={yaw:yw,p};lastBat=yw;drag=null;tapAt=clock();return paint()}
   const w=sway();drag=null;held=-1;if(k!='throw')lastBat=yw;
   send({t:'hit',yaw:r3(yw+w[0]),el:r3(lift0(k,p)+w[1]),v:r3(force(k,p))});
 }
 function strike(){ // second half of a bug: hit the gulli while it is in the air
-  const q=timing(),h=popY(clock()-pop),{yaw:yw,p}=plan;pop=-1;swing=clock();
+  const q=timing(),h=popY(popT()),{yaw:yw,p}=plan;pop=-1;swing=clock();
   if(q>0)send({t:'hit',h:r3(h),yaw:r3(yw),el:r3(mix(.8,.42,clamp((h-.4)/.8,0,1))),v:r3(force('bug',p)*(.6+.4*Math.min(1,q*1.2)))});
   else{whoosh();send({t:'miss'})}
 }
 function press(){
-  if(!mine()||g.ph=='place')return;
+  if(!mine()||g.ph=='place'||tapAt>=0)return;
   if(pop>=0)return strike();
   held=clock();
 }
@@ -185,18 +193,18 @@ $('act').oncontextmenu=e=>e.preventDefault();
 addEventListener('keydown',e=>{
   if(!g||!$('veil').hidden)return;
   const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
-  if(k){yaw+=k[0]*.025;tilt(k[1]*.025);e.preventDefault()}
+  if(k){yaw+=k[0]*.025;if(view!='orbit')yaw=near(yaw);tilt(k[1]*.025);e.preventDefault()}
   else if(e.key==' '){e.preventDefault();if(!e.repeat){down=true;press()}}});
 addEventListener('keyup',e=>{if(e.key==' '&&g&&$('veil').hidden){e.preventDefault();if(down)lift();down=false}});
 const tilt=d=>{pit=view=='orbit'?clamp(pit-d,.18,1.35):view=='bat'?clamp(pit+d,.1,1):clamp(pit+d,-.4,.95)};
 const cv=$('c'),ptr=new Map();let moved=0,pinch=0;
 cv.onpointerdown=e=>{document.activeElement?.blur();cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);pinch=0;if(ptr.size==1){moved=0;
-    if(mine()&&g.ph!='place'){if(pop>=0){moved=99;return strike()}const o=origin();if(Math.hypot(e.clientX-o[0],e.clientY-o[1])<95)drag={id:e.pointerId,o,yaw,p:0,t:clock(),far:0}}}
+    if(mine()&&g.ph!='place'&&tapAt<0){if(pop>=0){moved=99;return strike()}const o=origin();if(Math.hypot(e.clientX-o[0],e.clientY-o[1])<95){end=e.clientX<o[0]?-1:1;drag={id:e.pointerId,o,yaw,p:0,t:clock(),far:0}}}}
   else drag=null};
 cv.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
-  if(drag&&drag.id==e.pointerId){const l=Math.hypot(e.clientX-drag.o[0],e.clientY-drag.o[1]);drag.far=l;drag.p=clamp((l-30)/(Math.min(innerHeight*.38,330)-30),0,1);if(l>22)drag.yaw=heading(e.clientX,e.clientY);return}
+  if(drag&&drag.id==e.pointerId){const l=Math.hypot(e.clientX-drag.o[0],e.clientY-drag.o[1]);drag.far=l;drag.p=clamp((l-30)/(Math.min(innerHeight*.38,330)-30),0,1);if(l>22)drag.yaw=near(heading(e.clientX,e.clientY));return}
   if(ptr.size>1){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom=clamp(zoom*pinch/d,8,60);pinch=d;moved=99;return}
-  const k=view=='throw'?.0026:.005;yaw-=dx*k;tilt(view=='orbit'?-dy*k:-dy*k)};
+  const k=view=='throw'?.0026:.005;yaw-=dx*k;if(view!='orbit')yaw=near(yaw);tilt(view=='orbit'?-dy*k:-dy*k)};
 cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);if(drag&&drag.id==e.pointerId){const d=drag;if(e.type=='pointerup'&&d.far>40&&mine())shoot(d.yaw,d.p);drag=null;return}if(e.type=='pointerup'&&moved<9)tap(e.clientX,e.clientY)};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*(1+e.deltaY*.001),8,60)},{passive:false});
 function tap(x,y){
@@ -288,7 +296,8 @@ function world(files){
   // khutti: the groove in the earth
   const pit3=mesh(new T.CircleGeometry(.17,28),new T.MeshBasicMaterial({color:0x0c0706}),0,.006,0,sc,0);pit3.rotation.x=-Math.PI/2;pit3.scale.y=1.7;const rim=mesh(new T.TorusGeometry(.21,.05,10,36),std(0x5a3218),0,.004,0,sc);rim.rotation.x=-Math.PI/2;rim.scale.set(1,1.6,.35);
   const timber=(a,b)=>tex(64,256,(x,w,h)=>{x.fillStyle=a;x.fillRect(0,0,w,h);for(let i=0;i<46;i++){x.strokeStyle=b;x.globalAlpha=.12+rnd()*.3;x.beginPath();const k=rnd()*w;x.moveTo(k,0);x.bezierCurveTo(k+6,80,k-6,170,k+3,h);x.stroke()}});
-  const gul=new T.Mesh(new T.LatheGeometry([[0,-.075],[.007,-.07],[.017,-.036],[.018,0],[.017,.036],[.007,.07],[0,.075]].map(p=>new T.Vector2(...p)),14),std(0xffffff,{map:timber('#8a3d14','#3c1604'),roughness:.7}));gul.castShadow=true;gul.rotation.order='YXZ';sc.add(gul);
+  const gul=new T.Mesh(new T.LatheGeometry([[0,-.078],[.004,-.077],[.019,-.038],[.0195,-.037],[.0195,.037],[.019,.038],[.004,.077],[0,.078]].map(p=>new T.Vector2(...p)),14),std(0xffffff,{map:timber('#8a3d14','#3c1604'),roughness:.7}));gul.castShadow=true;gul.rotation.order='YXZ';sc.add(gul);
+  const marks=[-1,1].map(i=>{const m=new T.Mesh(new T.CylinderGeometry(.0055,.0205,.043,14),new T.MeshBasicMaterial({color:0xfff1c4,toneMapped:false}));m.position.y=i*.058;if(i<0)m.rotation.x=Math.PI;gul.add(m);return m}); // fresh-cut faces
   const stick=()=>{const m=new T.Mesh(new T.LatheGeometry([[0,-.45],[.018,-.448],[.021,-.2],[.024,.2],[.025,.43],[.018,.45],[0,.45]].map(p=>new T.Vector2(...p)),14),std(0xffffff,{map:timber('#7a4420','#2c1407'),roughness:.65,transparent:true}));m.castShadow=true;return m};
   const danda=stick();sc.add(danda);
 
@@ -322,20 +331,23 @@ function world(files){
         inner.position.y=0;hold.updateMatrixWorld(true);
         inner.position.y=ankle-Math.min(B.LeftFoot.getWorldPosition(tt).y,B.RightFoot.getWorldPosition(td).y);
         hold.updateMatrixWorld(true);B.RightHand.getWorldPosition(hand);B.RightForeArm.getWorldPosition(el);hand.add(td.copy(hand).sub(el).setLength(.075));
-        if(st.visible){const k=L-3;td.set(c[k],c[k+1],c[k+2]).normalize();st.quaternion.setFromUnitVectors(UP,tt.copy(td).negate());st.position.copy(hold.worldToLocal(tt.copy(hand))).addScaledVector(td,.34)}}};
+        if(st.visible){const k=L-3;td.set(c[k],c[k+1],c[k+2]).normalize();st.quaternion.setFromUnitVectors(UP,tt.copy(td).negate());st.position.copy(hold.worldToLocal(tt.copy(hand))).addScaledVector(td,.34);st.scale.y=1;if(P.touch){const a=hold.worldToLocal(hand.clone()),b=hold.worldToLocal(new T.Vector3(...P.touch));const sl=Math.max(1,(a.distanceTo(b)+.06)/.9);td.copy(b).sub(a).normalize();st.scale.y=sl;st.position.copy(b).addScaledVector(td,-.45*sl);st.quaternion.setFromUnitVectors(UP,a.copy(td).negate())}}}};
     // the models face +z, the game's yaw 0 faces -z
     sc.add(hold);return P}
   const crew=[0,1].map(t=>[0,1,2].map(i=>person((i+t)%2?'boy':'man',t)));
   const ring=new T.Mesh(new T.RingGeometry(.55,.68,44),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}));ring.rotation.x=-Math.PI/2;sc.add(ring);
-  // aiming arrow: its length is the force
-  const am=new T.MeshBasicMaterial({color:0xffc928,toneMapped:false,side:T.DoubleSide}),bm=new T.Matrix4(),arrow=new T.Group(),slab=p=>{const h=new T.Shape(p.map(q=>new T.Vector2(...q)));return new T.Mesh(new T.ExtrudeGeometry(h,{depth:.03,bevelEnabled:false}),am)},shaft=slab([[-.055,0],[.055,0],[.055,1],[-.055,1]]),tip=slab([[-.2,0],[.2,0],[0,.46]]),wm=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false,side:T.DoubleSide}),shaft2=slab([[-.085,-.02],[.085,-.02],[.085,1],[-.085,1]]),tip2=slab([[-.27,-.04],[.27,-.04],[0,.57]]),shade=new T.Mesh(new T.PlaneGeometry(.12,1),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.35,depthWrite:false}));shaft2.material=tip2.material=wm;for(const m of[shaft2,tip2]){m.scale.z=.3;m.position.z=-.012}arrow.add(shaft2,tip2,shaft,tip);shade.rotation.order='YXZ';sc.add(arrow,shade);
-  const cA=new T.Color(0xff7a14).convertSRGBToLinear(),cB=new T.Color(0xd00d0d).convertSRGBToLinear();
-  function point(x,y,z,yw,el,p){const len=g.ph=='throw'?.5+p*2.2:.55+p*4.2,d=dir(yw),c=Math.cos(el),n=new T.Vector3(d[0]*c,Math.sin(el),d[1]*c),x1=new T.Vector3(-d[1],0,d[0]);arrow.position.set(x,y,z);arrow.quaternion.setFromRotationMatrix(bm.makeBasis(x1,n,new T.Vector3().crossVectors(x1,n)));shaft.scale.y=shaft2.scale.y=len;tip.position.y=tip2.position.y=len-.01;am.color.copy(cA).lerp(cB,p);shade.position.set(x+d[0]*len*c/2,.012,z+d[1]*len*c/2);shade.rotation.set(-Math.PI/2,-yw,0);shade.scale.y=len*c}
+  // aiming dots: the first part of the real flight path, longer with more force
+  const ND=16,dotGeo=new T.BufferGeometry(),dotPos=new Float32Array(ND*3);dotGeo.setAttribute('position',new T.BufferAttribute(dotPos,3));
+  const dots=new T.Points(dotGeo,new T.PointsMaterial({size:7*ren.getPixelRatio(),sizeAttenuation:false,transparent:true,depthTest:false,toneMapped:false,map:tex(32,32,x=>{x.beginPath();x.arc(16,16,11,0,7);x.fillStyle='#fff';x.fill();x.lineWidth=2;x.strokeStyle='rgba(70,35,12,.55)';x.stroke()})}));dots.frustumCulled=false;dots.renderOrder=5;sc.add(dots);
+  const EMPTY={n:[0,0],team:0,f:[],seq:0};
+  function point(shot,p){const q=sim(shot,EMPTY).pts,n=5+Math.round(p*(ND-5)),top=Math.min(q.length-1,16+p*64);for(let i=0;i<n;i++){const e=q[Math.floor((i+1)/n*top)];dotPos.set(e,i*3)}dotGeo.attributes.position.needsUpdate=true;dotGeo.setDrawRange(0,n)}
+  // chalk lines marking the allowed front sector
+  const chalk=[-1,1].map(()=>{const m=new T.Mesh(new T.PlaneGeometry(.045,1),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,toneMapped:false}));m.rotation.order='YXZ';sc.add(m);return m});
   // flight line: the exact path the physics gave
-  const RAD=6,trail=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:new T.Color(0x8c1408).convertSRGBToLinear(),transparent:true,opacity:.9,toneMapped:false,depthWrite:false}));trail.frustumCulled=false;trail.visible=false;sc.add(trail);let segs=0,hop=0;
+  const RAD=6,trail=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,toneMapped:false,depthWrite:false}));trail.frustumCulled=false;trail.visible=false;sc.add(trail);let segs=0,hop=0;
   line=r=>{hop=0;if(r.pts[0][1]<.2)kick(r.pts[0][0],r.pts[0][2],.9);segs=Math.min(260,Math.max(8,Math.ceil(r.pts.length/3)));const n=r.pts.length-1,at=t=>{const f=clamp(t,0,1)*n,i=Math.min(n-1,Math.floor(f)),k=f-i,a=r.pts[i],b=r.pts[i+1];return new T.Vector3(mix(a[0],b[0],k),mix(a[1],b[1],k),mix(a[2],b[2],k))};
     const pos=[],ix=[],t=v(),a=v(),b=v();let last=new T.Vector3(0,0,1);
-    for(let i=0;i<=segs;i++){const p=at(i/segs);t.copy(at((i+.6)/segs)).sub(at((i-.6)/segs));if(t.lengthSq()<1e-9)t.copy(last);t.normalize();last=t.clone();a.crossVectors(t,Math.abs(t.y)>.95?new T.Vector3(1,0,0):UP).normalize();b.crossVectors(t,a);for(let j=0;j<RAD;j++){const u=j/RAD*6.283;pos.push(p.x+(a.x*Math.cos(u)+b.x*Math.sin(u))*.017,Math.max(.012,p.y+(a.y*Math.cos(u)+b.y*Math.sin(u))*.017),p.z+(a.z*Math.cos(u)+b.z*Math.sin(u))*.017);if(i<segs){const k=i*RAD,m=(j+1)%RAD;ix.push(k+j,k+RAD+j,k+m,k+m,k+RAD+j,k+RAD+m)}}}
+    for(let i=0;i<=segs;i++){const p=at(i/segs);t.copy(at((i+.6)/segs)).sub(at((i-.6)/segs));if(t.lengthSq()<1e-9)t.copy(last);t.normalize();last=t.clone();a.crossVectors(t,Math.abs(t.y)>.95?new T.Vector3(1,0,0):UP).normalize();b.crossVectors(t,a);for(let j=0;j<RAD;j++){const u=j/RAD*6.283;pos.push(p.x+(a.x*Math.cos(u)+b.x*Math.sin(u))*.006,Math.max(.012,p.y+(a.y*Math.cos(u)+b.y*Math.sin(u))*.006),p.z+(a.z*Math.cos(u)+b.z*Math.sin(u))*.006);if(i<segs){const k=i*RAD,m=(j+1)%RAD;ix.push(k+j,k+RAD+j,k+m,k+m,k+RAD+j,k+RAD+m)}}}
     trail.geometry.dispose();trail.geometry=new T.BufferGeometry();trail.geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));trail.geometry.setIndex(ix)};
   const ray=new T.Raycaster();ground=(x,y)=>{ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},cam);const h=ray.intersectObject(floor)[0];return h?[h.point.x,h.point.z]:null};
   origin=()=>{const q=new T.Vector3(g.gp[0],g.ph=='throw'?HAND:.05,g.gp[1]).project(cam);return[(q.x+1)/2*innerWidth,(1-q.y)/2*innerHeight]};
@@ -355,13 +367,16 @@ function world(files){
     if(home){view='home';if(!calm)yaw=Math.sin(now*.12)*.5}
     if(flying){kI=Math.min(run.pts.length-1,Math.floor((now-t0)/DT));[gx,gy,gz]=run.pts[kI];spin=run.turn[kI]}
     else if(s.k=='khutti'&&!thr)gy=.05;
-    if(pop>=0&&s.ph=='bat'){gy=popY(now-pop);spin=(now-pop)*17;if(gy<.03){gy=.03;pop=-1;send({t:'miss'})}}
+    if(tapAt>=0&&now-tapAt>.63){tapAt=-1;pop=now;knock(760);kick(gp[0],gp[1],.6);paint()}
+    if(pop>=0&&s.ph=='bat'){$('act').style.setProperty('--p',timing());gy=popY(popT());spin=end*popT()*15;if(gy<.03){gy=.03;pop=-1;send({t:'miss'})}}
     const w=now-swing,A=aimNow(),p=A.p,drawing=held>=0||!!drag,by=view=='bat'?A.yaw:lastBat,bd=dir(by),won=over&&s.sc[0]!=s.sc[1]?(s.sc[0]>s.sc[1]?0:1):-1;
     // batting side
     for(let i=0;i<3;i++){const k=crew[bt][i];k.hold.visible=i<s.n[bt];if(!k.hold.visible)continue;
       if(i==s.bi&&!over){
-        const from=flying&&!thr?s.shot.from:gp,rt=[-bd[1],bd[0]],to=thr?[-2.3,1.2]:home?[-.35,.8]:[from[0]-bd[0]*.98-rt[0]*.5,from[1]-bd[1]*.98-rt[1]*.5];
+        const from=flying&&!thr?s.shot.from:gp,rt=[-bd[1],bd[0]],fw=s.k=='bug'?.62:.98,sd=s.k=='bug'?.74:.5,to=thr?[-2.3,1.2]:home?[-.35,.8]:[from[0]-bd[0]*fw-rt[0]*sd,from[1]-bd[1]*fw-rt[1]*sd];
         const bug=s.k=='bug',ps=s.ph=='out'?PO.sad:thr?PO.ready:w<.75&&!home?(bug?track(w,[0,PO.back],[.1,PO.hit],[.32,PO.thru],[.75,PO.thru]):track(w,[0,PO.load],[.11,PO.flick],[.75,PO.flick])):pop>=0?PO.back:drawing?blend(PO.low,PO.load,p):s.ph=='place'?PO.idle:PO.low;
+        k.touch=null;
+        if(!thr&&!home&&!flying&&pop<0&&w>.75&&s.ph=='bat'){const sc1=gul.scale.x*.068,x=tapAt>=0||bug?end*sc1:0,u=tapAt>=0?now-tapAt:0,up=tapAt>=0?(u<.5?ease(u/.5):1-ease(clamp((u-.5)/.13,0,1)))*.42:.02;k.touch=[gp[0]+rt[0]*x-bd[0]*.01,.05+up,gp[1]+rt[1]*x-bd[1]*.01]}
         k.st.visible=!thr;go(k,to,dt,thr?Math.atan2(gx-to[0],-(gz-to[1])):home?0:by,view=='bat'?60:6,ps,w<.4?45:12,view=='bat'?.6:30)}
       else{k.st.visible=false;go(k,over?[(i-1)*1.4-3,-3]:home?[1.5,2.6]:[-9+i*1.3,R-7],dt,over?Math.PI:home?-.5:0,6,won==bt?PO.joy:PO.idle)}}
     // fielding side; while the first hit is pending only far-off stand-ins are drawn, never the real spots
@@ -372,18 +387,19 @@ function world(files){
       let to=home?[-3.2+i*6.2,-6-i*2.4]:over?[(i-1)*1.4+3,-3]:spots[i]||[0,-15],sp=7,ps=home||s.ph=='place'?(i==sel||home?PO.ready:PO.idle):over?(won==ft?PO.joy:PO.idle):PO.ready,f=over?Math.PI:Math.atan2(gx-to[0],-(gz-to[1])),rate=10,jump=30;
       if(thr&&i==s.thr){const y=flying?s.shot.yaw:A.yaw,d=dir(y),b=flying?s.shot.from:gp;to=[b[0]-d[0]*.55+d[1]*.42,b[1]-d[1]*.55-d[0]*.42];f=y;jump=view=='throw'?.5:30;sp=view=='throw'?60:5;
         ps=flying?track(w,[0,PO.wind],[.1,PO.rel],[.4,PO.done],[1.2,PO.idle]):drawing?blend(PO.ready,PO.wind,Math.min(1,.35+p*1.3)):pose({la:[.25,-1,.1],ra:[-.3,-.8,.35],rf:[0,.35,.9]});rate=flying?40:12}
-      else if(flying&&!thr&&now-t0>.3){const c=run.caught;
+      else if(flying&&!thr&&now-t0>.3){const c=run.caught||run.drop;
         if(c&&c.i==i){const e=run.pts[c.k],m=clamp((kI-36)/Math.max(1,c.k-36),0,1),q=spots[i],l=dist(q,[e[0],e[2]])||1,x=[e[0]-(e[0]-q[0])/l*.3,e[2]-(e[2]-q[1])/l*.3];to=[mix(q[0],x[0],m),mix(q[1],x[1],m)];sp=14;if(dist(k.p,to)>1)k.p=to.slice();if(m<.97)to=[mix(q[0],x[0],Math.min(1,m+.06)),mix(q[1],x[1],Math.min(1,m+.06))]}
         else if(!c){const e=run.rest,d=dist(to,e)||1,m=Math.min(Math.max(0,d-1),(now-t0-.3)*6,9);to=[to[0]+(e[0]-to[0])/d*m,to[1]+(e[1]-to[1])/d*m]}}
-      if(flying&&!thr&&run.caught?.i==i&&kI>=run.caught.k-32){ps=PO.grab;rate=22}
+      const C=flying&&!thr&&(run.caught||run.drop);if(C&&C.i==i&&kI>=C.k-32&&kI<C.k+40){ps=PO.grab;rate=22}
       go(k,to,dt,f,sp,ps,rate,jump);
       if(flying&&!thr&&run.caught?.i==i&&kI==run.caught.k){gx=k.hand.x;gy=k.hand.y+.05;gz=k.hand.z}
       if(s.ph=='throw'&&i==s.thr){gx=k.hand.x;gy=k.hand.y;gz=k.hand.z}
       if(s.ph=='place'&&i==sel&&!home)ring.position.set(k.p[0],.025,k.p[1])}
+    if(s.ph=='fly'&&run.drop&&!run.said&&kI>=run.drop.k){run.said=1;shout('Dropped!');const h=run;setTimeout(()=>{if(run==h&&g&&g.ph=='fly')shout('')},1100)}
     snap=false;ring.visible=s.ph=='place'&&mine();
     gul.position.set(gx,gy,gz);gul.rotation.set(Math.PI/2+spin,-(flying?s.shot.yaw:view=='bat'||view=='throw'?A.yaw:0)+Math.PI/2*(flying||pop>=0?0:1),0);
     if(!flying&&pop<0)gul.rotation.set(0,-(view=='bat'?A.yaw:0),Math.PI/2);
-    gul.scale.setScalar(clamp(cam.position.distanceTo(gul.position)/4.2,1,3.4));
+    gul.scale.setScalar(clamp(cam.position.distanceTo(gul.position)/(s.k=='bug'&&s.ph=='bat'?2:4.2),1,3.4));
     trail.visible=!!flying&&kI>2;if(trail.visible)trail.geometry.setDrawRange(0,Math.floor(kI/(run.pts.length-1)*segs)*RAD*6);
     // danda lying across the khutti: clear when near, faded out when far
     danda.visible=!!thr;if(thr){const fr=flying?s.shot.from:gp,a=Math.atan2(fr[0],-fr[1]),op=clamp((26-Math.hypot(cam.position.x,cam.position.z))/9,0,1),j=flying&&run.hit>0&&kI>=run.hit?now-(t0+run.hit*DT):0;danda.material.opacity=op;danda.visible=op>.02;danda.castShadow=op>.5;
@@ -391,13 +407,15 @@ function world(files){
     if(flying)while(hop<run.hops.length&&run.hops[hop][0]<=kI){const h=run.hops[hop++],e=run.pts[h[0]];kick(e[0],e[2],clamp(h[1]*.22,.5,1.8))}
     for(const d of dust){d.t+=dt;d.visible=d.t<1;if(d.visible){for(const[i,k]of['x','y','z'].entries())d.position[k]+=d.v[i]*dt;d.v=d.v.map(v=>v*(1-2.4*dt));d.scale.setScalar(d.f*(.25+d.t*.75));d.material.opacity=.75*(1-d.t)}}
     // arrow
-    const wv=sway();arrow.visible=shade.visible=mine()&&(s.ph=='bat'||s.ph=='throw');
-    if(arrow.visible){if(s.ph=='throw')point(gp[0],HAND,gp[1],A.yaw+wv[0],lift0('throw',p)+wv[1],p);else point(gx,Math.max(.1,gy),gz,A.yaw,.42,p)}
+    const wv=sway(),aiming=mine()&&(s.ph=='bat'||s.ph=='throw');dots.visible=aiming&&pop<0&&tapAt<0;
+    if(dots.visible){const k=s.ph=='throw'?'throw':s.k;point({k,from:gp,h:k=='throw'?HAND:k=='bug'?.5:.08,yaw:A.yaw+wv[0],el:lift0(k,p)+wv[1],v:force(k,p)},p)}
+    chalk.forEach((m,i)=>{m.visible=aiming;if(aiming){const a=mid+(i?LIM:-LIM),d=dir(a);let l=1;while(l<60&&Math.hypot(gp[0]+d[0]*l,gp[1]+d[1]*l)<R)l+=.5;m.scale.y=l;m.position.set(gp[0]+d[0]*(l/2+.35),.012,gp[1]+d[1]*(l/2+.35));m.rotation.set(-Math.PI/2,-a,0)}});
+    marks.forEach((m,i)=>{const on=aiming&&s.ph=='bat'&&s.k=='bug'&&pop<0&&(i?-1:1)==end;m.material.color.setHex(on?0xffc91f:0xfff1c4)});
     // camera
     const y=dir(yaw),rt=[-y[1],y[0]];let hard=prev!=view;
     if(view=='home'){const n=cam.aspect<1;want.set(y[0]*-(n?5.4:4.6)+.6,1.75,y[1]*-(n?5.4:4.6));look.set(n?0:-1.5*y[1]*-1,n?.1:.75,n?-1:-1);hard=true}
     else if(view=='orbit'){const c=Math.cos(pit)*zoom;want.set(gp[0]-y[0]*c,Math.sin(pit)*zoom+.4,gp[1]-y[1]*c);look.set(gp[0],.6,gp[1])}
-    else if(view=='bat'){const n=cam.aspect<1,c=n?4.6:3.9,o=n?.35:.85,q=n?-.35:.35;want.set(gp[0]-y[0]*c+rt[0]*o,2.5,gp[1]-y[1]*c+rt[1]*o);look.set(gp[0]+y[0]*4+rt[0]*q,.05+pit*1.1,gp[1]+y[1]*4+rt[1]*q);hard=true}
+    else if(view=='bat'){const n=cam.aspect<1,c=(n?4.6:3.9)-(s.k=='bug'?.9:0),o=n?.35:.85,q=n?-.35:.35;want.set(gp[0]-y[0]*c+rt[0]*o,2.5,gp[1]-y[1]*c+rt[1]*o);look.set(gp[0]+y[0]*4+rt[0]*q,.05+pit*1.1,gp[1]+y[1]*4+rt[1]*q);hard=true}
     else if(view=='throw'){const c=3.7;want.set(gp[0]-y[0]*c+rt[0]*.7,3.05,gp[1]-y[1]*c+rt[1]*.7);look.set(gp[0]+y[0]*6,1+pit*2.2,gp[1]+y[1]*6);hard=true}
     else if(run){const d=dir(s.shot.yaw),b=thr?3.6:5.2,q=[-d[1],d[0]],sd=thr?1.3:2.6;want.set(gx-d[0]*b+q[0]*sd,Math.max(1.25,gy*.75+(thr?.9:1.5)),gz-d[1]*b+q[1]*sd);look.set(gx,Math.max(.4,gy),gz);hard=false}
     if(hard){cam.position.copy(want);at.copy(look)}else{cam.position.lerp(want,1-Math.exp(-dt*(view=='orbit'?14:4.5)));at.lerp(look,1-Math.exp(-dt*12))}
