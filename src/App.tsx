@@ -119,13 +119,14 @@ const WORD_WARRIORS: Game = {
 const GUESS_GAMES: Game = { id: 'guess-games', title: 'Guess Games', img: '/images/games/guess-games.jpg?v=2', src: '/guess-games.html', tag: 'Fun' }
 const ARROW_BATTLE: Game = { id: 'arrow-battle', title: 'Arrow Battle', img: '/images/games/arrow-battle.jpg', src: '/arrow-battle.html', tag: 'Fun' }
 const SNIPER_ISLAND: Game = { id: 'sniper-island', title: 'Sniper Island', img: '/images/games/sniper-island.jpg', src: '/sniper-island.html', tag: 'Fun' }
+const GULLI_DANDA: Game = { id: 'gulli-danda', title: 'Gulli Danda', img: '/images/games/gulli-danda.jpg', src: '/gulli-danda/index.html', tag: 'Fun' }
 const CAR_RACE: Game = { id: 'car-race', title: 'Car Race', img: '/images/games/car-race.jpg', src: '/car-race.html', tag: 'Fun' }
 const HILL_RACE: Game = { id: 'hill-race', title: 'Hill Race', img: '/images/games/hill-race.jpg', src: '/hill-race.html', tag: 'Fun' }
 const WORD_CAR_RACE: Game = { id: 'word-car-race', title: 'Word Car Race', img: '/images/games/car-race-words.jpg', src: '/car-race-words.html', tag: 'Reading' }
 const WORD_HILL_RACE: Game = { id: 'word-hill-race', title: 'Word Hill Race', img: '/images/games/hill-race-words.jpg', src: '/hill-race-words.html', tag: 'Reading' }
 const MEMORY_TILES: Game = { id: 'memory-tiles', title: 'Memory Match', img: '/images/games/card-matching.jpg', src: '/memory-tiles.html', tag: 'Reading' }
 const HIDE_SEEK: Game = { id: 'house-hide-seek', title: 'House Hide & Seek', img: '/images/games/hide-seek.jpg', src: '/hide-seek.html', tag: 'Fun' }
-const FUN_GAMES: Game[] = [SUPERHERO, SNIPER_ISLAND, ARROW_BATTLE, CAR_RACE, HILL_RACE, GUESS_GAMES, HIDE_SEEK, SKY_BRIDGE, HIDE_SHOOT, LUDO]
+const FUN_GAMES: Game[] = [SUPERHERO, GULLI_DANDA, SNIPER_ISLAND, ARROW_BATTLE, CAR_RACE, HILL_RACE, GUESS_GAMES, HIDE_SEEK, SKY_BRIDGE, HIDE_SHOOT, LUDO]
 
 const SKILLS: Skill[] = [
   {
