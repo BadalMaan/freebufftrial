@@ -1263,8 +1263,8 @@ async function choose(lane) {
     }
   }
   const style = gate.style || 'color';
-  // this player's own fixed road: the trap doors on each level were decided before the race
-  const isBad = p.bad[gi].includes(lane);
+  // no fixed road: every door is a fresh chance, 65 % pass and 35 % hit
+  const isBad = rand() < 0.35;
   if (isBad) (p.hit[gi] = p.hit[gi] || []).includes(lane) || p.hit[gi].push(lane);
   const type = p.traps[gi][lane];
   obstacleTick = [];
