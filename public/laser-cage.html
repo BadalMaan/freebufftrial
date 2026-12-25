@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#9fc6d8">
+<title>Laser Cage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; overflow: hidden; background: #9fc6d8; touch-action: none; }
+  body { font-family: "Baloo 2", system-ui, sans-serif; color: #1c1a2e; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  button { font-family: inherit; border: 0; cursor: pointer; background: none; color: inherit; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+
+  /* top: every player */
+  #hud { position: fixed; z-index: 5; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 10px; pointer-events: none; padding: 0 10px; }
+  .pl { width: 62px; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .3s, opacity .3s; }
+  .pl i { position: relative; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--c); box-shadow: 0 0 0 3px #fff, 0 6px 12px -6px rgba(0,0,0,.6); }
+  .pl i::after { content: ""; width: 44%; height: 30%; border-radius: 5px; background: rgba(15,25,45,.75); box-shadow: inset 0 2px 0 rgba(255,255,255,.35); transform: translateY(-14%); }
+  .pl b { max-width: 70px; color: #fff; font-size: 13px; font-weight: 800; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+  .pl.now { transform: scale(1.15); }
+  .pl.now i { box-shadow: 0 0 0 3px #fff, 0 0 0 7px var(--c), 0 6px 14px -4px rgba(0,0,0,.6); }
+  .pl.out { opacity: .45; filter: grayscale(1); }
+  .pl.out i::before { content: ""; position: absolute; inset: 8px; z-index: 1; background: linear-gradient(45deg, transparent 44%, #ff3b4f 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, #ff3b4f 44% 56%, transparent 56%); }
+
+  #who { position: fixed; z-index: 4; left: 50%; top: max(92px, calc(env(safe-area-inset-top) + 84px)); transform: translateX(-50%); padding: 6px 40px 3px; color: #fff; font-size: 28px; font-weight: 800; line-height: 1; white-space: nowrap; pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--c, #333) 22%, var(--c, #333) 78%, transparent); text-shadow: 0 2px 3px rgba(0,0,0,.35); }
+  #shoot { position: fixed; z-index: 5; left: 50%; bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 40px 6px; border-radius: 22px;
+    font-size: 30px; font-weight: 800; letter-spacing: 1px; color: #fff; background: linear-gradient(180deg, #ff4f6d, #d61f45); box-shadow: 0 0 0 3px #fff, 0 7px 0 3px #8f1029, 0 16px 24px -8px rgba(0,0,0,.5); transition: opacity .2s, transform .1s; }
+  #shoot:active { transform: translateX(-50%) translateY(4px); }
+  #shoot.off { opacity: .45; pointer-events: none; }
+  #shoot svg { width: 30px; height: 30px; }
+
+  /* pass the screen: the next player's name */
+  .ov { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; }
+  #cover { background: radial-gradient(circle at 50% 40%, var(--c2), var(--c) 70%); color: #fff; }
+  #cover .ic { width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,.22); box-shadow: inset 0 0 0 5px rgba(255,255,255,.7); display: grid; place-items: center; }
+  #cover .ic::after { content: ""; width: 46%; height: 30%; border-radius: 10px; background: rgba(15,25,45,.75); transform: translateY(-14%); }
+  #cvN { font-size: clamp(42px, 10vw, 74px); font-weight: 800; line-height: 1; text-shadow: 0 4px 0 rgba(0,0,0,.15); max-width: 92vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .big { min-width: 180px; padding: 12px 36px 8px; border-radius: 22px; font-size: 30px; font-weight: 800; color: #1c1a2e; background: #fff; box-shadow: 0 7px 0 rgba(0,0,0,.22), 0 16px 26px -10px rgba(0,0,0,.45); }
+  .big:active { transform: translateY(5px); box-shadow: 0 2px 0 rgba(0,0,0,.22); }
+  .big.go { color: #fff; background: linear-gradient(180deg, #46d18a, #1c9d5c); box-shadow: 0 7px 0 #116b3c, 0 16px 26px -10px rgba(0,0,0,.45); }
+
+  /* setup and the end */
+  #setup, #over { background: rgba(160,200,220,.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .panel { width: min(94vw, 520px); padding: 24px 22px 26px; border-radius: 28px; background: rgba(255,255,255,.94); box-shadow: 0 30px 60px -24px rgba(20,40,70,.55); display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .panel h1 { font-size: clamp(42px, 9vw, 64px); line-height: .9; font-weight: 800; color: #1d2b44; letter-spacing: 1px; }
+  .panel h1 span { color: #ff3b5c; }
+  #count { display: flex; gap: 8px; }
+  #count button { width: 54px; height: 54px; border-radius: 17px; font-size: 26px; font-weight: 800; background: #eef4f8; box-shadow: inset 0 0 0 2px #d6e3ec; }
+  #count button.on { color: #fff; background: linear-gradient(180deg, #ff5d7a, #d61f45); box-shadow: 0 4px 0 #8f1029; }
+  #names { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .nm { display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; border-radius: 16px; background: #f4f8fb; box-shadow: inset 0 0 0 2px #e1ebf2; }
+  .nm i { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--c); }
+  .nm input { width: 100%; min-width: 0; border: 0; outline: 0; background: none; font: 700 18px "Baloo 2", system-ui, sans-serif; color: #1c1a2e; }
+  .row2 { display: flex; gap: 12px; }
+  #back { position: fixed; z-index: 11; top: max(12px, env(safe-area-inset-top)); left: 12px; padding: 6px 14px 3px; border-radius: 14px; font-size: 20px; font-weight: 800; background: #fff; box-shadow: 0 6px 14px -8px rgba(0,0,0,.5); }
+  #over .crown { font-size: 64px; line-height: 1; }
+  #wName { font-size: clamp(40px, 9vw, 64px); font-weight: 800; line-height: 1; max-width: 86vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #9fc6d8; color: #fff; font-size: 26px; font-weight: 800; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hud" hidden></div>
+<div id="who" hidden></div>
+<button id="shoot" class="off" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>SHOOT</button>
+
+<div class="ov" id="setup">
+  <button id="back">←</button>
+  <div class="panel">
+    <h1>LASER <span>CAGE</span></h1>
+    <div id="count"></div>
+    <div id="names"></div>
+    <button class="big go" id="start">START</button>
+  </div>
+</div>
+<div class="ov" id="cover" hidden>
+  <div class="ic"></div>
+  <div id="cvN"></div>
+  <button class="big" id="go">GO</button>
+</div>
+<div class="ov" id="over" hidden>
+  <div class="panel">
+    <div class="crown">👑</div>
+    <div id="wName"></div>
+    <div class="row2"><button class="big go" id="again">AGAIN</button><button class="big" id="menu">MENU</button></div>
+  </div>
+</div>
+<div id="loading">…</div>
+
+<script type="module">
+import * as THREE from 'three';
+const $ = (id) => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const COLORS = [['#ff4f6d', '#ff8fa3'], ['#3f8cff', '#8fbcff'], ['#ffb020', '#ffd27a'], ['#25c26e', '#7fe3ab'], ['#a35cff', '#cfa6ff'], ['#ff7a2f', '#ffb27f']];
+
+/* ── renderer, scene, light ──────────────────────────── */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#a9cfe0');
+scene.fog = new THREE.Fog('#a9cfe0', 60, 170);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
+scene.add(new THREE.HemisphereLight('#eef6ff', '#5f8a5a', 1.15));
+const sun = new THREE.DirectionalLight('#fff3df', 2.1); sun.position.set(-14, 34, 12); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 5, far: 80 }); sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+/* ── textures ────────────────────────────────────────── */
+function canvasTex(w, h, draw, rep) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); }
+  return t;
+}
+// perforated metal: rows of round holes on brushed blue steel
+const plateTex = (base) => canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; g.fillRect(Math.random() * w, Math.random() * h, rand(4, 30), 1); }
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const cx = x * 32 + (y % 2) * 16 + 8, cy = y * 32 + 16;
+    g.fillStyle = 'rgba(8,14,28,.85)'; g.beginPath(); g.arc(cx, cy, 8.5, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(cx, cy + 2, 8.5, 0.2, Math.PI - 0.2); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.22)'; g.stroke();
+  }
+}, 1);
+const netTex = canvasTex(128, 128, (g, w, h) => {
+  g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(48,54,60,.95)'; g.lineWidth = 5;
+  for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64 + h, h); g.stroke(); g.beginPath(); g.moveTo(i * 64, h); g.lineTo(i * 64 + h, 0); g.stroke(); }
+}, 1);
+netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
+const grassTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#5f9e4f'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(40,90,30,.25)' : 'rgba(170,220,120,.18)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 3); }
+}, 40);
+
+/* ── the cage: a hexagon of hex tiles inside a net ───── */
+const S = 1;                 // tile size (corner radius)
+const N = 6;                 // rings of tiles round the middle
+const RW = Math.sqrt(3) * N * S + 2.1;   // wall corner radius
+const cage = new THREE.Group(); scene.add(cage);
+const tileGeo = new THREE.CylinderGeometry(S * 0.94, S * 0.9, 0.32, 6);
+const tileMats = [
+  new THREE.MeshStandardMaterial({ map: plateTex('#5f7da8'), roughness: 0.45, metalness: 0.55 }),
+  new THREE.MeshStandardMaterial({ map: plateTex('#40567a'), roughness: 0.5, metalness: 0.55 }),
+  new THREE.MeshStandardMaterial({ map: plateTex('#7891b8'), roughness: 0.45, metalness: 0.5 }),
+];
+const tiles = [];
+for (let q = -N; q <= N; q++) for (let r = -N; r <= N; r++) {
+  const s = -q - r; if (Math.abs(s) > N) continue;
+  const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(s));
+  const x = Math.sqrt(3) * S * (q + r / 2), z = 1.5 * S * r;
+  const mat = ring === 2 || ring === 3 ? tileMats[1] : ring === 0 ? tileMats[2] : tileMats[0];
+  const m = new THREE.Mesh(tileGeo, mat); m.position.set(x, -0.16, z); m.receiveShadow = true; m.castShadow = true;
+  m.userData.tile = tiles.length; cage.add(m);
+  tiles.push({ q, r, x, z, mesh: m, alive: true, hit: [] });
+}
+// rim frame, posts, rails and the net
+const rimMat = new THREE.MeshStandardMaterial({ color: '#7a5a3c', roughness: 0.8, metalness: 0.3 });
+const blackMat = new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.6, metalness: 0.4 });
+const deckMat = new THREE.MeshStandardMaterial({ color: '#2c4566', roughness: 0.7, metalness: 0.3 });
+const corner = (i, rad = RW) => new THREE.Vector3(Math.cos(i * Math.PI / 3) * rad, 0, Math.sin(i * Math.PI / 3) * rad);
+const WALL_H = 5.2;
+for (let i = 0; i < 6; i++) {
+  const a = corner(i), b = corner(i + 1), mid = a.clone().add(b).multiplyScalar(0.5), len = a.distanceTo(b), ang = Math.atan2(b.z - a.z, b.x - a.x);
+  // the deck plate between the tiles and the wall
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(len, 0.5, 1.7), deckMat);
+  deck.position.copy(mid).multiplyScalar((mid.length() - 0.75) / mid.length()); deck.position.y = -0.25; deck.rotation.y = -ang; deck.receiveShadow = true; cage.add(deck);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.34, 0.34), rimMat); rail.position.copy(mid); rail.position.y = 0.17; rail.rotation.y = -ang; rail.castShadow = true; cage.add(rail);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, 0.18), blackMat); top.position.copy(mid); top.position.y = WALL_H; top.rotation.y = -ang; cage.add(top);
+  const net = new THREE.Mesh(new THREE.PlaneGeometry(len, WALL_H), new THREE.MeshBasicMaterial({ map: netTex.clone(), transparent: true, opacity: 0.9, alphaTest: 0.05, side: THREE.DoubleSide, depthWrite: false }));
+  net.material.map.repeat.set(len / 1.1, WALL_H / 1.1); net.material.map.needsUpdate = true;
+  net.position.copy(mid); net.position.y = WALL_H / 2; net.rotation.y = -ang + Math.PI / 2 + Math.PI / 2; cage.add(net);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, WALL_H + 0.6, 10), blackMat); post.position.copy(a); post.position.y = (WALL_H + 0.6) / 2 - 0.3; post.castShadow = true; cage.add(post);
+}
+// the cage stands high over a field: holes look down onto grass far below
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -38; ground.receiveShadow = true; scene.add(ground);
+
+
+/* ── players: small blocky racers with a laser gun ───── */
+function makeRacer(col) {
+  const g = new THREE.Group();
+  const suit = new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 });
+  const dark = new THREE.MeshStandardMaterial({ color: '#1d2433', roughness: 0.5 });
+  const skin = new THREE.MeshStandardMaterial({ color: '#f0c49c', roughness: 0.7 });
+  const visor = new THREE.MeshStandardMaterial({ color: '#16202e', roughness: 0.15, metalness: 0.6 });
+  const add = (geo, m, x, y, z, p = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
+  const body = new THREE.Group(); g.add(body);
+  add(new THREE.BoxGeometry(0.24, 0.62, 0.26), dark, -0.15, 0.31, 0, body);
+  add(new THREE.BoxGeometry(0.24, 0.62, 0.26), dark, 0.15, 0.31, 0, body);
+  add(new THREE.BoxGeometry(0.66, 0.66, 0.38), suit, 0, 0.95, 0, body);
+  add(new THREE.SphereGeometry(0.3, 20, 16), skin, 0, 1.52, 0, body);
+  add(new THREE.SphereGeometry(0.32, 20, 16, 0, Math.PI * 2, 0, 1.4), suit, 0, 1.55, 0, body);
+  add(new THREE.BoxGeometry(0.42, 0.14, 0.1), visor, 0, 1.52, 0.26, body);
+  add(new THREE.BoxGeometry(0.18, 0.5, 0.2), suit, -0.42, 0.95, 0.12, body).rotation.x = -1.2;
+  add(new THREE.BoxGeometry(0.18, 0.5, 0.2), suit, 0.42, 0.95, 0.12, body).rotation.x = -1.2;
+  const gun = new THREE.Group(); gun.position.set(0.12, 1.02, 0.42); body.add(gun);
+  add(new THREE.BoxGeometry(0.16, 0.2, 0.62), dark, 0, 0, 0, gun);
+  const tip = add(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 10), new THREE.MeshBasicMaterial({ color: col }), 0, 0, 0.36, gun); tip.rotation.x = Math.PI / 2;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.8, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+  g.userData = { body, ring }; g.scale.setScalar(1.25);
+  return g;
+}
+
+/* ── game state ──────────────────────────────────────── */
+const G = { phase: 'setup', players: [], order: [], turnK: 0, round: 0, cur: null, aim: null, spin: null, shots: [] };
+const KEY = 'gp-laser-cage';
+const setup = Object.assign({ n: 3, names: [] }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(setup)); } catch (e) { /* fine */ } };
+
+function renderSetup() {
+  $('count').innerHTML = '';
+  for (let n = 2; n <= 6; n++) { const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', n === setup.n); b.onclick = () => { sfx.tap(); setup.n = n; save(); renderSetup(); }; $('count').appendChild(b); }
+  $('names').innerHTML = '';
+  for (let i = 0; i < setup.n; i++) {
+    const r = document.createElement('div'); r.className = 'nm'; r.style.setProperty('--c', COLORS[i][0]);
+    const inp = document.createElement('input'); inp.maxLength = 12; inp.placeholder = 'Player ' + (i + 1); inp.value = setup.names[i] || '';
+    inp.oninput = () => { setup.names[i] = inp.value; save(); };
+    r.append(document.createElement('i'), inp); $('names').appendChild(r);
+  }
+}
+function buildHud() {
+  $('hud').innerHTML = '';
+  G.players.forEach((p) => { const d = document.createElement('div'); d.className = 'pl'; d.style.setProperty('--c', p.color); d.innerHTML = '<i></i><b></b>'; d.querySelector('b').textContent = p.name; p.el = d; $('hud').appendChild(d); });
+}
+function updateHud() { G.players.forEach((p) => { p.el.classList.toggle('out', p.out); p.el.classList.toggle('now', G.cur === p && G.phase === 'place'); }); }
+
+function newGame() {
+  G.players.forEach((p) => scene.remove(p.obj));
+  tiles.forEach((t) => { t.alive = true; t.hit = []; t.mesh.visible = true; t.mesh.position.set(t.x, -0.16, t.z); t.mesh.rotation.set(0, 0, 0); });
+  G.players = Array.from({ length: setup.n }, (_, i) => {
+    const obj = makeRacer(COLORS[i][0]); obj.visible = false; cage.add(obj);
+    return { i, name: (setup.names[i] || '').trim() || 'Player ' + (i + 1), color: COLORS[i][0], color2: COLORS[i][1], obj, out: false, tile: -1, dir: 0 };
+  });
+  G.round = 0; buildHud();
+  $('setup').hidden = true; $('over').hidden = true; $('hud').hidden = false;
+  startRound();
+}
+function startRound() {
+  G.round++;
+  G.shots = [];
+  const alive = G.players.filter((p) => !p.out);
+  const k = (G.round - 1) % alive.length;
+  G.order = alive.slice(k).concat(alive.slice(0, k));   // a different player starts each round
+  alive.forEach((p) => { p.tile = -1; p.obj.visible = false; p.obj.position.y = 0; p.obj.rotation.set(0, 0, 0); });
+  G.turnK = 0; nextTurn();
+}
+function nextTurn() {
+  if (G.turnK >= G.order.length) return reveal();
+  const p = G.order[G.turnK++];
+  G.cur = p; G.phase = 'cover'; G.aim = null;
+  $('shoot').hidden = true; $('who').hidden = true; updateHud();
+  $('cover').style.setProperty('--c', p.color); $('cover').style.setProperty('--c2', p.color2);
+  $('cvN').textContent = p.name; $('cover').hidden = false;
+}
+$('go').onclick = () => {
+  ac(); sfx.tap(); $('cover').hidden = true;
+  G.phase = 'place'; const p = G.cur;
+  $('who').textContent = p.name; $('who').style.setProperty('--c', p.color); $('who').hidden = false;
+  $('shoot').hidden = false; $('shoot').classList.add('off'); updateHud();
+};
+
+/* place: tap a tile to stand on it, drag to aim, SHOOT */
+function standOn(i) {
+  const t = tiles[i]; if (!t || !t.alive || G.phase !== 'place') return;
+  const p = G.cur; p.tile = i;
+  p.obj.visible = true; p.obj.position.set(t.x, 0, t.z); p.obj.scale.setScalar(0.01);
+  p.pop = 0; sfx.step();
+  if (G.aim == null) setAim(Math.atan2(-t.x, -t.z) || 0); // face the middle first
+  $('shoot').classList.remove('off');
+}
+function setAim(a) {
+  G.aim = a; const p = G.cur; p.dir = a; p.obj.rotation.y = a;
+  if (p.tile < 0) return;
+  showAimLine(p);
+}
+const aimLine = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, depthWrite: false }));
+aimLine.rotation.x = -Math.PI / 2; aimLine.visible = false; cage.add(aimLine);
+const aimMat = aimLine.material;
+aimMat.map = canvasTex(64, 8, (g) => { for (let i = 0; i < 4; i++) { g.fillStyle = '#fff'; g.fillRect(i * 16, 0, 10, 8); } }); aimMat.map.wrapS = THREE.RepeatWrapping;
+function rayLen(x, z, dx, dz) {
+  // distance from (x,z) along (dx,dz) to the hexagon wall
+  let best = 99;
+  for (let i = 0; i < 6; i++) {
+    const a = corner(i, RW - 0.4), b = corner(i + 1, RW - 0.4), ex = b.x - a.x, ez = b.z - a.z;
+    const den = dx * ez - dz * ex; if (Math.abs(den) < 1e-6) continue;
+    const t = ((a.x - x) * ez - (a.z - z) * ex) / den, u = ((a.x - x) * dz - (a.z - z) * dx) / den;
+    if (t > 0 && u >= 0 && u <= 1) best = Math.min(best, t);
+  }
+  return best;
+}
+function showAimLine(p) {
+  const t = tiles[p.tile], dx = Math.sin(p.dir), dz = Math.cos(p.dir), L = rayLen(t.x, t.z, dx, dz) - 0.7;
+  aimLine.visible = true; aimLine.scale.set(0.12, L, 1);
+  aimLine.position.set(t.x + dx * (0.7 + L / 2), 0.05, t.z + dz * (0.7 + L / 2));
+  aimLine.rotation.set(-Math.PI / 2, 0, p.dir);  // local Y of the plane runs along the aim
+  aimMat.map.repeat.set(L / 0.8, 1); aimMat.map.rotation = Math.PI / 2;
+}
+function tilesOnLaser(i, a) {
+  const t = tiles[i], dx = Math.sin(a), dz = Math.cos(a), out = [];
+  tiles.forEach((u, k) => {
+    if (!u.alive || k === i) return;
+    const vx = u.x - t.x, vz = u.z - t.z, along = vx * dx + vz * dz;
+    if (along < 0.8) return;
+    if (Math.abs(vx * dz - vz * dx) < 0.78 * S) out.push(k);
+  });
+  return out;
+}
+$('shoot').onclick = () => {
+  const p = G.cur; if (G.phase !== 'place' || p.tile < 0) return;
+  ac(); G.phase = 'fire'; $('shoot').classList.add('off'); aimLine.visible = false;
+  const hit = tilesOnLaser(p.tile, p.dir);
+  G.shots.push({ p, tile: p.tile, dir: p.dir, hit });
+  fireBeam(p, p.tile, p.dir, 0.9);
+  sfx.laser();
+  setTimeout(() => {
+    // the shooter vanishes, the cage spins so nobody can tell where they stood
+    p.fade = 1; sfx.whoosh();
+    setTimeout(() => { p.obj.visible = false; p.fade = 0; $('who').hidden = true; $('shoot').hidden = true; shuffleCage(() => nextTurn()); }, 450);
+  }, 1000);
+};
+
+/* laser beams */
+const beams = [];
+function fireBeam(p, ti, a, life) {
+  const t = tiles[ti], dx = Math.sin(a), dz = Math.cos(a), L = rayLen(t.x, t.z, dx, dz);
+  const g = new THREE.Group(); g.position.set(t.x, 1.02, t.z); g.rotation.y = a; cage.add(g);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, L, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, L, 12), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  [core, glow].forEach((m) => { m.rotation.x = Math.PI / 2; m.position.z = L / 2 + 0.5; g.add(m); });
+  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 10), glow.material.clone()); spark.position.z = L + 0.4; g.add(spark);
+  beams.push({ g, life, t: 0 });
+}
+
+/* the cage spins round between players */
+function shuffleCage(done) {
+  G.phase = 'spin';
+  const from = cage.rotation.y, to = from + Math.PI * 2 + Math.floor(rand(1, 6)) * Math.PI / 3;
+  G.spin = { from, to, t: 0, T: 1.5, done };
+}
+
+/* everyone has shot: show them all, then the lasers break the floor */
+async function reveal() {
+  G.phase = 'reveal'; G.cur = null; updateHud();
+  $('who').hidden = true; $('shoot').hidden = true;
+  const alive = G.order;
+  // stand everyone up; two on one tile share it
+  const by = {}; alive.forEach((p) => (by[p.tile] = by[p.tile] || []).push(p));
+  alive.forEach((p) => {
+    const t = tiles[p.tile], grp = by[p.tile], k = grp.indexOf(p), off = grp.length > 1 ? 0.4 : 0;
+    p.obj.visible = true; p.obj.position.set(t.x + Math.cos(k * 2.1) * off, 0, t.z + Math.sin(k * 2.1) * off); p.obj.rotation.y = p.dir; p.pop = 0; p.obj.scale.setScalar(0.01);
+  });
+  sfx.whoosh();
+  await wait(1300);
+  const broken = new Set();
+  for (const s of G.shots) {
+    fireBeam(s.p, s.tile, s.dir, 1.1); sfx.laser();
+    await wait(500);
+    s.hit.forEach((k) => { if (!broken.has(k)) { broken.add(k); crack(k); } });
+    await wait(650);
+  }
+  await wait(300);
+  // the broken tiles drop away
+  broken.forEach((k) => dropTile(k));
+  if (broken.size) sfx.crash();
+  await wait(450);
+  const fell = alive.filter((p) => broken.has(p.tile));
+  fell.forEach((p, i) => setTimeout(() => { p.falling = { v: 0 }; sfx.fall(); }, i * 120));
+  await wait(fell.length ? 2200 : 900);
+  const left = alive.filter((p) => !broken.has(p.tile));
+  if (left.length === 0) {
+    // all of them fell together: nobody is out, they climb back for another round
+    fell.forEach((p) => { p.falling = null; p.obj.visible = false; });
+  } else fell.forEach((p) => { p.out = true; p.obj.visible = false; p.falling = null; });
+  updateHud();
+  const still = G.players.filter((p) => !p.out);
+  const free = tiles.filter((t) => t.alive).length;
+  if (still.length === 1) return gameOver(still[0]);
+  if (free < still.length) return gameOver(null, still);
+  await wait(400);
+  still.forEach((p) => { p.obj.visible = false; });
+  startRound();
+}
+function crack(k) { const t = tiles[k]; t.crackT = 0; t.mesh.material = t.mesh.material.clone(); t.mesh.material.emissive = new THREE.Color('#ff3030'); }
+function dropTile(k) { const t = tiles[k]; t.alive = false; t.drop = { v: 0, r: new THREE.Vector3(rand(-3, 3), rand(-2, 2), rand(-3, 3)) }; }
+function gameOver(w, tie) {
+  G.phase = 'over'; sfx.win();
+  $('wName').textContent = w ? w.name : tie.map((p) => p.name).join(' · ');
+  $('wName').style.color = w ? w.color : '#1d2b44';
+  $('over').hidden = false;
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ── input ───────────────────────────────────────────── */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let drag = null;
+function floorPoint(e) {
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const p = new THREE.Vector3(); if (!ray.ray.intersectPlane(floor, p)) return null;
+  return cage.worldToLocal(p);
+}
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', (e) => { ac(); if (G.phase !== 'place') return; drag = { x: e.clientX, y: e.clientY, moved: 0 }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', (e) => {
+  if (!drag || G.phase !== 'place') return;
+  drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY;
+  const p = G.cur; if (drag.moved < 10 || p.tile < 0) return;
+  const f = floorPoint(e); if (!f) return;
+  const t = tiles[p.tile], dx = f.x - t.x, dz = f.z - t.z;
+  if (dx * dx + dz * dz > 0.3) setAim(Math.atan2(dx, dz));
+});
+cv.addEventListener('pointerup', (e) => {
+  if (!drag) return; const tap = drag.moved < 10; drag = null;
+  if (!tap || G.phase !== 'place') return;
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(tiles.filter((t) => t.alive).map((t) => t.mesh), false)[0];
+  if (hit) standOn(hit.object.userData.tile);
+});
+
+/* ── sound ───────────────────────────────────────────── */
+let AC = null;
+function ac() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { /* no sound */ } }
+function tone(f, f2, d, type = 'sine', v = 0.12, at = 0) {
+  if (!AC) return; const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d, v = 0.2, f = 900) {
+  if (!AC) return; const b = AC.createBuffer(1, AC.sampleRate * d, AC.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
+  const s = AC.createBufferSource(), fl = AC.createBiquadFilter(), g = AC.createGain(); fl.type = 'lowpass'; fl.frequency.value = f; g.gain.value = v;
+  s.buffer = b; s.connect(fl).connect(g).connect(AC.destination); s.start();
+}
+const sfx = {
+  tap: () => tone(700, 500, 0.08, 'triangle', 0.08),
+  step: () => tone(300, 520, 0.12, 'triangle', 0.1),
+  laser: () => { tone(1800, 200, 0.45, 'sawtooth', 0.07); tone(900, 120, 0.5, 'square', 0.04); },
+  whoosh: () => noise(0.5, 0.12, 1400),
+  crash: () => { noise(0.8, 0.35, 700); tone(160, 50, 0.6, 'square', 0.08); },
+  fall: () => tone(700, 90, 1.1, 'triangle', 0.1),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.3, 'triangle', 0.1, i * 0.1)),
+};
+
+/* ── camera and loop ─────────────────────────────────── */
+function resize() {
+  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
+  // from high over one side, looking down into the cage (the whole cage fits)
+  const a = camera.aspect, R = RW + 0.6, tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const d = Math.max((R * 0.92) / tv + 4, (R * 0.84) / (tv * a) + 2);
+  const pitch = 1.06;
+  camera.position.set(0, Math.sin(pitch) * d, Math.cos(pitch) * d); camera.lookAt(0, -0.8, 0.6);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (G.phase === 'setup' || G.phase === 'over') cage.rotation.y += dt * 0.08;
+  if (G.spin) {
+    const s = G.spin; s.t += dt; const k = Math.min(1, s.t / s.T), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    cage.rotation.y = s.from + (s.to - s.from) * e;
+    if (k >= 1) { G.spin = null; s.done(); }
+  }
+  G.players.forEach((p) => {
+    const o = p.obj; if (!o.visible) return;
+    if (p.pop != null && p.pop < 1) { p.pop = Math.min(1, p.pop + dt * 4); const k = p.pop; o.scale.setScalar(1.25 * Math.max(0.01, 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2))); }
+    if (p.fade) { o.scale.multiplyScalar(0.86); o.position.y += dt * 3; }
+    if (p.falling) { p.falling.v += 30 * dt; o.position.y -= p.falling.v * dt; o.rotation.x += dt * 3; o.rotation.z += dt * 2; }
+    o.userData.body.position.y = Math.sin(now / 300 + p.i) * 0.025;
+  });
+  tiles.forEach((t) => {
+    if (t.crackT != null && t.alive) { t.crackT += dt; t.mesh.material.emissiveIntensity = 0.4 + Math.abs(Math.sin(t.crackT * 14)) * 0.6; t.mesh.position.x = t.x + Math.sin(t.crackT * 60) * 0.04; }
+    if (t.drop) {
+      t.drop.v += 26 * dt; t.mesh.position.y -= t.drop.v * dt; t.mesh.rotation.x += t.drop.r.x * dt; t.mesh.rotation.z += t.drop.r.z * dt;
+      if (t.mesh.position.y < -36) { t.mesh.visible = false; t.drop = null; t.crackT = null; }
+    }
+  });
+  for (let i = beams.length - 1; i >= 0; i--) {
+    const b = beams[i]; b.t += dt; const k = b.t / b.life;
+    b.g.children.forEach((m) => { if (m.material.transparent) m.material.opacity = 0.6 * (1 - k); });
+    b.g.scale.set(1 - k * 0.6, 1 - k * 0.6, 1);
+    if (k >= 1) { cage.remove(b.g); b.g.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); beams.splice(i, 1); }
+  }
+  renderer.render(scene, camera);
+});
+
+/* ── buttons ─────────────────────────────────────────── */
+$('start').onclick = () => { ac(); sfx.tap(); newGame(); };
+$('again').onclick = () => { sfx.tap(); newGame(); };
+$('menu').onclick = () => { sfx.tap(); $('over').hidden = true; $('hud').hidden = true; G.phase = 'setup'; renderSetup(); $('setup').hidden = false; };
+$('back').onclick = () => { if (history.length > 1) history.back(); else location.href = '/'; };
+renderSetup();
+$('loading').hidden = true;
+window.__cage = { G, tiles, standOn, setAim, shoot: () => $('shoot').onclick(), go: () => $('go').onclick() };
+</script>
+<script src="/fullscreen.js"></script>
+</body>
+</html>
