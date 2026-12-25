@@ -327,7 +327,11 @@
       face.innerHTML = '<div class="pa"></div><button class="en">English</button><div class="enw"></div>';
       face.querySelector('.pa').textContent = imp ? round.cat : round.word;
       face.querySelector('.enw').textContent = imp ? round.catEn : round.wordEn;
-      face.querySelector('.en').onclick = (e) => { e.stopPropagation(); sfx.tap(); face.classList.toggle('open'); };
+      face.querySelector('.en').onclick = (e) => {
+        // on the player cards, until the winner is picked a tap anywhere picks that player
+        if (face.closest('.pc') && !$('all').classList.contains('done')) return;
+        e.stopPropagation(); sfx.tap(); face.classList.toggle('open');
+      };
     } else face.querySelector('.w').textContent = imp ? round.cat : round.word;
     if (withName) { const nb = document.createElement('div'); nb.className = 'nb'; nb.textContent = players[i].name; face.appendChild(nb); }
   }
