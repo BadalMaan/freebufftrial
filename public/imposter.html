@@ -120,10 +120,13 @@
   .tag { position: absolute; z-index: 3; left: 50%; bottom: -16px; transform: translateX(-50%) scale(0); padding: 4px 14px 1px; border-radius: 12px; font-size: 16px; font-weight: 800; color: #fff; white-space: nowrap;
     background: linear-gradient(180deg, #ff4f6d, #d61f45); box-shadow: 0 0 0 3px #fff, 0 6px 10px -4px rgba(0,0,0,.35); transition: transform .35s cubic-bezier(.3,1.8,.5,1) .5s; }
   .shown .tag { transform: translateX(-50%) scale(1); }
-  .grid-wrap.done .pc { cursor: default; }
-  .grid-wrap.done .pc:hover { transform: none; }
-  #next { margin-top: 34px; visibility: hidden; }
-  .grid-wrap.done #next { visibility: visible; }
+  .grid-wrap .pc { cursor: default; }
+  .grid-wrap .pc:hover { transform: none; }
+  .grid-wrap.open:not(.done) .pc { cursor: pointer; }
+  .grid-wrap.open:not(.done) .pc:hover { transform: translateY(-4px); }
+  .btns { display: grid; margin-top: 34px; }
+  .btns > button { grid-area: 1 / 1; }
+  .btns > .off { visibility: hidden; pointer-events: none; }
 
   /* ── final ─────────────────────────────── */
   #final .podium { display: flex; flex-direction: column; gap: 10px; width: min(92vw, 420px); margin-bottom: 26px; }
@@ -169,7 +172,7 @@
 <div class="scr grid-wrap" id="all" hidden>
   <button class="corner" id="finish2">FINISH</button>
   <div id="grid"></div>
-  <button class="big" id="next">NEXT</button>
+  <div class="btns"><button class="big" id="reveal">FLIP</button><button class="big" id="next">NEXT</button></div>
 </div>
 
 <!-- final points -->
@@ -292,9 +295,14 @@
     if (!left.length) { used.clear(); left = all; }
     const x = left[Math.floor(Math.random() * left.length)]; used.add(x[1]); return x;
   }
+  // fully random every round: anyone can be the imposter, even again and again
+  function nextImposter() {
+    const a = new Uint32Array(1); crypto.getRandomValues(a);
+    return a[0] % players.length;
+  }
   function newRound() {
     const [cat, word, emoji, catEn, wordEn] = pickWord();
-    round = { cat, word, emoji, catEn, wordEn, imp: Math.floor(Math.random() * players.length), won: null };
+    round = { cat, word, emoji, catEn, wordEn, imp: nextImposter(), won: null };
     step = 0; rot = 0; busy = false;
     const inn = $('big').querySelector('.in'); inn.style.transition = 'none'; inn.style.transform = 'rotateY(0deg)';
     fillWho($('big').querySelector('.face.a'), players[0]);
@@ -362,7 +370,8 @@
     [...grid.children].forEach((c) => { c.style.setProperty('--w', w + 'px'); c.style.setProperty('--u', u + 'px'); });
   }
   function renderGrid() {
-    $('all').classList.remove('done');
+    $('all').classList.remove('done', 'open');
+    $('reveal').classList.remove('off'); $('next').classList.add('off');
     const grid = $('grid'); grid.innerHTML = '';
     players.forEach((p, i) => {
       const c = document.createElement('div'); c.className = 'card pc';
@@ -375,16 +384,17 @@
     });
     sizeGrid();
   }
+  $('reveal').onclick = () => {
+    ac(); sfx.reveal();
+    $('reveal').classList.add('off'); $('all').classList.add('open');
+    [...$('grid').children].forEach((c, k) => setTimeout(() => { c.querySelector('.in').style.transform = 'rotateY(180deg)'; c.classList.add('shown'); }, k * 110));
+  };
   function pickWinner(i, card) {
-    if (round.won != null) return;
+    if (round.won != null || !$('all').classList.contains('open')) return;
     ac(); round.won = i; players[i].pts++;
     const pts = card.querySelector('.pts'); pts.textContent = players[i].pts; pts.classList.add('pop'); setTimeout(() => pts.classList.remove('pop'), 350);
     card.classList.add('win'); sfx.win();
-    $('all').classList.add('done');
-    setTimeout(() => {
-      sfx.reveal();
-      [...$('grid').children].forEach((c, k) => setTimeout(() => { c.querySelector('.in').style.transform = 'rotateY(180deg)'; c.classList.add('shown'); }, k * 110));
-    }, 450);
+    $('all').classList.add('done'); $('next').classList.remove('off');
   }
   $('next').onclick = () => { sfx.tap(); newRound(); };
   addEventListener('resize', () => { if (!$('all').hidden) sizeGrid(); });
