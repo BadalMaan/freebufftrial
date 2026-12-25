@@ -7,7 +7,7 @@
 <title>Imposter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Baloo+Paaji+2:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   [hidden] { display: none !important; }
@@ -66,6 +66,21 @@
   .thing.imp::after { border-color: rgba(255,255,255,.18); }
   .thing.imp .w { color: #ffd34d; }
   .thing .mask { width: 46%; aspect-ratio: 1; }
+  /* Punjabi copy: the word only, with a small English button */
+  .thing .pa { font-family: "Baloo Paaji 2", "Baloo 2", system-ui, sans-serif; font-weight: 800; line-height: 1.15; color: #2a2140; padding: 0 8%; }
+  .thing.imp .pa { color: #ffd34d; }
+  .thing .en { position: relative; z-index: 2; margin-top: 14px; padding: 3px 12px 1px; border-radius: 10px; font-size: 14px; font-weight: 700; color: #8a7aa3; background: #f3ecfb; }
+  .thing.imp .en { color: #cdbfe6; background: rgba(255,255,255,.1); }
+  .thing .enw { margin-top: 6px; font-weight: 700; color: #8a7aa3; visibility: hidden; }
+  .thing.imp .enw { color: #cdbfe6; }
+  .thing.open .enw { visibility: visible; }
+  .thing.open .en { opacity: .5; }
+  #big .pa { font-size: min(14vw, 9vh, 64px); }
+  #big .enw { font-size: min(6vw, 4vh, 26px); }
+  .pc .pa { font-size: calc(var(--u) * .27); }
+  .pc .en { margin-top: 6px; font-size: calc(var(--u) * .075); padding: 2px 8px 0; }
+  .pc .enw { margin-top: 2px; font-size: calc(var(--u) * .1); }
+  .pc .thing .nb { bottom: 8px; }
 
   #big { width: min(78vw, 46vh, 360px); aspect-ratio: 5 / 7; margin-bottom: 26px; }
   #big .who .av { height: 46%; aspect-ratio: 1; }
@@ -94,6 +109,8 @@
     #big .em { font-size: min(13vw, 22vh, 190px); }
     #big .w { font-size: min(5vw, 8vh, 64px); }
     #big .thing .mask { width: auto; height: 42%; }
+    #big .pa { font-size: min(7vw, 12vh, 92px); }
+    #big .enw { font-size: min(3vw, 5vh, 32px); }
   }
   .pc .thing.imp .nb { color: #cdbfe6; }
   .pts { position: absolute; z-index: 3; top: -12px; right: -12px; min-width: 42px; height: 42px; padding: 2px 8px 0; border-radius: 21px; display: grid; place-items: center;
@@ -197,6 +214,26 @@
     ['Instrument', ['Dhol', '🥁'], ['Guitar', '🎸'], ['Piano', '🎹'], ['Flute', '🪈'], ['Violin', '🎻'], ['Trumpet', '🎺']],
   ];
 
+  // Punjabi copy (?pa): [category, category in English, [word, English], ...]
+  const PA = new URLSearchParams(location.search).has('pa');
+  const SETS_PA = [
+    ['ਪੀਣ ਵਾਲੀ ਚੀਜ਼', 'Drink', ['ਚਾਹ', 'Tea'], ['ਦੁੱਧ', 'Milk'], ['ਜੂਸ', 'Juice'], ['ਕੌਫ਼ੀ', 'Coffee'], ['ਪਾਣੀ', 'Water'], ['ਲੱਸੀ', 'Lassi']],
+    ['ਫਲ', 'Fruit', ['ਸੇਬ', 'Apple'], ['ਕੇਲਾ', 'Banana'], ['ਅੰਬ', 'Mango'], ['ਅੰਗੂਰ', 'Grapes'], ['ਸੰਤਰਾ', 'Orange'], ['ਤਰਬੂਜ਼', 'Watermelon'], ['ਅਨਾਨਾਸ', 'Pineapple'], ['ਅਮਰੂਦ', 'Guava']],
+    ['ਸਬਜ਼ੀ', 'Vegetable', ['ਗਾਜਰ', 'Carrot'], ['ਆਲੂ', 'Potato'], ['ਟਮਾਟਰ', 'Tomato'], ['ਪਿਆਜ਼', 'Onion'], ['ਮੱਕੀ', 'Corn'], ['ਗੋਭੀ', 'Cauliflower'], ['ਪਾਲਕ', 'Spinach'], ['ਮੂਲੀ', 'Radish']],
+    ['ਖਾਣਾ', 'Food', ['ਰੋਟੀ', 'Roti'], ['ਚੌਲ', 'Rice'], ['ਦਾਲ', 'Lentils'], ['ਸਮੋਸਾ', 'Samosa'], ['ਪਕੌੜਾ', 'Pakora'], ['ਪਰੌਂਠਾ', 'Paratha'], ['ਖੀਰ', 'Kheer'], ['ਪੀਜ਼ਾ', 'Pizza']],
+    ['ਜਾਨਵਰ', 'Animal', ['ਸ਼ੇਰ', 'Lion'], ['ਹਾਥੀ', 'Elephant'], ['ਗਾਂ', 'Cow'], ['ਘੋੜਾ', 'Horse'], ['ਬਾਂਦਰ', 'Monkey'], ['ਕੁੱਤਾ', 'Dog'], ['ਬਿੱਲੀ', 'Cat'], ['ਮੱਝ', 'Buffalo'], ['ਬੱਕਰੀ', 'Goat'], ['ਊਠ', 'Camel']],
+    ['ਪੰਛੀ', 'Bird', ['ਤੋਤਾ', 'Parrot'], ['ਮੋਰ', 'Peacock'], ['ਕਾਂ', 'Crow'], ['ਚਿੜੀ', 'Sparrow'], ['ਕਬੂਤਰ', 'Pigeon'], ['ਉੱਲੂ', 'Owl'], ['ਬੱਤਖ਼', 'Duck'], ['ਮੁਰਗੀ', 'Hen']],
+    ['ਵਾਹਨ', 'Vehicle', ['ਕਾਰ', 'Car'], ['ਬੱਸ', 'Bus'], ['ਰੇਲਗੱਡੀ', 'Train'], ['ਸਾਈਕਲ', 'Bicycle'], ['ਜਹਾਜ਼', 'Aeroplane'], ['ਟਰੈਕਟਰ', 'Tractor'], ['ਕਿਸ਼ਤੀ', 'Boat'], ['ਟਰੱਕ', 'Truck']],
+    ['ਖੇਡ', 'Sport', ['ਕ੍ਰਿਕਟ', 'Cricket'], ['ਫੁੱਟਬਾਲ', 'Football'], ['ਕਬੱਡੀ', 'Kabaddi'], ['ਹਾਕੀ', 'Hockey'], ['ਤੈਰਾਕੀ', 'Swimming'], ['ਦੌੜ', 'Running']],
+    ['ਥਾਂ', 'Place', ['ਸਕੂਲ', 'School'], ['ਹਸਪਤਾਲ', 'Hospital'], ['ਗੁਰਦੁਆਰਾ', 'Gurdwara'], ['ਖੇਤ', 'Farm'], ['ਪਾਰਕ', 'Park'], ['ਬਾਜ਼ਾਰ', 'Market'], ['ਪਿੰਡ', 'Village'], ['ਘਰ', 'House']],
+    ['ਸਰੀਰ ਦਾ ਅੰਗ', 'Body Part', ['ਅੱਖ', 'Eye'], ['ਨੱਕ', 'Nose'], ['ਕੰਨ', 'Ear'], ['ਹੱਥ', 'Hand'], ['ਪੈਰ', 'Foot'], ['ਦੰਦ', 'Tooth'], ['ਸਿਰ', 'Head'], ['ਵਾਲ', 'Hair']],
+    ['ਕੱਪੜੇ', 'Clothes', ['ਕਮੀਜ਼', 'Shirt'], ['ਜੁੱਤੀ', 'Shoes'], ['ਪੱਗ', 'Turban'], ['ਜੁਰਾਬਾਂ', 'Socks'], ['ਕੁੜਤਾ', 'Kurta'], ['ਪਜਾਮਾ', 'Pyjama'], ['ਚੁੰਨੀ', 'Chunni'], ['ਸਵੈਟਰ', 'Sweater']],
+    ['ਮੌਸਮ', 'Weather', ['ਧੁੱਪ', 'Sunshine'], ['ਮੀਂਹ', 'Rain'], ['ਬਰਫ਼', 'Snow'], ['ਹਵਾ', 'Wind'], ['ਬੱਦਲ', 'Cloud'], ['ਧੁੰਦ', 'Fog'], ['ਸਤਰੰਗੀ ਪੀਂਘ', 'Rainbow']],
+    ['ਸਾਜ਼', 'Instrument', ['ਢੋਲ', 'Dhol'], ['ਤਬਲਾ', 'Tabla'], ['ਵਾਜਾ', 'Harmonium'], ['ਬੰਸਰੀ', 'Flute'], ['ਤੂੰਬੀ', 'Tumbi'], ['ਗਿਟਾਰ', 'Guitar']],
+    ['ਰੰਗ', 'Colour', ['ਲਾਲ', 'Red'], ['ਨੀਲਾ', 'Blue'], ['ਹਰਾ', 'Green'], ['ਪੀਲਾ', 'Yellow'], ['ਕਾਲਾ', 'Black'], ['ਚਿੱਟਾ', 'White'], ['ਗੁਲਾਬੀ', 'Pink']],
+    ['ਪਰਿਵਾਰ', 'Family', ['ਮਾਂ', 'Mother'], ['ਪਿਤਾ', 'Father'], ['ਭਰਾ', 'Brother'], ['ਭੈਣ', 'Sister'], ['ਦਾਦਾ', 'Grandfather'], ['ਦਾਦੀ', 'Grandmother'], ['ਚਾਚਾ', 'Uncle'], ['ਮਾਸੀ', 'Aunt']],
+  ];
+
   const KEY = 'gp-imposter-setup';
   const setup = Object.assign({ n: 4, names: [], icons: [0, 1, 2, 3, 6, 5] }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(setup)); } catch (e) { /* fine */ } };
@@ -249,14 +286,15 @@
   }
   function pickWord() {
     let all = [];
-    SETS.forEach((s) => s.slice(1).forEach((w) => all.push([s[0], w[0], w[1]])));
+    if (PA) SETS_PA.forEach((s) => s.slice(2).forEach((w) => all.push([s[0], w[0], '', s[1], w[1]])));
+    else SETS.forEach((s) => s.slice(1).forEach((w) => all.push([s[0], w[0], w[1]])));
     let left = all.filter((x) => !used.has(x[1]));
     if (!left.length) { used.clear(); left = all; }
     const x = left[Math.floor(Math.random() * left.length)]; used.add(x[1]); return x;
   }
   function newRound() {
-    const [cat, word, emoji] = pickWord();
-    round = { cat, word, emoji, imp: Math.floor(Math.random() * players.length), won: null };
+    const [cat, word, emoji, catEn, wordEn] = pickWord();
+    round = { cat, word, emoji, catEn, wordEn, imp: Math.floor(Math.random() * players.length), won: null };
     step = 0; rot = 0; busy = false;
     const inn = $('big').querySelector('.in'); inn.style.transition = 'none'; inn.style.transform = 'rotateY(0deg)';
     fillWho($('big').querySelector('.face.a'), players[0]);
@@ -276,7 +314,13 @@
     face.innerHTML = imp
       ? `<svg class="mask" viewBox="0 0 100 100"><path d="M50 8C27 8 12 25 12 47c0 24 17 45 38 45s38-21 38-45C88 25 73 8 50 8z" fill="#ff4f6d"/><path d="M22 44c6-8 18-10 26-2-6 9-20 10-26 2zM78 44c-6-8-18-10-26-2 6 9 20 10 26 2z" fill="#1b1430"/><path d="M38 70q12 7 24 0" stroke="#1b1430" stroke-width="5" fill="none" stroke-linecap="round"/></svg><div class="w"></div>`
       : `<div class="em">${round.emoji}</div><div class="w"></div>`;
-    face.querySelector('.w').textContent = imp ? round.cat : round.word;
+    if (PA) {
+      // the Punjabi word only; English shows when the small button is tapped
+      face.innerHTML = '<div class="pa"></div><button class="en">English</button><div class="enw"></div>';
+      face.querySelector('.pa').textContent = imp ? round.cat : round.word;
+      face.querySelector('.enw').textContent = imp ? round.catEn : round.wordEn;
+      face.querySelector('.en').onclick = (e) => { e.stopPropagation(); sfx.tap(); face.classList.toggle('open'); };
+    } else face.querySelector('.w').textContent = imp ? round.cat : round.word;
     if (withName) { const nb = document.createElement('div'); nb.className = 'nb'; nb.textContent = players[i].name; face.appendChild(nb); }
   }
 
