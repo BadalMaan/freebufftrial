@@ -1159,6 +1159,7 @@ async function arrangeCars(dur = 0.9) {
 function standings() {
   return G.players.map((p, i) => i).sort((a, b) => {
     const A = G.players[a], B = G.players[b];
+    if (G.winner != null && (a === G.winner || b === G.winner)) return a === G.winner ? -1 : 1;
     if (A.finished !== B.finished) return A.finished ? -1 : 1;
     if (B.p !== A.p) return B.p - A.p;
     return B.power - A.power;
@@ -1204,7 +1205,20 @@ function lanesOn(on) { $('#lanes').classList.toggle('off', !on); }
 
 function advance() {
   if (!G.running) return;
-  beginTurn((G.turn + 1) % G.players.length);
+  const n = G.players.length;
+  let i = G.turn;
+  for (let k = 0; k < n; k++) {
+    i = (i + 1) % n;
+    const q = G.players[i];
+    if (q.finished) continue;
+    if (G.endAt != null && (q.turns || 0) >= G.endAt) break; // the round is complete
+    return beginTurn(i);
+  }
+  if (G.finishers.length) {
+    // all who crossed in the same round: the one with more power left wins
+    G.winner = G.finishers.slice().sort((a, b) => G.players[b].power - G.players[a].power)[0];
+    return endRace();
+  }
 }
 
 async function beginTurn(i) {
@@ -1212,6 +1226,7 @@ async function beginTurn(i) {
   G.turn = i;
   G.phase = 'move';
   const p = G.players[i];
+  p.turns = (p.turns || 0) + 1;
   $('#turn').hidden = false;
   $('#turn').style.setProperty('--c', p.color);
   $('#turnName').textContent = p.name;
@@ -1263,8 +1278,10 @@ async function choose(lane) {
     }
   }
   const style = gate.style || 'color';
-  // no fixed road: every door is a fresh chance, 65 % pass and 35 % hit
-  const isBad = rand() < 0.35;
+  // nothing is planned ahead: the trap is drawn the moment the door is picked. Every level always
+  // keeps 2 safe paths (Easy 1 trap in 3, Hard 2 in 4), and a level can hit a player only once
+  const hitHere = (p.hit[gi] || []).length;
+  const isBad = hitHere === 0 && rand() < (LANES - 2) / LANES;
   if (isBad) (p.hit[gi] = p.hit[gi] || []).includes(lane) || p.hit[gi].push(lane);
   const type = p.traps[gi][lane];
   obstacleTick = [];
@@ -1333,7 +1350,12 @@ async function choose(lane) {
     G.driving = false; G.follow = null;
     if (style === 'color') tween(0.45, (k) => { door.scale.y = 0.06 + k * 0.94; }, ease.in);
     else restoreDoor(door);
-    if (last) { p.finished = true; G.winner = G.turn; return endRace(); }
+    if (last) {
+      p.finished = true; G.finishers.push(G.turn); if (G.endAt == null) G.endAt = p.turns;
+      // wait at the side before the line while the rest of the round plays
+      const k = G.finishers.length - 1;
+      await driveTo(p, FINX - 16 - Math.floor(k / 2) * 7, laneZ(k % 2 ? LANES - 1 : 0), 0.7, ease.io);
+    }
     // rewards for a run of safe gates
     if (p.streak % 4 === 0) {
       const before = p.power;
@@ -1342,10 +1364,10 @@ async function choose(lane) {
       sfx.good(); renderHud();
       await wait(1);
     }
-    if (p.streak % 3 === 0) await shootTurn(G.turn);
+    if (!last && p.streak % 3 === 0) await shootTurn(G.turn);
     obstacleGroup.clear(); obstacleTick = [];
-    // no hit yet: the same player goes again
-    return beginTurn(G.turn);
+    // one door a turn: everyone gets the same number of tries
+    return advance();
   }
   if (style !== 'color') {
     await blockHit(p, door, style, lane, gx, z);
@@ -1955,7 +1977,7 @@ async function startRace() {
     scene.add(obj);
     return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, hit: {}, obj, ...(() => { const pl = makePlan(plans.map((x) => x.bad)); plans.push(pl); return pl; })() };
   });
-  G.turn = Math.floor(rand() * ids.length) - 1; G.phase = 'idle'; G.winner = null; G.running = true; G.shotView = null; G.raceId = (G.raceId || 0) + 1;
+  G.turn = Math.floor(rand() * ids.length) - 1; G.finishers = []; G.endAt = null; G.phase = 'idle'; G.winner = null; G.running = true; G.shotView = null; G.raceId = (G.raceId || 0) + 1;
   $('#lanes').style.visibility = '';
   $('#track').dataset.built = '';
   // start grid
