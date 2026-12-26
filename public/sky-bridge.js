@@ -4275,11 +4275,8 @@ function startGame(){
   const lanes = 3;
   state.lanes = lanes;
   buildBridge(lanes);
-  // ONE bridge for everyone, fixed before the game starts: the same safe tile in every row
-  // for all players (e.g. 1 3 2 2 2 3 2), and a tile that breaks stays broken for the rest
-  const bridge = makeDeck(lanes, state.difficulty);
-  state.bridgePattern = bridge.safe.map((r) => r[0]);
-  state.players.forEach((p) => { const own = makeDeck(lanes, state.difficulty); own.safe = bridge.safe; own.broken = bridge.broken; p.deck = own; });
+  // every player has their own path across the bridge
+  state.players.forEach((p) => { p.deck = makeDeck(lanes, state.difficulty); });
 
   state.players.forEach((p, i) => {
     const spot = waitSpot(i, state.players.length);
