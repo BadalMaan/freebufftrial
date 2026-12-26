@@ -1,6 +1,7 @@
 export type BoardRow = { id?: string; name: string; points: number }
 export type Student = { id: string; name: string }
-export type Klass = { id: string; name: string; code: string; students: Student[] }
+export type Teacher = { id: string; name: string; code: string }
+export type Klass = { id: string; name: string; code: string; teacher: string; students: Student[] }
 export type DayScore = { day: string; points: number }
 type Points = Record<string, Record<string, number>>
 
@@ -10,6 +11,8 @@ type Points = Record<string, Record<string, number>>
    never lost between sessions. */
 const CLASS_KEY = 'gp_classes_v2'
 const CLASS_MIRROR = 'gp_classes_v2_mirror'
+const TEACH_KEY = 'gp_teachers_v1'
+const TEACH_MIRROR = 'gp_teachers_v1_mirror'
 const POINTS_KEY = 'gp_points_v2'
 const POINTS_MIRROR = 'gp_points_v2_mirror'
 const SAVED_KEY = 'gp_saved_at_v2'
@@ -87,6 +90,7 @@ function normalise(list: Klass[]): Klass[] {
   return (Array.isArray(list) ? list : []).map(klass => ({
     ...klass,
     code: klass.code || '',
+    teacher: klass.teacher || '',
     students: Array.isArray(klass.students) ? klass.students : [],
   }))
 }
@@ -97,6 +101,37 @@ export function classes(): Klass[] {
 
 export function saveClasses(list: Klass[]) {
   writeStored(CLASS_KEY, CLASS_MIRROR, normalise(list))
+}
+
+export function teachers(): Teacher[] {
+  const list = readStored<Teacher[]>(TEACH_KEY, TEACH_MIRROR) || []
+  return (Array.isArray(list) ? list : []).map(t => ({ id: t.id, name: t.name, code: t.code || '' }))
+}
+
+function saveTeachers(list: Teacher[]) {
+  writeStored(TEACH_KEY, TEACH_MIRROR, list)
+}
+
+export function createTeacher(name: string, code: string): Teacher {
+  const made = { id: makeId('teacher'), name, code }
+  saveTeachers([...teachers(), made])
+  // the browser that adds a teacher may change that teacher's classes
+  safeSet(OPEN_KEY, JSON.stringify([...openTeachers(), made.id]))
+  return made
+}
+
+export function renameTeacher(teacherId: string, name: string) {
+  saveTeachers(teachers().map(t => (t.id === teacherId ? { ...t, name } : t)))
+}
+
+export function removeTeacher(teacherId: string) {
+  const points = readPoints()
+  classes()
+    .filter(klass => klass.teacher === teacherId)
+    .forEach(klass => klass.students.forEach(student => delete points[student.id]))
+  writePoints(points)
+  saveClasses(classes().filter(klass => klass.teacher !== teacherId))
+  saveTeachers(teachers().filter(t => t.id !== teacherId))
 }
 
 function readPoints(): Points {
@@ -133,9 +168,9 @@ export function classBoard(klass: Klass): BoardRow[] {
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
 }
 
-export function createClass(name: string, code: string): Klass[] {
+export function createClass(name: string, teacherId: string): Klass[] {
   const list = classes()
-  const next = [...list, { id: makeId('class'), name, code, students: [] }]
+  const next = [...list, { id: makeId('class'), name, code: '', teacher: teacherId, students: [] }]
   saveClasses(next)
   return next
 }
@@ -264,6 +299,11 @@ const SYNCED_KEY = 'gp_synced_v1'
 // which wipe of the board this browser has seen: when the server's differs, this
 // browser's old classes and points are dropped instead of being sent up again
 const RESET_KEY = 'gp_reset_v1'
+// teachers opened (or added) on this browser before the server gave a token
+const OPEN_KEY = 'gp_open_teachers_v1'
+function openTeachers(): string[] {
+  return parse<string[]>(safeGet(OPEN_KEY)) || []
+}
 
 export type SyncState = {
   status: 'local' | 'syncing' | 'saved' | 'offline'
@@ -311,10 +351,11 @@ function markDirty() {
   pushTimer = window.setTimeout(() => void pushNow(), 700)
 }
 
-type ServerReply = { ok: boolean; reset?: boolean; storage?: 'database' | 'file'; updatedAt?: string; doc?: { classes: Klass[]; points: Points; reset?: string }; tokens?: Record<string, string>; error?: string }
+type ServerReply = { ok: boolean; reset?: boolean; storage?: 'database' | 'file'; updatedAt?: string; doc?: { teachers?: Teacher[]; classes: Klass[]; points: Points; reset?: string }; tokens?: Record<string, string>; error?: string }
 
 function takeServer(reply: ServerReply) {
   if (!reply.doc) return
+  writeStored(TEACH_KEY, TEACH_MIRROR, reply.doc.teachers || [], true)
   writeStored(CLASS_KEY, CLASS_MIRROR, normalise(reply.doc.classes), true)
   writeStored(POINTS_KEY, POINTS_MIRROR, reply.doc.points || {}, true)
   safeSet(RESET_KEY, reply.doc.reset || '')
@@ -347,7 +388,7 @@ async function pushNow(migrate = false): Promise<void> {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ doc: { classes: classes(), points: readPoints() }, tokens: readTokens(), migrate, reset: safeGet(RESET_KEY) || '' }),
+        body: JSON.stringify({ doc: { teachers: teachers(), classes: classes(), points: readPoints() }, tokens: readTokens(), migrate, reset: safeGet(RESET_KEY) || '' }),
       })
       const reply = (await res.json()) as ServerReply
       if (res.status === 409 && reply.reset) {
@@ -420,33 +461,29 @@ export function startBoardSync() {
   window.addEventListener('online', () => void pullBoard())
 }
 
-/* open a class with its passcode: checked by the server, which hands back a
-   token for changing that class from this browser */
-export async function unlockClass(klassId: string, code: string): Promise<{ ok: boolean; error?: string }> {
+/* open a teacher with their passcode: checked by the server, which hands back a
+   token for changing that teacher's classes from this browser */
+export async function unlockTeacher(teacherId: string, code: string): Promise<boolean> {
   try {
     const res = await fetch('/api/board/unlock', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
-      body: JSON.stringify({ classId: klassId, code }),
+      body: JSON.stringify({ teacherId, code }),
     })
-    const reply = (await res.json()) as { ok: boolean; token?: string; error?: string }
+    const reply = (await res.json()) as { ok: boolean; token?: string }
     if (res.ok && reply.ok && reply.token) {
-      safeSet(TOKENS_KEY, JSON.stringify({ ...readTokens(), [klassId]: reply.token }))
-      return { ok: true }
+      safeSet(TOKENS_KEY, JSON.stringify({ ...readTokens(), [teacherId]: reply.token }))
+      return true
     }
-    if (res.status === 400 || res.status === 404) throw new Error('not on server')
-    return { ok: false, error: reply.error || 'That code does not match this class.' }
+    return false
   } catch {
-    // no server (opened from a file, or offline): fall back to this browser's copy
-    const klass = classes().find(item => item.id === klassId)
-    if (klass && klass.code && klass.code === code) return { ok: true }
-    return { ok: false, error: sync.status === 'offline' ? 'No connection to the server. Try again in a moment.' : 'That code does not match this class.' }
+    return false
   }
 }
 
-export function canEdit(klassId: string) {
-  return !!readTokens()[klassId]
+export function canEditTeacher(teacherId: string) {
+  return !!readTokens()[teacherId] || openTeachers().includes(teacherId)
 }
 
 /* the saved copy of any earlier day, from the server */
@@ -504,3 +541,11 @@ export function rankedBoard(range: Range, limit = 10, klassId?: string): RankedR
     .slice(0, limit)
 }
 
+
+/* close a teacher on this browser again */
+export function lockTeacher(teacherId: string) {
+  const tokens = readTokens()
+  delete tokens[teacherId]
+  safeSet(TOKENS_KEY, JSON.stringify(tokens))
+  safeSet(OPEN_KEY, JSON.stringify(openTeachers().filter(id => id !== teacherId)))
+}

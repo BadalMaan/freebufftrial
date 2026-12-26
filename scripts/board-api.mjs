@@ -25,7 +25,29 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 // its own old copy when it next connects (so no stale copy can upload the classes
 // again). Earlier days' saved copies are kept.
 const BOARD_RESET = '2026-12-21-clear';
-const empty = () => ({ classes: [], points: {}, reset: BOARD_RESET });
+const empty = () => ({ teachers: [], classes: [], points: {}, reset: BOARD_RESET });
+
+/* Teachers own classes. A board saved before teachers existed is sorted once:
+   "Aus Mon A" and "Aus Mon B" go to Badal, every other class to Ranjot. Each
+   teacher keeps the passcode of their first class, so the code they know works. */
+const makeId = (p) => p + '-' + crypto.randomBytes(5).toString('hex');
+function upgrade(doc) {
+  if (!doc || Array.isArray(doc.teachers)) return doc;
+  const classes = Array.isArray(doc.classes) ? doc.classes : [];
+  const badal = { id: makeId('teacher'), name: 'Badal', codeHash: '' };
+  const ranjot = { id: makeId('teacher'), name: 'Ranjot', codeHash: '' };
+  for (const c of classes) {
+    const t = /aus\s*mon\s*[ab]\b/i.test(c.name || '') ? badal : ranjot;
+    c.teacher = t.id;
+    if (!t.codeHash && c.codeHash) t.codeHash = c.codeHash;
+  }
+  return { ...doc, teachers: [badal, ranjot], classes };
+}
+function upgraded(s) {
+  const load = s.load.bind(s);
+  s.load = async () => { const v = await load(); return { ...v, doc: upgrade(v.doc) }; };
+  return s;
+}
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 /* ── storage ──────────────────────────────────────────────────────── */
@@ -128,10 +150,15 @@ async function pgStore(url) {
 
 // the one-time wipe asked for by BOARD_RESET
 async function applyReset(s) {
-  const { doc } = await s.load();
-  if (doc.reset !== BOARD_RESET) {
+  const { doc: raw } = await s.load();
+  upgraded(s);
+  if (raw.reset !== BOARD_RESET) {
     await s.save(empty());
     console.log('[board] all classes cleared (reset ' + BOARD_RESET + ')');
+  } else if (!Array.isArray(raw.teachers)) {
+    // sort the old classes under their teachers once, and keep that
+    await s.save(upgrade(raw));
+    console.log('[board] classes sorted under teachers');
   }
   return s;
 }
@@ -174,10 +201,11 @@ function codeMatches(hash, code) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 // a token is tied to the class and to its current passcode: changing the passcode ends old tokens
-const tokenFor = (klass) => crypto.createHmac('sha256', SECRET).update('class|' + klass.id + '|' + (klass.codeHash || '')).digest('base64url');
-function tokenOk(klass, token) {
-  if (!klass || typeof token !== 'string') return false;
-  const a = Buffer.from(token), b = Buffer.from(tokenFor(klass));
+// a token is for one teacher: it opens that teacher's classes, and ends when the passcode changes
+const tokenFor = (t) => crypto.createHmac('sha256', SECRET).update('teacher|' + t.id + '|' + (t.codeHash || '')).digest('base64url');
+function tokenOk(t, token) {
+  if (!t || typeof token !== 'string') return false;
+  const a = Buffer.from(token), b = Buffer.from(tokenFor(t));
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
@@ -202,19 +230,39 @@ function cleanDays(days) {
 }
 // what browsers may see: everything but the passcode hashes
 const publicDoc = (doc) => ({
-  classes: doc.classes.map((c) => ({ id: c.id, name: c.name, code: '', students: c.students })),
+  teachers: (doc.teachers || []).map((t) => ({ id: t.id, name: t.name, code: '' })),
+  classes: doc.classes.map((c) => ({ id: c.id, name: c.name, teacher: c.teacher || '', code: '', students: c.students })),
   points: doc.points,
   reset: doc.reset || '',
 });
 
 /* ── merging a browser's copy into the stored board ───────────────── */
-function merge(cur, incoming, tokens, migrate) {
-  const inClasses = Array.isArray(incoming && incoming.classes) ? incoming.classes.slice(0, 200) : [];
+function merge(cur, incoming, tokens) {
+  const inTeachers = Array.isArray(incoming && incoming.teachers) ? incoming.teachers.slice(0, 100) : [];
+  const inClasses = Array.isArray(incoming && incoming.classes) ? incoming.classes.slice(0, 300) : [];
   const inPoints = incoming && incoming.points && typeof incoming.points === 'object' ? incoming.points : {};
-  const inById = new Map(inClasses.filter((c) => c && idOk(c.id)).map((c) => [c.id, c]));
-  const curById = new Map(cur.classes.map((c) => [c.id, c]));
-  const allowed = new Set();
-  const classes = [];
+  const inT = new Map(inTeachers.filter((t) => t && idOk(t.id)).map((t) => [t.id, t]));
+  const inC = new Map(inClasses.filter((c) => c && idOk(c.id)).map((c) => [c.id, c]));
+  const curT = new Map((cur.teachers || []).map((t) => [t.id, t]));
+  const curC = new Map(cur.classes.map((c) => [c.id, c]));
+  const allowed = new Set(), gone = new Set();
+  const teachers = [];
+  // a teacher with this browser's token may be renamed, get a new passcode, or be deleted
+  for (const t of cur.teachers || []) {
+    if (!tokenOk(t, tokens && tokens[t.id])) { teachers.push(t); continue; }
+    const next = inT.get(t.id);
+    if (!next) { gone.add(t.id); continue; }
+    const code = str(next.code, 40);
+    teachers.push({ id: t.id, name: str(next.name, 40) || t.name, codeHash: code ? (codeMatches(t.codeHash, code) ? t.codeHash : hashCode(code)) : t.codeHash });
+    allowed.add(t.id);
+  }
+  // anyone may add a teacher (with a passcode); the browser that adds it gets its token
+  for (const t of inTeachers) {
+    if (!t || !idOk(t.id) || curT.has(t.id) || teachers.length >= 100) continue;
+    const code = str(t.code, 40);
+    teachers.push({ id: t.id, name: str(t.name, 40) || 'Teacher', codeHash: code ? hashCode(code) : '' });
+    allowed.add(t.id);
+  }
   const points = { ...cur.points };
   const takePoints = (oldStudents, newStudents) => {
     const keep = new Set(newStudents.map((s) => s.id));
@@ -224,33 +272,29 @@ function merge(cur, incoming, tokens, migrate) {
       if (Object.keys(days).length) points[s.id] = days; else delete points[s.id];
     }
   };
+  const classes = [];
   for (const c of cur.classes) {
-    if (!tokenOk(c, tokens && tokens[c.id])) { classes.push(c); continue; }
-    allowed.add(c.id);
-    const next = inById.get(c.id);
-    if (!next) { takePoints(c.students, []); continue; }          // the teacher deleted the class
+    if (gone.has(c.teacher)) { takePoints(c.students, []); continue; }   // its teacher was deleted
+    if (!allowed.has(c.teacher)) { classes.push(c); continue; }
+    const next = inC.get(c.id);
+    if (!next) { takePoints(c.students, []); continue; }                 // the teacher deleted the class
     const students = cleanStudents(next.students);
-    const code = str(next.code, 40);
-    classes.push({ id: c.id, name: str(next.name, 40) || c.name, codeHash: code ? (codeMatches(c.codeHash, code) ? c.codeHash : hashCode(code)) : c.codeHash, students });
+    classes.push({ id: c.id, name: str(next.name, 40) || c.name, teacher: c.teacher, students });
     takePoints(c.students, students);
   }
-  // new classes: anyone may start a class (as on the page); the maker gets its token
+  // a new class goes under a teacher this browser has opened
   for (const c of inClasses) {
-    if (!c || !idOk(c.id) || curById.has(c.id)) continue;
-    if (!migrate && classes.length >= 200) break;
+    if (!c || !idOk(c.id) || curC.has(c.id) || !allowed.has(c.teacher) || classes.length >= 300) continue;
     const students = cleanStudents(c.students);
-    const code = str(c.code, 40);
-    const made = { id: c.id, name: str(c.name, 40) || 'Class', codeHash: code ? hashCode(code) : '', students };
-    classes.push(made);
-    allowed.add(c.id);
+    classes.push({ id: c.id, name: str(c.name, 40) || 'Class', teacher: c.teacher, students });
     takePoints([], students);
   }
   // points must belong to a student who is still in a class
   const live = new Set(classes.flatMap((c) => c.students.map((s) => s.id)));
   for (const id of Object.keys(points)) if (!live.has(id)) delete points[id];
-  const doc = { classes, points, reset: cur.reset || BOARD_RESET };
+  const doc = { teachers, classes, points, reset: cur.reset || BOARD_RESET };
   const newTokens = {};
-  for (const c of classes) if (allowed.has(c.id)) newTokens[c.id] = tokenFor(c);
+  for (const t of teachers) if (allowed.has(t.id)) newTokens[t.id] = tokenFor(t);
   return { doc, tokens: newTokens };
 }
 
@@ -307,12 +351,12 @@ export function boardApi(req, res, url) {
       if (tooMany(ip)) return json(res, 429, { ok: false, error: 'Too many tries. Wait a few minutes.' });
       return serial(async () => {
         const { doc } = await s.load();
-        const klass = doc.classes.find((c) => c.id === body.classId);
+        const t = (doc.teachers || []).find((x) => x.id === body.teacherId);
         const code = str(body.code, 40);
-        if (!klass || !code) return json(res, 400, { ok: false });
-        if (!klass.codeHash) { klass.codeHash = hashCode(code); await s.save(doc); }   // a class restored without a passcode takes this one
-        else if (!codeMatches(klass.codeHash, code)) { noteFail(ip); return json(res, 403, { ok: false, error: 'That code does not match this class.' }); }
-        return json(res, 200, { ok: true, token: tokenFor(klass) });
+        if (!t || !code) return json(res, 400, { ok: false });
+        if (!t.codeHash) { t.codeHash = hashCode(code); await s.save(doc); }   // a teacher without a passcode takes this one
+        else if (!codeMatches(t.codeHash, code)) { noteFail(ip); return json(res, 403, { ok: false }); }
+        return json(res, 200, { ok: true, token: tokenFor(t) });
       });
     }
     if (url === '/api/board/save') {
@@ -320,8 +364,7 @@ export function boardApi(req, res, url) {
         const { doc: cur, updatedAt: curAt } = await s.load();
         // a browser still holding the board from before a reset must not upload it again
         if ((body.reset || '') !== (cur.reset || '')) return json(res, 409, { ok: false, reset: true, storage: s.kind, updatedAt: curAt, doc: publicDoc(cur) });
-        const migrate = !!body.migrate && cur.classes.length === 0;
-        const { doc, tokens } = merge(cur, body.doc, body.tokens || {}, migrate);
+        const { doc, tokens } = merge(cur, body.doc, body.tokens || {});
         const updatedAt = await s.save(doc);
         return json(res, 200, { ok: true, storage: s.kind, updatedAt, doc: publicDoc(doc), tokens });
       });

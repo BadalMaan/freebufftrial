@@ -32,27 +32,27 @@ import TopBoard from './components/TopBoard'
 import {
   addPoints,
   addStudent as addStudentToClass,
+  canEditTeacher,
   classes as loadClasses,
   createClass,
+  createTeacher,
   globalBoard,
+  lockTeacher,
+  onBoardChange,
   removeClass,
   removeStudent,
+  removeTeacher,
   renameClass,
   renameStudent,
-  saveClassCode,
-  setStudentPoints,
-  studentTotal,
-  exportAll,
-  importAll,
-  onBoardChange,
-  savedDay,
-  savedDays,
+  renameTeacher,
   startBoardSync,
   syncState,
-  unlockClass,
+  teachers as loadTeachers,
+  unlockTeacher,
   type BoardRow,
   type Klass,
   type Student,
+  type Teacher,
 } from './leaderboardData'
 
 type Page = 'dashboard' | 'games' | 'education' | 'ages' | 'skill' | 'leaderboard' | 'game'
@@ -333,343 +333,111 @@ function boardNote() {
   return when ? `Saved on the server · last change ${when}` : 'Saved on the server'
 }
 
-/* where the scores are kept, and a saved copy of any day */
-function SyncBar() {
-  const [, tick] = useState(0)
-  const [days, setDays] = useState<string[]>([])
-  const [pick, setPick] = useState('')
-  useEffect(() => {
-    const off = onBoardChange(() => tick(n => n + 1))
-    void savedDays().then(list => {
-      setDays(list)
-      setPick(list[0] || '')
-    })
-    return off
-  }, [])
-  const st = syncState()
-  const download = async () => {
-    if (!pick) return
-    const text = await savedDay(pick)
-    if (!text) return
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `global-playground-scores-${pick}.json`
-    link.click()
-    URL.revokeObjectURL(url)
+/* a tap that has to be made twice: the first arms it, the second does it */
+function useTwoTap() {
+  const [armed, setArmed] = useState<string | null>(null)
+  const tap = (key: string, act: () => void) => {
+    if (armed === key) {
+      setArmed(null)
+      act()
+      return
+    }
+    setArmed(key)
+    window.setTimeout(() => setArmed(current => (current === key ? null : current)), 2800)
   }
-  const cls = st.status === 'offline' ? 'is-off' : st.storage === 'file' ? 'is-warn' : ''
-  const text =
-    st.status === 'offline'
-      ? 'Not connected to the server. Changes are kept here and sent as soon as it is back.'
-      : st.status === 'syncing'
-        ? 'Saving…'
-        : st.storage === 'database'
-          ? '✓ Saved permanently in the database, with a copy of every day.'
-          : st.storage === 'file'
-            ? '✓ Saved on the server. Connect a database (DATABASE_URL) to keep it after server restarts.'
-            : 'Connecting…'
-  return (
-    <div className={`gp-sync ${cls}`}>
-      <span>{text}</span>
-      {days.length > 0 && (
-        <span className="gp-sync-days">
-          Daily copy
-          <select value={pick} onChange={event => setPick(event.target.value)} aria-label="Saved day">
-            {days.map(day => (
-              <option key={day} value={day}>
-                {day}
-              </option>
-            ))}
-          </select>
-          <button type="button" onClick={download}>
-            Download
-          </button>
-        </span>
-      )}
-    </div>
-  )
+  return { armed, tap }
 }
 
-function TeacherPanel({
-  klass,
-  onChange,
-  onClassGone,
-}: {
-  klass: Klass
-  onChange: () => void
-  onClassGone: () => void
-}) {
+/* the class a teacher has opened: name, − 10 +, save. Nothing else. */
+function ScorePanel({ klass, onChange }: { klass: Klass; onChange: () => void }) {
   const [name, setName] = useState('')
+  const [amount, setAmount] = useState<Record<string, number>>({})
+  const [saved, setSaved] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
-  const [className, setClassName] = useState(klass.name)
-  const [codeDraft, setCodeDraft] = useState(klass.code)
-  const [settingsNote, setSettingsNote] = useState('')
-  const [confirmGone, setConfirmGone] = useState(false)
-  const [confirmId, setConfirmId] = useState<string | null>(null)
-  const [custom, setCustom] = useState<Record<string, string>>({})
-  const [backupNote, setBackupNote] = useState('')
-
-  const roster = klass.students
-    .map(student => ({ ...student, points: studentTotal(student.id) }))
-    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
-
-  const handleAdd = (event: FormEvent) => {
+  const { armed, tap } = useTwoTap()
+  const value = (id: string) => amount[id] ?? 10
+  const add = (event: FormEvent) => {
     event.preventDefault()
-    const value = name.trim()
-    if (!value) return
-    addStudentToClass(klass.id, value)
+    const v = name.trim()
+    if (!v) return
+    addStudentToClass(klass.id, v)
     setName('')
     onChange()
   }
-
+  const save = (student: Student) => {
+    addPoints(student.id, value(student.id))
+    setAmount(prev => ({ ...prev, [student.id]: 10 }))
+    setSaved(student.id)
+    window.setTimeout(() => setSaved(current => (current === student.id ? null : current)), 1200)
+    onChange()
+  }
   const commitRename = (student: Student) => {
-    const value = draft.trim()
-    if (value && value !== student.name) renameStudent(klass.id, student.id, value)
+    const v = draft.trim()
+    if (v && v !== student.name) renameStudent(klass.id, student.id, v)
     setEditingId(null)
     onChange()
   }
-
-  const handleSettings = (event: FormEvent) => {
-    event.preventDefault()
-    const nextName = className.trim()
-    const nextCode = codeDraft.trim()
-    if (!nextName) {
-      setSettingsNote('Class needs a name.')
-      return
-    }
-    if (nextCode.length < 4) {
-      setSettingsNote('Passcode needs at least 4 characters.')
-      return
-    }
-    if (nextName !== klass.name) renameClass(klass.id, nextName)
-    if (nextCode !== klass.code) saveClassCode(klass.id, nextCode)
-    setSettingsNote('Saved')
-    onChange()
-  }
-
-  const deleteClass = () => {
-    if (!confirmGone) {
-      setConfirmGone(true)
-      window.setTimeout(() => setConfirmGone(false), 3200)
-      return
-    }
-    removeClass(klass.id)
-    onClassGone()
-  }
-
-  const applyCustom = (student: Student, mode: 'set' | 'add') => {
-    const raw = (custom[student.id] || '').trim()
-    if (!raw) return
-    const value = Math.round(Number(raw))
-    if (!Number.isFinite(value)) return
-    if (mode === 'set') setStudentPoints(student.id, value)
-    else addPoints(student.id, value)
-    setCustom(prev => ({ ...prev, [student.id]: '' }))
-    onChange()
-  }
-
-  const downloadBackup = () => {
-    const blob = new Blob([exportAll()], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `global-playground-scores-${new Date().toISOString().slice(0, 10)}.json`
-    link.click()
-    URL.revokeObjectURL(url)
-    setBackupNote('Backup downloaded.')
-    window.setTimeout(() => setBackupNote(''), 3000)
-  }
-
-  const restoreBackup = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      const ok = importAll(String(reader.result || ''))
-      setBackupNote(ok ? 'Scores restored.' : 'That file could not be read.')
-      window.setTimeout(() => setBackupNote(''), 3200)
-      if (ok) onChange()
-    }
-    reader.readAsText(file)
-    event.target.value = ''
-  }
-
-  const askRemove = (student: Student) => {
-    if (confirmId === student.id) {
-      removeStudent(klass.id, student.id)
-      setConfirmId(null)
-      onChange()
-      return
-    }
-    setConfirmId(student.id)
-    window.setTimeout(() => setConfirmId(current => (current === student.id ? null : current)), 2800)
-  }
-
   return (
-    <div className="gp-teacher">
-      <div className="gp-teacher-head">
-        <span className="gp-badge">
-          <KeyRound size={14} /> Teacher mode
-        </span>
-        <b>{klass.name}</b>
-        <span className="gp-teacher-count">{klass.students.length} students</span>
-      </div>
-
-      <form className="gp-teacher-add" onSubmit={handleAdd}>
-        <input
-          value={name}
-          onChange={event => setName(event.target.value)}
-          placeholder="Add a student name"
-          aria-label="Student name"
-        />
-        <button type="submit">
-          <UserPlus size={16} /> Add student
-        </button>
-      </form>
-
-      <div className="gp-roster">
-        {roster.map(student => (
-          <div className="gp-roster-item" key={student.id}>
-          <div className="gp-roster-row">
-            <span className="gp-player">
-              <span className="gp-avatar">{initials(student.name)}</span>
-              {editingId === student.id ? (
-                <input
-                  className="gp-roster-input"
-                  value={draft}
-                  autoFocus
-                  aria-label="Student name"
-                  onChange={event => setDraft(event.target.value)}
-                  onKeyDown={event => {
-                    if (event.key === 'Enter') commitRename(student)
-                    if (event.key === 'Escape') setEditingId(null)
-                  }}
-                  onBlur={() => commitRename(student)}
-                />
-              ) : (
-                <b>{student.name}</b>
-              )}
-            </span>
-            <strong className="gp-roster-points">{student.points.toLocaleString()}</strong>
-            <span className="gp-roster-actions">
-              {[5, 10, 25].map(value => (
-                <button
-                  key={value}
-                  className="gp-plus"
-                  onClick={() => {
-                    addPoints(student.id, value)
-                    onChange()
-                  }}
-                >
-                  +{value}
-                </button>
-              ))}
-              <button
-                className="gp-icon-btn"
-                title="Rename student"
-                aria-label={`Rename ${student.name}`}
-                onClick={() => {
-                  setEditingId(student.id)
-                  setDraft(student.name)
-                }}
-              >
-                <Pencil size={15} />
-              </button>
-              <button
-                className={`gp-icon-btn ${confirmId === student.id ? 'is-danger' : ''}`}
-                title={confirmId === student.id ? 'Tap again to remove' : 'Remove student'}
-                aria-label={`Remove ${student.name}`}
-                onClick={() => askRemove(student)}
-              >
-                {confirmId === student.id ? <Check size={15} /> : <Trash2 size={15} />}
-              </button>
-            </span>
-          </div>
-            <div className="gp-custom">
-              <span className="gp-custom-label">
-                <Sparkles size={13} /> Custom score
-              </span>
-              <input
-                type="number"
-                className="gp-custom-input"
-                value={custom[student.id] || ''}
-                placeholder="e.g. 120"
-                aria-label={`Custom score for ${student.name}`}
-                onChange={event => setCustom(prev => ({ ...prev, [student.id]: event.target.value }))}
-                onKeyDown={event => {
-                  if (event.key === 'Enter') applyCustom(student, 'add')
-                }}
-              />
-              <button type="button" className="gp-custom-btn" onClick={() => applyCustom(student, 'add')}>
-                + Add
-              </button>
-              <button type="button" className="gp-custom-btn is-set" onClick={() => applyCustom(student, 'set')}>
-                Set total
-              </button>
-            </div>
-          </div>
-        ))}
-        {!roster.length && <p className="gp-empty">No students yet — add the first one above.</p>}
-      </div>
-
-      <SyncBar />
-
-      <div className="gp-backup">
-        <div className="gp-backup-copy">
-          <b>Extra copy on this computer</b>
-          <span>
-            Scores are saved on the server for every device. You can also download a copy to keep, and restore it
-            here later.
+    <div className="gp-score">
+      {klass.students.map(student => (
+        <div className="gp-score-row" key={student.id}>
+          {editingId === student.id ? (
+            <input
+              className="gp-score-name-input"
+              value={draft}
+              autoFocus
+              aria-label="Name"
+              onChange={event => setDraft(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter') commitRename(student)
+                if (event.key === 'Escape') setEditingId(null)
+              }}
+              onBlur={() => commitRename(student)}
+            />
+          ) : (
+            <b
+              className="gp-score-name"
+              onClick={() => {
+                setEditingId(student.id)
+                setDraft(student.name)
+              }}
+            >
+              {student.name}
+            </b>
+          )}
+          <span className="gp-score-step">
+            <button type="button" aria-label="Minus" onClick={() => setAmount(prev => ({ ...prev, [student.id]: value(student.id) - 1 }))}>
+              −
+            </button>
+            <em>{value(student.id)}</em>
+            <button type="button" aria-label="Plus" onClick={() => setAmount(prev => ({ ...prev, [student.id]: value(student.id) + 1 }))}>
+              +
+            </button>
           </span>
-        </div>
-        <div className="gp-backup-actions">
-          <button type="button" onClick={downloadBackup}>
-            Download backup
+          <button type="button" className="gp-score-save" aria-label="Save" onClick={() => save(student)}>
+            {saved === student.id ? <Check size={18} /> : 'Save'}
           </button>
-          <label className="gp-backup-upload">
-            Restore
-            <input type="file" accept="application/json,.json" onChange={restoreBackup} />
-          </label>
-        </div>
-        {backupNote && <span className="gp-backup-note">{backupNote}</span>}
-      </div>
-
-      <form className="gp-teacher-code" onSubmit={handleSettings}>
-        <div className="gp-teacher-fields">
-          <label>
-            Class name
-            <input
-              value={className}
-              onChange={event => {
-                setClassName(event.target.value)
-                setSettingsNote('')
-              }}
-              maxLength={40}
-              aria-label="Class name"
-            />
-          </label>
-          <label>
-            Passcode for teachers
-            <input
-              value={codeDraft}
-              onChange={event => {
-                setCodeDraft(event.target.value)
-                setSettingsNote('')
-              }}
-              maxLength={12}
-              aria-label="Class passcode"
-            />
-          </label>
-        </div>
-        <div className="gp-teacher-code-actions">
-          <button type="submit">Save class</button>
-          <button type="button" className={`gp-danger-link ${confirmGone ? 'is-armed' : ''}`} onClick={deleteClass}>
-            <Trash2 size={14} /> {confirmGone ? 'Tap again to delete class' : 'Delete class'}
+          <button
+            type="button"
+            className={`gp-icon-btn ${armed === student.id ? 'is-danger' : ''}`}
+            aria-label="Delete"
+            onClick={() =>
+              tap(student.id, () => {
+                removeStudent(klass.id, student.id)
+                onChange()
+              })
+            }
+          >
+            {armed === student.id ? <Check size={15} /> : <Trash2 size={15} />}
           </button>
-          {settingsNote && <small>{settingsNote}</small>}
         </div>
+      ))}
+      <form className="gp-score-add" onSubmit={add}>
+        <input value={name} onChange={event => setName(event.target.value)} placeholder="Name" aria-label="Name" />
+        <button type="submit" aria-label="Add">
+          <UserPlus size={18} />
+        </button>
       </form>
     </div>
   )
@@ -681,25 +449,26 @@ export default function App() {
   const [bandId, setBandId] = useState('5-8')
   const [game, setGame] = useState<Game | null>(null)
   const [returnTo, setReturnTo] = useState<Page>('games')
-  const [boardTab, setBoardTab] = useState<'global' | 'class'>('global')
+  const [boardTab, setBoardTab] = useState<'global' | 'teachers'>('global')
   const [classList, setClassList] = useState<Klass[]>(() => loadClasses())
+  const [teacherList, setTeacherList] = useState<Teacher[]>(() => loadTeachers())
+  const [activeTeacher, setActiveTeacher] = useState('')
   const [activeClass, setActiveClass] = useState('')
+  // one small box for every name or passcode: add / rename a teacher or class, or open a teacher
+  const [ask, setAsk] = useState<null | 'teacher' | 'class' | 'unlock' | 'renameTeacher' | 'renameClass'>(null)
+  const [askName, setAskName] = useState('')
+  const [askCode, setAskCode] = useState('')
+  const [askBad, setAskBad] = useState(false)
+  const [, setOpenTick] = useState(0)
+  const twoTap = useTwoTap()
   const [globalRows, setGlobalRows] = useState<BoardRow[]>(() => globalBoard())
-  const [teacherClass, setTeacherClass] = useState<string | null>(null)
-  const [teacherOpen, setTeacherOpen] = useState(false)
-  const [codeClass, setCodeClass] = useState('')
-  const [codeInput, setCodeInput] = useState('')
-  const [codeError, setCodeError] = useState('')
-  const [classOpen, setClassOpen] = useState(false)
-  const [newClassName, setNewClassName] = useState('')
-  const [newClassCode, setNewClassCode] = useState('')
-  const [newClassError, setNewClassError] = useState('')
 
   // the board lives on the server: load it, then keep this screen up to date
   const [boardVersion, setBoardVersion] = useState(0)
   useEffect(() => {
     const off = onBoardChange(() => {
       setClassList(loadClasses())
+      setTeacherList(loadTeachers())
       setGlobalRows(globalBoard())
       setBoardVersion(v => v + 1)
     })
@@ -774,20 +543,20 @@ export default function App() {
   }, [page])
 
   useEffect(() => {
-    if (!teacherOpen && !classOpen) return
+    if (!ask) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setTeacherOpen(false)
-        setClassOpen(false)
-      }
+      if (event.key === 'Escape') setAsk(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [teacherOpen, classOpen])
+  }, [ask])
 
   const skill = SKILLS.find(item => item.id === skillId) || SKILLS[0]
   const band = skill.bands.find(item => item.id === bandId) || skill.bands[0]
-  const activeClassData = classList.find(item => item.id === activeClass) || classList[0]
+  const teacherData = teacherList.find(item => item.id === activeTeacher) || teacherList[0]
+  const teacherClasses = teacherData ? classList.filter(item => item.teacher === teacherData.id) : []
+  const activeClassData = teacherClasses.find(item => item.id === activeClass) || teacherClasses[0]
+  const teacherOpenHere = !!teacherData && canEditTeacher(teacherData.id)
 
   const go = (next: Page) => {
     setGame(null)
@@ -821,68 +590,49 @@ export default function App() {
   }, [])
 
   const refreshClasses = () => {
-    const list = loadClasses()
-    setClassList(list)
-    if (!supabase) setGlobalRows(globalBoard())
-    if (activeClass && !list.some(item => item.id === activeClass)) setActiveClass(list[0]?.id || '')
-  }
-
-  const handleClassGone = () => {
-    const list = loadClasses()
-    setClassList(list)
-    setTeacherClass(null)
-    setActiveClass(list[0]?.id || '')
+    setClassList(loadClasses())
+    setTeacherList(loadTeachers())
     if (!supabase) setGlobalRows(globalBoard())
   }
-
-  const createNewClass = (event: FormEvent) => {
+  const openAsk = (kind: NonNullable<typeof ask>, name = '') => {
+    setAsk(kind)
+    setAskName(name)
+    setAskCode('')
+    setAskBad(false)
+  }
+  const submitAsk = async (event: FormEvent) => {
     event.preventDefault()
-    const name = newClassName.trim()
-    const code = newClassCode.trim()
-    if (!name) {
-      setNewClassError('Give the class a name.')
-      return
+    const name = askName.trim()
+    const code = askCode.trim()
+    if (ask === 'unlock') {
+      if (!teacherData || !code) return
+      if (!(await unlockTeacher(teacherData.id, code))) {
+        setAskBad(true)
+        return
+      }
+      setOpenTick(n => n + 1)
+    } else if (ask === 'teacher') {
+      if (!name || code.length < 4) {
+        setAskBad(true)
+        return
+      }
+      const made = createTeacher(name, code)
+      setActiveTeacher(made.id)
+      setActiveClass('')
+    } else if (ask === 'class') {
+      if (!name || !teacherData) return
+      const list = createClass(name, teacherData.id)
+      setActiveClass(list[list.length - 1].id)
+    } else if (ask === 'renameTeacher') {
+      if (!name || !teacherData) return
+      renameTeacher(teacherData.id, name)
+    } else if (ask === 'renameClass') {
+      if (!name || !activeClassData) return
+      renameClass(activeClassData.id, name)
     }
-    if (code.length < 4) {
-      setNewClassError('Passcode needs at least 4 characters.')
-      return
-    }
-    const list = createClass(name, code)
-    const made = list[list.length - 1]
-    setClassList(list)
-    setActiveClass(made.id)
-    setTeacherClass(made.id)
-    setBoardTab('class')
-    if (!supabase) setGlobalRows(globalBoard())
-    setClassOpen(false)
-    setNewClassName('')
-    setNewClassCode('')
-    setNewClassError('')
+    setAsk(null)
+    refreshClasses()
   }
-
-  const openTeacher = (classId?: string) => {
-    setCodeClass(classId || activeClassData?.id || '')
-    setCodeInput('')
-    setCodeError('')
-    setTeacherOpen(true)
-  }
-
-  const unlockTeacher = async (event: FormEvent) => {
-    event.preventDefault()
-    const target = classList.find(item => item.id === (codeClass || activeClassData?.id))
-    if (!target) return
-    const result = await unlockClass(target.id, codeInput.trim())
-    if (!result.ok) {
-      setCodeError(result.error || 'That code does not match this class.')
-      return
-    }
-    setActiveClass(target.id)
-    setTeacherClass(target.id)
-    setTeacherOpen(false)
-    setCodeInput('')
-    setCodeError('')
-  }
-
   let content
   if (game) {
     content = (
@@ -1052,81 +802,124 @@ export default function App() {
       </div>
     )
   } else if (page === 'leaderboard') {
-    const inTeacher = !!teacherClass && teacherClass === activeClassData?.id
     content = (
       <div className="gp-board">
         <div className="gp-board-top">
           <div className="gp-board-tabs">
-            <button
-              className={boardTab === 'global' ? 'is-on' : ''}
-              onClick={() => {
-                setBoardTab('global')
-                setTeacherClass(null)
-              }}
-            >
+            <button className={boardTab === 'global' ? 'is-on' : ''} onClick={() => setBoardTab('global')}>
               Top 10 Global
             </button>
-            <button className={boardTab === 'class' ? 'is-on' : ''} onClick={() => setBoardTab('class')}>
-              Per Class
+            <button className={boardTab === 'teachers' ? 'is-on' : ''} onClick={() => setBoardTab('teachers')}>
+              Teachers
             </button>
           </div>
-          {boardTab === 'class' &&
-            (inTeacher ? (
-              <button className="gp-teacher-exit" onClick={() => setTeacherClass(null)}>
-                <Lock size={15} /> Exit teacher mode
-              </button>
-            ) : null)}
         </div>
-        {boardTab === 'class' && !!classList.length && (
-          <div className="gp-class-chips">
-            {classList.map(item => (
-              <button
-                key={item.id}
-                className={activeClassData?.id === item.id ? 'is-on' : ''}
-                onClick={() => {
-                  setActiveClass(item.id)
-                  if (teacherClass !== item.id) setTeacherClass(null)
-                }}
-              >
-                {item.name}
+        {boardTab === 'teachers' ? (
+          <>
+            <div className="gp-class-chips">
+              {teacherList.map(item => (
+                <button
+                  key={item.id}
+                  className={teacherData?.id === item.id ? 'is-on' : ''}
+                  onClick={() => {
+                    setActiveTeacher(item.id)
+                    setActiveClass('')
+                  }}
+                >
+                  {item.name}
+                </button>
+              ))}
+              <button className="gp-new-class" aria-label="Add teacher" onClick={() => openAsk('teacher')}>
+                <Plus size={16} />
               </button>
-            ))}
-            <button className="gp-new-class" onClick={() => setClassOpen(true)}>
-              <Plus size={14} /> New class
-            </button>
-          </div>
-        )}
-        {boardTab === 'class' ? (
-          !classList.length ? (
-            <div className="gp-locked">
-              <span className="gp-locked-icon">
-                <Plus size={24} />
-              </span>
-              <b>No classes yet</b>
-              <p>Create your first class, name it, then add your students. Their points build the leaderboard.</p>
-              <button onClick={() => setClassOpen(true)}>
-                <Plus size={16} /> Create class
-              </button>
-            </div>
-          ) : (
-            <>
-              <TopBoard key={activeClassData?.id} version={boardVersion} klassId={activeClassData?.id} />
-              {inTeacher && activeClassData ? (
-                <TeacherPanel
-                  key={activeClassData.id}
-                  klass={activeClassData}
-                  onChange={refreshClasses}
-                  onClassGone={handleClassGone}
-                />
-              ) : (
-                <div className="gp-pass-row">
-                  <button onClick={() => openTeacher(activeClassData?.id)}>
-                    <KeyRound size={16} /> Enter password
-                  </button>
-                </div>
+              {teacherData && (
+                <span className="gp-tools">
+                  {teacherOpenHere ? (
+                    <>
+                      <button className="gp-icon-btn" aria-label="Edit teacher" onClick={() => openAsk('renameTeacher', teacherData.name)}>
+                        <Pencil size={15} />
+                      </button>
+                      <button
+                        className={`gp-icon-btn ${twoTap.armed === 'teacher' ? 'is-danger' : ''}`}
+                        aria-label="Delete teacher"
+                        onClick={() =>
+                          twoTap.tap('teacher', () => {
+                            removeTeacher(teacherData.id)
+                            lockTeacher(teacherData.id)
+                            setActiveTeacher('')
+                            setActiveClass('')
+                            refreshClasses()
+                          })
+                        }
+                      >
+                        {twoTap.armed === 'teacher' ? <Check size={15} /> : <Trash2 size={15} />}
+                      </button>
+                      <button
+                        className="gp-icon-btn"
+                        aria-label="Lock"
+                        onClick={() => {
+                          lockTeacher(teacherData.id)
+                          setOpenTick(n => n + 1)
+                        }}
+                      >
+                        <Lock size={15} />
+                      </button>
+                    </>
+                  ) : (
+                    <button className="gp-icon-btn" aria-label="Open" onClick={() => openAsk('unlock')}>
+                      <KeyRound size={15} />
+                    </button>
+                  )}
+                </span>
               )}
-            </>
-          )
+            </div>
+            {teacherData && (teacherClasses.length > 0 || teacherOpenHere) && (
+              <div className="gp-class-chips gp-class-chips--sub">
+                {teacherClasses.map(item => (
+                  <button
+                    key={item.id}
+                    className={activeClassData?.id === item.id ? 'is-on' : ''}
+                    onClick={() => setActiveClass(item.id)}
+                  >
+                    {item.name}
+                  </button>
+                ))}
+                {teacherOpenHere && (
+                  <>
+                    <button className="gp-new-class" aria-label="Add class" onClick={() => openAsk('class')}>
+                      <Plus size={16} />
+                    </button>
+                    {activeClassData && (
+                      <span className="gp-tools">
+                        <button className="gp-icon-btn" aria-label="Edit class" onClick={() => openAsk('renameClass', activeClassData.name)}>
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          className={`gp-icon-btn ${twoTap.armed === 'class' ? 'is-danger' : ''}`}
+                          aria-label="Delete class"
+                          onClick={() =>
+                            twoTap.tap('class', () => {
+                              removeClass(activeClassData.id)
+                              setActiveClass('')
+                              refreshClasses()
+                            })
+                          }
+                        >
+                          {twoTap.armed === 'class' ? <Check size={15} /> : <Trash2 size={15} />}
+                        </button>
+                      </span>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {activeClassData &&
+              (teacherOpenHere ? (
+                <ScorePanel key={activeClassData.id} klass={activeClassData} onChange={refreshClasses} />
+              ) : (
+                <TopBoard key={activeClassData.id} version={boardVersion} klassId={activeClassData.id} />
+              ))}
+          </>
         ) : (
           <TopBoard version={boardVersion} note={boardNote()} />
         )}
@@ -1184,89 +977,45 @@ export default function App() {
       </aside>
       <main className="gp-main">{content}</main>
       <Runner hidden={page === 'game'} page={page} />
-      {teacherOpen && (
-        <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Teacher access">
-          <div className="gp-modal-card">
-            <button className="gp-modal-close" aria-label="Close" onClick={() => setTeacherOpen(false)}>
+      {ask && (
+        <div className="gp-modal" role="dialog" aria-modal="true" onClick={event => event.target === event.currentTarget && setAsk(null)}>
+          <div className="gp-modal-card gp-ask">
+            <button className="gp-modal-close" aria-label="Close" onClick={() => setAsk(null)}>
               <X size={18} />
             </button>
-            <span className="gp-modal-icon">
-              <KeyRound size={24} />
-            </span>
-            <h2>Teacher access</h2>
-            <p>Choose your class and enter its teacher code.</p>
-            <div className="gp-modal-classes">
-              {classList.map(item => (
-                <button
-                  key={item.id}
-                  className={codeClass === item.id ? 'is-on' : ''}
-                  onClick={() => {
-                    setCodeClass(item.id)
-                    setCodeError('')
+            <form className="gp-class-form" onSubmit={submitAsk}>
+              {ask !== 'unlock' && (
+                <input
+                  value={askName}
+                  onChange={event => {
+                    setAskName(event.target.value)
+                    setAskBad(false)
                   }}
-                >
-                  {item.name}
-                </button>
-              ))}
-            </div>
-            <form onSubmit={unlockTeacher} className="gp-modal-form">
-              <input
-                value={codeInput}
-                onChange={event => {
-                  setCodeInput(event.target.value)
-                  setCodeError('')
-                }}
-                placeholder="Teacher code"
-                aria-label="Teacher code"
-                autoFocus
-              />
-              <button type="submit">
-                <Unlock size={16} /> Open class
+                  placeholder="Name"
+                  aria-label="Name"
+                  maxLength={40}
+                  autoFocus
+                />
+              )}
+              {(ask === 'unlock' || ask === 'teacher') && (
+                <input
+                  type="password"
+                  value={askCode}
+                  className={askBad ? 'is-bad' : ''}
+                  onChange={event => {
+                    setAskCode(event.target.value)
+                    setAskBad(false)
+                  }}
+                  placeholder="Passcode"
+                  aria-label="Passcode"
+                  maxLength={12}
+                  autoFocus={ask === 'unlock'}
+                />
+              )}
+              <button type="submit" aria-label="OK">
+                <Check size={18} />
               </button>
             </form>
-            {codeError && <p className="gp-modal-error">{codeError}</p>}
-            <p className="gp-modal-hint">Use the passcode you set when creating the class.</p>
-          </div>
-        </div>
-      )}
-      {classOpen && (
-        <div className="gp-modal" role="dialog" aria-modal="true" aria-label="Create class">
-          <div className="gp-modal-card">
-            <button className="gp-modal-close" aria-label="Close" onClick={() => setClassOpen(false)}>
-              <X size={18} />
-            </button>
-            <span className="gp-modal-icon">
-              <Plus size={24} />
-            </span>
-            <h2>Create a class</h2>
-            <p>Name the class and set the passcode teachers use to open it.</p>
-            <form className="gp-class-form" onSubmit={createNewClass}>
-              <input
-                value={newClassName}
-                onChange={event => {
-                  setNewClassName(event.target.value)
-                  setNewClassError('')
-                }}
-                placeholder="Class name"
-                aria-label="Class name"
-                maxLength={40}
-                autoFocus
-              />
-              <input
-                value={newClassCode}
-                onChange={event => {
-                  setNewClassCode(event.target.value)
-                  setNewClassError('')
-                }}
-                placeholder="Passcode (at least 4 characters)"
-                aria-label="Class passcode"
-                maxLength={12}
-              />
-              <button type="submit">
-                <Plus size={16} /> Create class
-              </button>
-            </form>
-            {newClassError && <p className="gp-modal-error">{newClassError}</p>}
           </div>
         </div>
       )}
