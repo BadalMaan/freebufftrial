@@ -152,41 +152,54 @@ const S = 1;                 // tile size (corner radius)
 const N = 6;                 // rings of tiles round the middle
 const RW = Math.sqrt(3) * N * S + 2.1;   // wall corner radius
 const cage = new THREE.Group(); scene.add(cage);
-const tileGeo = new THREE.CylinderGeometry(S * 0.94, S * 0.9, 0.32, 6);
-const tileMats = [
-  new THREE.MeshLambertMaterial({ map: plateTex('#5f7da8') }),
-  new THREE.MeshLambertMaterial({ map: plateTex('#40567a') }),
-  new THREE.MeshLambertMaterial({ map: plateTex('#7891b8') }),
-];
-// 127 tiles drawn in 3 batches (one per colour ring)
-const tiles = [], groups = [[], [], []];
+// the floor is solid rings of perforated steel panels (6 panels per ring round a middle plate).
+// Players still stand on spots of a hidden hex grid; a ring is all the spots of that grid ring.
+const tiles = [];
 for (let q = -N; q <= N; q++) for (let r = -N; r <= N; r++) {
   const s = -q - r; if (Math.abs(s) > N) continue;
   const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(s));
-  const x = Math.sqrt(3) * S * (q + r / 2), z = 1.5 * S * r;
-  groups[ring === 2 || ring === 3 ? 1 : ring === 0 ? 2 : 0].push(tiles.length);
-  tiles.push({ q, r, x, z, ring, alive: true });
+  tiles.push({ q, r, x: Math.sqrt(3) * S * (q + r / 2), z: 1.5 * S * r, ring, alive: true });
+}
+const panelTex = [plateTex('#5d7698'), plateTex('#4c6588')];
+panelTex.forEach((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.55, 0.55); });
+const edgeMat = new THREE.MeshLambertMaterial({ color: '#2a3850' });
+const PANEL_D = 0.3, SEAM = 0.07;
+const hexPt = (k, apo) => { const R = apo / Math.cos(Math.PI / 6), a = k * Math.PI / 3; return [Math.cos(a) * R, Math.sin(a) * R]; };
+function panelGeo(pts) {
+  const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: PANEL_D, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 1 });
+  g.rotateX(-Math.PI / 2); g.translate(0, -PANEL_D - 0.05, 0);
+  return g;
+}
+// shrink a polygon toward its centre so neighbouring panels show a thin seam
+function inset(pts, d) {
+  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cz = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  return pts.map(([x, z]) => { const dx = x - cx, dz = z - cz, L = Math.hypot(dx, dz); return [x - dx / L * d, z - dz / L * d]; });
+}
+const ringMeshes = [];
+for (let k = 0; k <= N; k++) {
+  const outA = 1.5 * k + 0.75, inA = k ? 1.5 * k - 0.75 : 0, parts = [];
+  if (!k) parts.push(panelGeo(inset([0, 1, 2, 3, 4, 5].map((i) => hexPt(i, outA)), SEAM * 1.5)));
+  else for (let i = 0; i < 6; i++) parts.push(panelGeo(inset([hexPt(i, inA), hexPt(i + 1, inA), hexPt(i + 1, outA), hexPt(i, outA)], SEAM * 1.5)));
+  // ExtrudeGeometry keeps its top in group 0 and its sides in group 1: gather each kind, then one mesh with 2 materials
+  const pick = (g, gi) => { const gr = g.groups[gi], out = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) { const a = g.attributes[n]; out.setAttribute(n, new THREE.BufferAttribute(a.array.slice(gr.start * a.itemSize, (gr.start + gr.count) * a.itemSize), a.itemSize)); } return out; };
+  const both = mergeGeometries([mergeGeometries(parts.map((g) => pick(g, 0))), mergeGeometries(parts.map((g) => pick(g, 1)))], true);
+  const m = new THREE.Mesh(both, [new THREE.MeshLambertMaterial({ map: panelTex[k % 2] }), edgeMat]);
+  m.userData.ring = k; cage.add(m); ringMeshes.push(m);
 }
 // every 3 shots the outer ring of the floor falls away, so the floor keeps getting smaller
 const MIN_RING = 1;
-const dropping = [], tm4 = new THREE.Matrix4(), tq = new THREE.Quaternion(), te = new THREE.Euler(), tv = new THREE.Vector3(), ts = new THREE.Vector3();
-function placeTile(t, y, rx, rz, sc) {
-  t.im.setMatrixAt(t.j, tm4.compose(tv.set(t.x, y, t.z), tq.setFromEuler(te.set(rx, 0, rz)), ts.setScalar(sc)));
-  t.im.instanceMatrix.needsUpdate = true;
-}
+const dropping = [];
 function dropRing(ring) {
-  tiles.forEach((t) => { if (t.alive && t.ring === ring) { t.alive = false; dropping.push({ t, y: -0.16, v: rand(0, 2), rx: 0, rz: 0, sx: rand(-2, 2), sz: rand(-2, 2), wait: rand(0, 0.35) }); } });
+  tiles.forEach((t) => { if (t.ring === ring) t.alive = false; });
+  dropping.push({ m: ringMeshes[ring], v: 0, wait: 0.5, sx: rand(-0.5, 0.5), sz: rand(-0.5, 0.5) });
 }
 function resetFloor() {
   dropping.length = 0;
-  tiles.forEach((t) => { t.alive = true; placeTile(t, -0.16, 0, 0, 1); });
+  tiles.forEach((t) => { t.alive = true; });
+  ringMeshes.forEach((m) => { m.visible = true; m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); });
   G.edge = N; G.dropped = 0; G.totalShots = 0;
 }
-const tileMeshes = groups.map((ids, k) => {
-  const im = new THREE.InstancedMesh(tileGeo, tileMats[k], ids.length), m4 = new THREE.Matrix4();
-  ids.forEach((id, j) => { im.setMatrixAt(j, m4.makeTranslation(tiles[id].x, -0.16, tiles[id].z)); tiles[id].im = im; tiles[id].j = j; });
-  im.userData.ids = ids; cage.add(im); return im;
-});
 // rim frame, posts, rails and the net: each kind merged into one shape
 const rimMat = new THREE.MeshLambertMaterial({ color: '#7a5a3c' });
 const blackMat = new THREE.MeshLambertMaterial({ color: '#15171c' });
@@ -445,9 +458,12 @@ cv.addEventListener('pointerup', (e) => {
   if (!drag) return; const tap = drag.moved < 10; drag = null;
   if (!tap || G.phase !== 'place') return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
-  const hit0 = ray.intersectObjects(tileMeshes, false)[0];
-  const hit = hit0 && { object: { userData: { tile: hit0.object.userData.ids[hit0.instanceId] } } };
-  if (hit) standOn(hit.object.userData.tile);
+  const hit = ray.intersectObjects(ringMeshes.filter((m) => m.visible && m.userData.ring <= G.edge), false)[0];
+  if (!hit) return;
+  const f = cage.worldToLocal(hit.point.clone());
+  let best = -1, bd = 1e9;
+  tiles.forEach((t, i) => { if (!t.alive) return; const d = (t.x - f.x) ** 2 + (t.z - f.z) ** 2; if (d < bd) { bd = d; best = i; } });
+  if (best >= 0) standOn(best);
 });
 
 /* ── sound ───────────────────────────────────────────── */
@@ -509,10 +525,10 @@ renderer.setAnimationLoop((now) => {
   }
   if (G.phase === 'setup' || G.phase === 'over') cage.rotation.y += dt * 0.08;
   for (let i = dropping.length - 1; i >= 0; i--) {
-    const d = dropping[i];
-    if (d.wait > 0) { d.wait -= dt; placeTile(d.t, -0.16 + Math.sin(now / 18 + i) * 0.03, 0, 0, 1); continue; }
-    d.v += 30 * dt; d.y -= d.v * dt; d.rx += d.sx * dt; d.rz += d.sz * dt;
-    if (d.y < -34) { placeTile(d.t, -0.16, 0, 0, 0.0001); dropping.splice(i, 1); } else placeTile(d.t, d.y, d.rx, d.rz, 1);
+    const d = dropping[i], m = d.m;
+    if (d.wait > 0) { d.wait -= dt; m.position.y = Math.sin(now / 22) * 0.04; continue; }   // a shake, then it drops
+    d.v += 26 * dt; m.position.y -= d.v * dt; m.rotation.x += d.sx * dt; m.rotation.z += d.sz * dt;
+    if (m.position.y < -34) { m.visible = false; dropping.splice(i, 1); }
   }
   if (G.spin) {
     const s = G.spin; s.t += dt; const k = Math.min(1, s.t / s.T), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
