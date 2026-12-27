@@ -1263,10 +1263,8 @@ async function choose(lane) {
     }
   }
   const style = gate.style || 'color';
-  // nothing is planned ahead: the trap is drawn the moment the door is picked. Every level always
-  // keeps 2 safe paths (Easy 1 trap in 3, Hard 2 in 4), and a level can hit a player only once
-  const hitHere = (p.hit[gi] || []).length;
-  const isBad = hitHere === 0 && rand() < (LANES - 2) / LANES;
+  // the player's own fixed pattern: only one door on this level is safe
+  const isBad = p.bad[gi].includes(lane);
   if (isBad) (p.hit[gi] = p.hit[gi] || []).includes(lane) || p.hit[gi].push(lane);
   const type = p.traps[gi][lane];
   obstacleTick = [];
@@ -1845,34 +1843,27 @@ function goFull() {
    it runs: one safe door per level (e.g. 1 3 2 1 4 2 3), and a fixed trap behind
    each of the other doors. It is never shown; a new race rolls a new one. */
 function makePlan(others = []) {
-  let bad;
-  if (LANES === 3) {
-    // easy (3 doors): always 2 safe doors and 1 trap; the trap moves to a new door on every
-    // level, so the road is never the same lane all the way, and no two players share one
-    const key = (b) => b.map((x) => x[0]).join('');
-    for (let tries = 0; tries < 50; tries++) {
-      const trap = [];
-      for (let g = 0; g < NG; g++) { let t; do { t = Math.floor(rand() * 3); } while (g && t === trap[g - 1]); trap.push(t); }
-      bad = trap.map((t) => [t]);
-      if (!others.some((o) => key(o) === key(bad))) break;
-    }
-  } else {
-    // hard: only ONE door is safe on every level, and its place jumps about (e.g. 1 3 2 2 2 3 2)
-    const safe = Array.from({ length: NG }, () => Math.floor(rand() * LANES));
-    bad = safe.map((k) => [...Array(LANES).keys()].filter((l) => l !== k));
+  // one level only: 3 doors, 1 safe and 2 hit points on every level. Each player gets their own
+  // fixed safe-door pattern (e.g. 1 3 1 1 2 2 1 3 3), new every race, never the same as another's
+  const key = (b) => b.join('');
+  let safe;
+  for (let tries = 0; tries < 50; tries++) {
+    safe = Array.from({ length: NG }, () => Math.floor(rand() * LANES));
+    if (!others.some((o) => key(o.safe) === key(safe))) break;
   }
+  const bad = safe.map((k) => [...Array(LANES).keys()].filter((l) => l !== k));
   const traps = bad.map(() => [...Array(LANES).keys()].map(() => OB_TYPES[Math.floor(rand() * OB_TYPES.length)]));
-  return { bad, traps };
+  return { safe, bad, traps };
 }
 
 /* the map is built (and its shaders warmed up) while the players are still
    choosing, so RACE starts at once; only the road blocks are new each race */
 let worldKey = '', baseAnimated = 0, blocksGroup = null, prepTimer = 0;
-const wantKey = () => setup.map + '|' + setup.mode;
+const wantKey = () => String(setup.map);
 function prepareWorld() {
   clearTimeout(prepTimer);
   if (worldKey === wantKey()) return;
-  setLanes(setup.mode === 'hard' ? 4 : 3);
+  setLanes(3);
   blocksGroup = null;
   buildWorld(setup.map);
   mergeStatic(world, [obstacleGroup, fx.group]);
@@ -1942,7 +1933,7 @@ async function startRace() {
   if (G.players.length) G.players.forEach((p) => p.obj.removeFromParent());
   builtCars.forEach((o) => o.removeFromParent());
   prepareWorld();
-  setLanes(setup.mode === 'hard' ? 4 : 3);
+  setLanes(3);
   resetWorld();
   if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, wait(1)]);
   styleGates();
@@ -1955,7 +1946,7 @@ async function startRace() {
     const obj = carObj(carIndex + ':' + i, srcs[i]);
     const tag = nameTag(setup.names[i], COLORS[i]); tag.position.y = (obj.userData.h || 1.3) + 0.9; obj.add(tag); obj.userData.tag = tag;
     scene.add(obj);
-    return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, hit: {}, obj, ...(() => { const pl = makePlan(plans.map((x) => x.bad)); plans.push(pl); return pl; })() };
+    return { name: setup.names[i], car: carIndex, color: COLORS[i], power: 100, p: 0, out: false, finished: false, streak: 0, hit: {}, obj, ...(() => { const pl = makePlan(plans); plans.push(pl); return pl; })() };
   });
   G.turn = Math.floor(rand() * ids.length) - 1; G.phase = 'idle'; G.winner = null; G.running = true; G.shotView = null; G.raceId = (G.raceId || 0) + 1;
   $('#lanes').style.visibility = '';
@@ -1988,8 +1979,6 @@ function quitRace() {
 /* ── setup screen ─────────────────────────────────────────────────── */
 let pickFor = -1;
 function renderSetup() {
-  $('#modes').innerHTML = [['easy', 'EASY', 3], ['hard', 'HARD', 4]].map(([id, label, n]) =>
-    `<button class="${setup.mode === id ? 'on' : ''}" data-mode="${id}"><b>${label}</b><i>${'<s></s>'.repeat(n)}</i></button>`).join('');
   $('#count').innerHTML = [2, 3, 4, 5, 6].map((n) => `<button class="${n === setup.count ? 'on' : ''}" data-n="${n}">${n}</button>`).join('');
   $('#players').innerHTML = Array.from({ length: setup.count }, (_, i) => `
     <div class="pl" style="--c:${COLORS[i]}">
@@ -2032,7 +2021,6 @@ $('#cars').addEventListener('click', (e) => {
 });
 $('#picker').addEventListener('click', (e) => { if (e.target.id === 'picker') $('#picker').hidden = true; });
 $('#maps').addEventListener('click', (e) => { const b = e.target.closest('[data-map]'); if (!b) return; setup.map = +b.dataset.map; save(); renderSetup(); sfx.tap(); schedulePrepare(); });
-$('#modes').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (!b) return; setup.mode = b.dataset.mode; save(); renderSetup(); sfx.tap(); schedulePrepare(); });
 $('#go').addEventListener('click', startRace);
 $('#quit').addEventListener('click', quitRace);
 $('#again').addEventListener('click', startRace);
@@ -2200,7 +2188,6 @@ if (QS.has('thumb')) {
     renderer.render(scene, camera); window.READY = true;
   });
 } else {
-  if (!['easy', 'hard'].includes(setup.mode)) setup.mode = 'easy';
   renderSetup();
   // cars download and the map is built while names are typed
   setTimeout(() => { preloadCars(); schedulePrepare(0); }, 250);
