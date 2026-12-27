@@ -165,11 +165,26 @@ for (let q = -N; q <= N; q++) for (let r = -N; r <= N; r++) {
   const ring = Math.max(Math.abs(q), Math.abs(r), Math.abs(s));
   const x = Math.sqrt(3) * S * (q + r / 2), z = 1.5 * S * r;
   groups[ring === 2 || ring === 3 ? 1 : ring === 0 ? 2 : 0].push(tiles.length);
-  tiles.push({ q, r, x, z, alive: true });
+  tiles.push({ q, r, x, z, ring, alive: true });
+}
+// every 3 shots the outer ring of the floor falls away, so the floor keeps getting smaller
+const MIN_RING = 1;
+const dropping = [], tm4 = new THREE.Matrix4(), tq = new THREE.Quaternion(), te = new THREE.Euler(), tv = new THREE.Vector3(), ts = new THREE.Vector3();
+function placeTile(t, y, rx, rz, sc) {
+  t.im.setMatrixAt(t.j, tm4.compose(tv.set(t.x, y, t.z), tq.setFromEuler(te.set(rx, 0, rz)), ts.setScalar(sc)));
+  t.im.instanceMatrix.needsUpdate = true;
+}
+function dropRing(ring) {
+  tiles.forEach((t) => { if (t.alive && t.ring === ring) { t.alive = false; dropping.push({ t, y: -0.16, v: rand(0, 2), rx: 0, rz: 0, sx: rand(-2, 2), sz: rand(-2, 2), wait: rand(0, 0.35) }); } });
+}
+function resetFloor() {
+  dropping.length = 0;
+  tiles.forEach((t) => { t.alive = true; placeTile(t, -0.16, 0, 0, 1); });
+  G.edge = N; G.dropped = 0; G.totalShots = 0;
 }
 const tileMeshes = groups.map((ids, k) => {
   const im = new THREE.InstancedMesh(tileGeo, tileMats[k], ids.length), m4 = new THREE.Matrix4();
-  ids.forEach((id, j) => im.setMatrixAt(j, m4.makeTranslation(tiles[id].x, -0.16, tiles[id].z)));
+  ids.forEach((id, j) => { im.setMatrixAt(j, m4.makeTranslation(tiles[id].x, -0.16, tiles[id].z)); tiles[id].im = im; tiles[id].j = j; });
   im.userData.ids = ids; cage.add(im); return im;
 });
 // rim frame, posts, rails and the net: each kind merged into one shape
@@ -260,11 +275,16 @@ function newGame() {
     const obj = makeRacer(COLORS[i][0]); obj.visible = false; cage.add(obj);
     return { i, name: (setup.names[i] || '').trim() || 'Player ' + (i + 1), color: COLORS[i][0], color2: COLORS[i][1], obj, out: false, tile: -1, dir: 0 };
   });
-  G.round = 0; buildHud();
+  G.round = 0; resetFloor(); buildHud();
   $('setup').hidden = true; $('over').hidden = true; $('hud').hidden = false;
   startRound();
 }
-function startRound() {
+async function startRound() {
+  // one ring falls for every 3 shots fired so far
+  let fell = false;
+  while (G.dropped < Math.floor(G.totalShots / 3) && G.edge > MIN_RING) { dropRing(G.edge); G.edge--; G.dropped++; fell = true; }
+  G.dropped = Math.max(G.dropped, Math.floor(G.totalShots / 3));
+  if (fell) { G.phase = 'shrink'; sfx.crash(); await wait(1700); }
   G.round++;
   G.shots = [];
   const alive = G.players.filter((p) => !p.out);
@@ -321,7 +341,7 @@ function showAimLine(p) {
 $('shoot').onclick = () => {
   const p = G.cur; if (G.phase !== 'place' || p.tile < 0) return;
   ac(); G.phase = 'fire'; $('shoot').classList.add('off'); aimLine.visible = false;
-  G.shots.push({ p, tile: p.tile, dir: p.dir });
+  G.shots.push({ p, tile: p.tile, dir: p.dir }); G.totalShots++;
   fireBeam(p, p.tile, p.dir, 0.9);
   sfx.laser();
   setTimeout(() => {
@@ -479,7 +499,7 @@ const poke = () => { dirty = Math.max(dirty, 2); };
 document.addEventListener('click', poke, true);
 renderer.setAnimationLoop((now) => {
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
-  const busy = G.phase === 'setup' || G.phase === 'over' || G.spin || beams.length || G.players.some((p) => p.obj.visible && ((p.pop != null && p.pop < 1) || p.fade || p.ko));
+  const busy = G.phase === 'setup' || G.phase === 'over' || G.spin || beams.length || dropping.length || G.players.some((p) => p.obj.visible && ((p.pop != null && p.pop < 1) || p.fade || p.ko));
   if (!busy && dirty <= 0) return;   // nothing moves: no work at all
   dirty = busy ? 2 : dirty - 1;
   // slow frames for a second: render fewer pixels until it is smooth
@@ -488,6 +508,12 @@ renderer.setAnimationLoop((now) => {
     if (perf.t > 1) { const fps = perf.n / perf.t; perf.t = perf.n = 0; if (fps < 45 && prNow > PR_MIN) { prNow = Math.max(PR_MIN, prNow - 0.2); renderer.setPixelRatio(prNow); renderer.setSize(innerWidth, innerHeight); } }
   }
   if (G.phase === 'setup' || G.phase === 'over') cage.rotation.y += dt * 0.08;
+  for (let i = dropping.length - 1; i >= 0; i--) {
+    const d = dropping[i];
+    if (d.wait > 0) { d.wait -= dt; placeTile(d.t, -0.16 + Math.sin(now / 18 + i) * 0.03, 0, 0, 1); continue; }
+    d.v += 30 * dt; d.y -= d.v * dt; d.rx += d.sx * dt; d.rz += d.sz * dt;
+    if (d.y < -34) { placeTile(d.t, -0.16, 0, 0, 0.0001); dropping.splice(i, 1); } else placeTile(d.t, d.y, d.rx, d.rz, 1);
+  }
   if (G.spin) {
     const s = G.spin; s.t += dt; const k = Math.min(1, s.t / s.T), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
     cage.rotation.y = s.from + (s.to - s.from) * e;
