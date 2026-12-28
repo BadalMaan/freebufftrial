@@ -85,8 +85,14 @@ export function ClassBoard({ version, klassId }: { version: number; klassId: str
 
 export default function TopBoard({ version, note, klassId }: { version: number; note?: string; klassId?: string }) {
   // a class board shows today, this week and this month; the global board also all time
-  const ranges = klassId ? RANGES.filter(r => r.id !== 'all') : RANGES
-  const [range, setRange] = useState<Range>(klassId ? 'today' : 'all')
+  const all = klassId ? RANGES.filter(r => r.id !== 'all') : RANGES
+  // a time button with nobody in it is not shown at all
+  const ranges = useMemo(
+    () => all.filter((r, i) => (!klassId && r.id === 'all') || (!!klassId && i === 0) || rankedBoard(r.id, 1, klassId).some(row => row.points > 0)),
+    [version, klassId],
+  )
+  const [picked, setRange] = useState<Range>(klassId ? 'today' : 'all')
+  const range = ranges.some(r => r.id === picked) ? picked : ranges[ranges.length - 1].id
   const rows = useMemo(() => rankedBoard(range, 10, klassId).filter(row => row.points > 0), [range, version, klassId])
   return (
     <div className="tb">
