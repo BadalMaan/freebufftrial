@@ -448,6 +448,15 @@ export async function pullBoard(): Promise<void> {
   notify()
 }
 
+/* send now and wait: true only when the server has kept this student's new total */
+export async function saveAndCheck(studentId: string): Promise<boolean> {
+  const want = studentTotal(studentId)
+  window.clearTimeout(pushTimer)
+  await pushNow()
+  if (safeGet(DIRTY_KEY) === '1') await pushNow()
+  return sync.status === 'saved' && studentTotal(studentId) === want
+}
+
 let started = false
 export function startBoardSync() {
   if (started) return

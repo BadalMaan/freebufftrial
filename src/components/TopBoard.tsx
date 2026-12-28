@@ -74,25 +74,31 @@ function RaceLines({ rows, places = 10, sub = true }: { rows: RankedRow[]; place
 }
 
 export function ClassBoard({ version, klassId }: { version: number; klassId: string }) {
-  // every player of the class, with their total points
-  const rows = useMemo(() => rankedBoard('all', 1000, klassId), [version, klassId])
+  // every player of the class: their total, or what they got today, this week or this month
+  const [range, setRange] = useState<Range>('all')
+  const rows = useMemo(() => {
+    const list = rankedBoard(range, 1000, klassId)
+    return range === 'all' ? list : list.filter(row => row.points > 0)
+  }, [range, version, klassId])
   return (
     <div className="tb">
+      <div className="tb-ranges" role="tablist" aria-label="Time range">
+        {RANGES.map(r => (
+          <button key={r.id} role="tab" aria-selected={range === r.id} className={range === r.id ? 'is-on' : ''} onClick={() => setRange(r.id)}>
+            {r.label}
+          </button>
+        ))}
+      </div>
       <RaceLines rows={rows} places={0} sub={false} />
+      {!rows.length && <p className="tb-note">–</p>}
     </div>
   )
 }
 
 export default function TopBoard({ version, note, klassId }: { version: number; note?: string; klassId?: string }) {
   // a class board shows today, this week and this month; the global board also all time
-  const all = klassId ? RANGES.filter(r => r.id !== 'all') : RANGES
-  // a time button with nobody in it is not shown at all
-  const ranges = useMemo(
-    () => all.filter((r, i) => (!klassId && r.id === 'all') || (!!klassId && i === 0) || rankedBoard(r.id, 1, klassId).some(row => row.points > 0)),
-    [version, klassId],
-  )
-  const [picked, setRange] = useState<Range>(klassId ? 'today' : 'all')
-  const range = ranges.some(r => r.id === picked) ? picked : ranges[ranges.length - 1].id
+  const ranges = RANGES
+  const [range, setRange] = useState<Range>('all')
   const rows = useMemo(() => rankedBoard(range, 10, klassId).filter(row => row.points > 0), [range, version, klassId])
   return (
     <div className="tb">
@@ -103,7 +109,8 @@ export default function TopBoard({ version, note, klassId }: { version: number; 
           </button>
         ))}
       </div>
-      <RaceLines rows={rows} />
+      <RaceLines rows={rows} places={0} />
+      {!rows.length && <p className="tb-note">–</p>}
       {note && <p className="tb-note">{note}</p>}
     </div>
   )

@@ -31,6 +31,7 @@ import { supabase } from './supabase'
 import TopBoard, { ClassBoard } from './components/TopBoard'
 import {
   addPoints,
+  saveAndCheck,
   addStudent as addStudentToClass,
   canEditTeacher,
   classes as loadClasses,
@@ -349,7 +350,7 @@ function useTwoTap() {
 }
 
 /* the class a teacher has opened: name, − 10 +, save. Nothing else. */
-function ScorePanel({ klass, onChange }: { klass: Klass; onChange: () => void }) {
+function ScorePanel({ klass, onChange, onLocked }: { klass: Klass; onChange: () => void; onLocked: () => void }) {
   const [name, setName] = useState('')
   const [amount, setAmount] = useState<Record<string, number>>({})
   const [saved, setSaved] = useState<string | null>(null)
@@ -365,12 +366,26 @@ function ScorePanel({ klass, onChange }: { klass: Klass; onChange: () => void })
     setName('')
     onChange()
   }
-  const save = (student: Student) => {
+  const [failed, setFailed] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const save = async (student: Student) => {
+    if (busy) return
+    setBusy(student.id)
+    setFailed(null)
     addPoints(student.id, value(student.id))
+    onChange()
+    const ok = await saveAndCheck(student.id)
+    setBusy(null)
+    onChange()
+    if (!ok) {
+      // the server did not take it: ask the password again, then Save once more
+      setFailed(student.id)
+      onLocked()
+      return
+    }
     setAmount(prev => ({ ...prev, [student.id]: 10 }))
     setSaved(student.id)
-    window.setTimeout(() => setSaved(current => (current === student.id ? null : current)), 1200)
-    onChange()
+    window.setTimeout(() => setSaved(current => (current === student.id ? null : current)), 1500)
   }
   const commitRename = (student: Student) => {
     const v = draft.trim()
@@ -415,8 +430,14 @@ function ScorePanel({ klass, onChange }: { klass: Klass; onChange: () => void })
               +
             </button>
           </span>
-          <button type="button" className="gp-score-save" aria-label="Save" onClick={() => save(student)}>
-            {saved === student.id ? <Check size={18} /> : 'Save'}
+          <button
+            type="button"
+            className={`gp-score-save${failed === student.id ? ' is-failed' : ''}`}
+            aria-label="Save"
+            disabled={busy === student.id}
+            onClick={() => void save(student)}
+          >
+            {busy === student.id ? '…' : saved === student.id ? <Check size={18} /> : failed === student.id ? '✗' : 'Save'}
           </button>
           <button
             type="button"
@@ -614,6 +635,7 @@ export default function App() {
       }
       setOpenTick(n => n + 1)
       if (editAfterUnlock.current) setEditing(true)
+      editAfterUnlock.current = false
     } else if (ask === 'teacher') {
       if (!name || code.length < 4) {
         setAskBad(true)
@@ -869,7 +891,14 @@ export default function App() {
                       </button>
                     </>
                   ) : (
-                    <button className="gp-icon-btn" aria-label="Open" onClick={() => openAsk('unlock')}>
+                    <button
+                      className="gp-icon-btn"
+                      aria-label="Open"
+                      onClick={() => {
+                        editAfterUnlock.current = false
+                        openAsk('unlock')
+                      }}
+                    >
                       <KeyRound size={15} />
                     </button>
                   )}
@@ -922,8 +951,23 @@ export default function App() {
             {activeClassData &&
               (editing && teacherOpenHere ? (
                 <>
-                  <ScorePanel key={activeClassData.id} klass={activeClassData} onChange={refreshClasses} />
-                  <button className="gp-class-edit" onClick={() => setEditing(false)}>
+                  <ScorePanel
+                    key={activeClassData.id}
+                    klass={activeClassData}
+                    onChange={refreshClasses}
+                    onLocked={() => {
+                      editAfterUnlock.current = true
+                      openAsk('unlock')
+                    }}
+                  />
+                  <button
+                    className="gp-class-edit"
+                    onClick={() => {
+                      setEditing(false)
+                      if (teacherData) lockTeacher(teacherData.id)
+                      setOpenTick(n => n + 1)
+                    }}
+                  >
                     <Check size={17} /> Done
                   </button>
                 </>
@@ -933,11 +977,8 @@ export default function App() {
                   <button
                     className="gp-class-edit"
                     onClick={() => {
-                      if (teacherOpenHere) setEditing(true)
-                      else {
-                        editAfterUnlock.current = true
-                        openAsk('unlock')
-                      }
+                      editAfterUnlock.current = true
+                      openAsk('unlock')
                     }}
                   >
                     <Pencil size={16} /> Edit
