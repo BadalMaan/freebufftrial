@@ -15,8 +15,8 @@ const initials = (name: string) =>
     .map(part => part[0]!.toUpperCase())
     .join('') || '?'
 const MEDAL = ['🥇', '🥈', '🥉']
-/* always ten places, 1 to 10: one race track each, the leader's full */
-function RaceLines({ rows }: { rows: RankedRow[] }) {
+/* the global board always shows ten places; a class shows just its own players */
+function RaceLines({ rows, places = 10, sub = true }: { rows: RankedRow[]; places?: number; sub?: boolean }) {
   const top = Math.max(1, ...rows.map(row => row.points))
   const [shown, setShown] = useState(false)
   useEffect(() => {
@@ -24,7 +24,7 @@ function RaceLines({ rows }: { rows: RankedRow[] }) {
     const t = window.setTimeout(() => setShown(true), 40)
     return () => window.clearTimeout(t)
   }, [rows])
-  const slots = Array.from({ length: 10 }, (_, i) => rows[i])
+  const slots = Array.from({ length: Math.max(places, rows.length) }, (_, i) => rows[i])
   return (
     <ol className="tb-lines">
       {slots.map((row, index) => {
@@ -53,7 +53,7 @@ function RaceLines({ rows }: { rows: RankedRow[] }) {
               <span className="tb-avatar">{initials(row.name)}</span>
               <span className="tb-who-text">
                 <b>{row.name}</b>
-                <small>{row.klass}</small>
+                {sub && <small>{row.klass}</small>}
               </span>
             </span>
             <span className="tb-track" aria-hidden="true">
@@ -64,12 +64,22 @@ function RaceLines({ rows }: { rows: RankedRow[] }) {
             </span>
             <span className="tb-score">
               <strong>{row.points.toLocaleString()}</strong>
-              {row.today > 0 ? <span className="tb-today">+{row.today} today</span> : <span className="tb-today is-zero">pts</span>}
+              {sub && (row.today > 0 ? <span className="tb-today">+{row.today} today</span> : <span className="tb-today is-zero">pts</span>)}
             </span>
           </li>
         )
       })}
     </ol>
+  )
+}
+
+export function ClassBoard({ version, klassId }: { version: number; klassId: string }) {
+  // every player of the class, with their total points
+  const rows = useMemo(() => rankedBoard('all', 1000, klassId), [version, klassId])
+  return (
+    <div className="tb">
+      <RaceLines rows={rows} places={0} sub={false} />
+    </div>
   )
 }
 

@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react'
 import { supabase } from './supabase'
-import TopBoard from './components/TopBoard'
+import TopBoard, { ClassBoard } from './components/TopBoard'
 import {
   addPoints,
   addStudent as addStudentToClass,
@@ -455,6 +455,8 @@ export default function App() {
   const [activeTeacher, setActiveTeacher] = useState('')
   const [activeClass, setActiveClass] = useState('')
   // one small box for every name or passcode: add / rename a teacher or class, or open a teacher
+  const [editing, setEditing] = useState(false)
+  const editAfterUnlock = useRef(false)
   const [ask, setAsk] = useState<null | 'teacher' | 'class' | 'unlock' | 'renameTeacher' | 'renameClass'>(null)
   const [askName, setAskName] = useState('')
   const [askCode, setAskCode] = useState('')
@@ -611,6 +613,7 @@ export default function App() {
         return
       }
       setOpenTick(n => n + 1)
+      if (editAfterUnlock.current) setEditing(true)
     } else if (ask === 'teacher') {
       if (!name || code.length < 4) {
         setAskBad(true)
@@ -879,7 +882,10 @@ export default function App() {
                   <button
                     key={item.id}
                     className={activeClassData?.id === item.id ? 'is-on' : ''}
-                    onClick={() => setActiveClass(item.id)}
+                    onClick={() => {
+                      setActiveClass(item.id)
+                      setEditing(false)
+                    }}
                   >
                     {item.name}
                   </button>
@@ -914,10 +920,29 @@ export default function App() {
               </div>
             )}
             {activeClassData &&
-              (teacherOpenHere ? (
-                <ScorePanel key={activeClassData.id} klass={activeClassData} onChange={refreshClasses} />
+              (editing && teacherOpenHere ? (
+                <>
+                  <ScorePanel key={activeClassData.id} klass={activeClassData} onChange={refreshClasses} />
+                  <button className="gp-class-edit" onClick={() => setEditing(false)}>
+                    <Check size={17} /> Done
+                  </button>
+                </>
               ) : (
-                <TopBoard key={activeClassData.id} version={boardVersion} klassId={activeClassData.id} />
+                <>
+                  <ClassBoard key={activeClassData.id} version={boardVersion} klassId={activeClassData.id} />
+                  <button
+                    className="gp-class-edit"
+                    onClick={() => {
+                      if (teacherOpenHere) setEditing(true)
+                      else {
+                        editAfterUnlock.current = true
+                        openAsk('unlock')
+                      }
+                    }}
+                  >
+                    <Pencil size={16} /> Edit
+                  </button>
+                </>
               ))}
           </>
         ) : (
