@@ -133,7 +133,7 @@ const shadowTex = canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32
 
 /* ── the floor: square tiles joined together, filling the whole screen ── */
 const T = 2;                       // one tile
-let COLS = 12, ROWS = 8, BW = 24, BH = 16;
+let COLS = 13, ROWS = 9, BW = 26, BH = 18, HW = 6, HH = 4;   // HW/HH: how far the standing floor reaches from the middle, in tiles
 const floor = new THREE.Group(); scene.add(floor);
 const tileGeo = new THREE.BoxGeometry(T * 0.965, 0.4, T * 0.965);
 const tileMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.55, metalness: 0.05 });
@@ -144,11 +144,13 @@ const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Eule
 function setTile(t, y, rx, rz, sc) { tileMesh.setMatrixAt(t.k, m4.compose(v4.set(t.x, y, t.z), q4.setFromEuler(e4.set(rx, 0, rz)), s4.setScalar(sc))); tileMesh.instanceMatrix.needsUpdate = true; }
 function buildFloor() {
   const asp = innerWidth / innerHeight;
-  if (asp >= 1) { ROWS = 7; COLS = Math.max(7, Math.round(ROWS * asp)); } else { COLS = 5; ROWS = Math.max(7, Math.round(COLS / asp)); }
+  if (asp >= 1) { ROWS = 9; COLS = Math.max(9, Math.round(ROWS * asp)); } else { COLS = 7; ROWS = Math.max(9, Math.round(COLS / asp)); }
+  if (COLS % 2 === 0) COLS++; if (ROWS % 2 === 0) ROWS++;
   BW = COLS * T; BH = ROWS * T;
   if (tileMesh) { floor.remove(tileMesh); tileMesh.dispose(); floor.remove(pit); pit.geometry.dispose(); }
   tiles = [];
-  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) tiles.push({ i, j, k: tiles.length, x: (i - (COLS - 1) / 2) * T, z: (j - (ROWS - 1) / 2) * T, ring: Math.min(i, COLS - 1 - i, j, ROWS - 1 - j), alive: true });
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) tiles.push({ i, j, k: tiles.length, x: (i - (COLS - 1) / 2) * T, z: (j - (ROWS - 1) / 2) * T, di: Math.abs(i - (COLS - 1) / 2), dj: Math.abs(j - (ROWS - 1) / 2), alive: true });
+  HW = (COLS - 1) / 2; HH = (ROWS - 1) / 2;
   tileMesh = new THREE.InstancedMesh(tileGeo, tileMat, tiles.length);
   const c = new THREE.Color();
   tiles.forEach((t) => { setTile(t, -0.2, 0, 0, 1); tileMesh.setColorAt(t.k, c.setHSL(0.63, 0.25, rand(0.86, 0.95))); });
@@ -232,12 +234,15 @@ function newGame() {
   startRound();
 }
 // every 2 rounds the outside row of tiles falls away
-const canDrop = () => Math.min(COLS, ROWS) - 2 * (G.dropped + 1) >= 2;
+const nextHalf = () => (HW !== HH ? Math.min(HW, HH) - 1 : HW - 1);   // the first fall leaves a square, then each fall a smaller square
+const canDrop = () => nextHalf() >= 1;
 const dropping = [];
+let shuffleFx = null;
 async function startRound() {
   if (G.round > 0 && G.round % 2 === 0 && canDrop()) {
     G.phase = 'fall';
-    tiles.forEach((t) => { if (t.alive && t.ring === G.dropped) { t.alive = false; dropping.push({ t, wait: 0.35 + rand(0, 0.3), y: -0.2, v: 0, rx: rand(-2, 2), rz: rand(-2, 2), a: 0 }); } });
+    HW = HH = nextHalf();
+    tiles.forEach((t) => { if (t.alive && (t.di > HW || t.dj > HH)) { t.alive = false; dropping.push({ t, wait: 0.35 + rand(0, 0.3), y: -0.2, v: 0, rx: rand(-2, 2), rz: rand(-2, 2), a: 0 }); } });
     G.dropped++; sfx.crash();
     await wait(1700);
   }
@@ -271,7 +276,7 @@ function setAim(a) {
 }
 // how far a laser goes: to the edge of the floor
 function rayLen(x, z, dx, dz) {
-  let best = 999; const hx = BW / 2, hz = BH / 2;
+  let best = 999; const hx = (HW + 0.5) * T, hz = (HH + 0.5) * T;
   if (dx > 1e-6) best = Math.min(best, (hx - x) / dx); if (dx < -1e-6) best = Math.min(best, (-hx - x) / dx);
   if (dz > 1e-6) best = Math.min(best, (hz - z) / dz); if (dz < -1e-6) best = Math.min(best, (-hz - z) / dz);
   return Math.max(0, best);
@@ -296,16 +301,16 @@ $('shoot').onclick = () => {
     p.fade = 1; sfx.whoosh();
     setTimeout(() => {
       p.obj.visible = false; p.fade = 0; $('shoot').hidden = true;
-      shuffle();                 // in secret: nothing on screen moves
-      nextTurn();
+      shuffle();                 // in secret: the tiles ripple, nobody can see who went where
+      setTimeout(nextTurn, 900);
     }, 450);
   }, 1000);
 };
 /* the secret shuffle: everyone already standing (and their aim) is flipped or turned
    round the middle. The floor looks the same either way, so nobody can remember a spot. */
 function shuffle() {
-  const kind = Math.floor(Math.random() * 4);   // 0 none, 1 flip left-right, 2 flip up-down, 3 half turn
-  if (!kind) return;
+  const kind = 1 + Math.floor(Math.random() * 3);   // 1 flip left-right, 2 flip up-down, 3 half turn
+  shuffleFx = { t: 0 }; sfx.shuffle();
   G.order.forEach((p) => {
     if (p.tile < 0) return;
     const t = tiles[p.tile]; let i = t.i, j = t.j;
@@ -418,6 +423,7 @@ const sfx = {
   step: () => tone(300, 520, 0.12, 'triangle', 0.1),
   laser: () => { tone(1800, 200, 0.45, 'sawtooth', 0.07); tone(900, 120, 0.5, 'square', 0.04); },
   whoosh: () => noise(0.5, 0.12, 1400),
+  shuffle: () => { for (let k = 0; k < 6; k++) tone(500 + k * 90, 300 + k * 60, 0.09, 'triangle', 0.06, k * 0.08); noise(0.6, 0.08, 2200); },
   crash: () => { noise(0.8, 0.35, 700); tone(160, 50, 0.6, 'square', 0.08); },
   hit: () => { noise(0.35, 0.3, 2500); tone(520, 80, 0.5, 'square', 0.08); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.3, 'triangle', 0.1, i * 0.1)),
@@ -441,6 +447,15 @@ let last = performance.now(); const perf = { t: 0, n: 0 };
 renderer.setAnimationLoop((now) => {
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   if (raw < 0.5) { perf.t += raw; perf.n++; if (perf.t > 1.2) { const fps = perf.n / perf.t; perf.t = perf.n = 0; if (fps < 45 && prNow > PR_MIN) { prNow = Math.max(PR_MIN, prNow - 0.2); renderer.setPixelRatio(prNow); renderer.setSize(innerWidth, innerHeight); } } }
+  if (shuffleFx) {
+    shuffleFx.t += dt; const D = Math.hypot(HW, HH) || 1;
+    tiles.forEach((t) => {
+      if (!t.alive) return;
+      const k = Math.min(1, Math.max(0, (shuffleFx.t - Math.hypot(t.di, t.dj) / D * 0.45) / 0.35));
+      setTile(t, -0.2 + Math.sin(k * Math.PI) * 0.5, k * Math.PI * 2, 0, 1);
+    });
+    if (shuffleFx.t > 0.85) { tiles.forEach((t) => t.alive && setTile(t, -0.2, 0, 0, 1)); shuffleFx = null; }
+  }
   for (let i = dropping.length - 1; i >= 0; i--) {
     const d = dropping[i];
     if (d.wait > 0) { d.wait -= dt; setTile(d.t, -0.2 + Math.sin(now / 25 + d.t.k) * 0.04, 0, 0, 1); continue; }
