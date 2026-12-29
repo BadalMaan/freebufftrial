@@ -48,6 +48,11 @@
   #pick.off { pointer-events: none; opacity: 0; transition: opacity .2s; }
 
   #say { position: fixed; z-index: 6; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.4); opacity: 0; font-size: 92px; font-weight: 800; letter-spacing: 2px; pointer-events: none; text-shadow: 0 6px 0 rgba(0,0,0,.25), 0 0 30px rgba(0,0,0,.25); -webkit-text-stroke: 3px #fff; transition: transform .35s cubic-bezier(.2,1.6,.4,1), opacity .25s; }
+  #tip { position: fixed; z-index: 6; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 4px); transform: translate(-50%, -14px); opacity: 0; display: flex; flex-direction: column; align-items: center; padding: 8px 26px 6px; border-radius: 20px; background: rgba(255,255,255,.94); color: #17223a; box-shadow: 0 10px 24px -10px rgba(0,0,0,.5); pointer-events: none; transition: opacity .3s, transform .4s cubic-bezier(.2,1.5,.4,1); white-space: nowrap; }
+  #tip.show { opacity: 1; transform: translate(-50%, 0); }
+  #tip b { font-size: 24px; font-weight: 800; line-height: 1.1; }
+  #tip span { font-size: 20px; font-weight: 800; line-height: 1.1; }
+  #tip small { font-size: 14px; font-weight: 700; color: #6b7690; }
   #say.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
   .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 18px; background: rgba(30,80,150,.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); overflow: auto; }
@@ -86,9 +91,11 @@
     #pick button { min-width: 0; flex: 1; max-width: 140px; height: 60px; padding: 5px 6px 0; font-size: 19px; flex-direction: column; gap: 0; border-radius: 20px; }
     #pick button span { font-size: 24px; margin: 2px 0 -6px; }
     #say { font-size: 64px; }
+    #tip { top: calc(max(10px, env(safe-area-inset-top)) + 92px); padding: 5px 16px 3px; }
+    #tip b { font-size: 19px; } #tip span { font-size: 16px; } #tip small { font-size: 12px; }
     #back { bottom: auto; top: 110px; width: 40px; height: 40px; }
   }
-  body.poster #hud, body.poster #pick, body.poster #back, body.poster .screen, body.poster #gp-fullscreen { display: none !important; }
+  body.poster #hud, body.poster #pick, body.poster #back, body.poster .screen, body.poster #gp-fullscreen, body.poster #tip { display: none !important; }
 </style>
 </head>
 <body>
@@ -105,6 +112,7 @@
   <button data-d="1"><span>➡</span>Right</button>
 </div>
 <div id="say"></div>
+<div id="tip"><b></b><span></span><small>Choose direction</small></div>
 
 <div id="setup" class="screen">
   <div class="panel">
@@ -130,6 +138,8 @@
 <script type="module">
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const $ = (id) => document.getElementById(id);
 const POSTER = new URLSearchParams(location.search).has('poster');
@@ -138,8 +148,6 @@ const TEAM = [
   { name: 'Blue Team', c: '#2563eb', light: '#7fb0ff', shorts: '#ffffff', socks: '#2457d6', keeper: '#2fd0ff', icon: '#2f6bff' },
   { name: 'Red Team', c: '#e11d2e', light: '#ff8a93', shorts: '#ffffff', socks: '#c8121f', keeper: '#ffa22e', icon: '#ea2433' },
 ];
-const HAIR = ['#5a3416', '#1f1712', '#8a5a2b', '#2b1a10', '#b07a3c', '#3a2414'];
-const SKIN = ['#f4c79f', '#e2ab7f', '#f7d2b0', '#c98d62', '#efbd93', '#dca37a'];
 const NUMS = [10, 7, 9];
 
 /* ── renderer ─────────────────────────────────────────── */
@@ -261,74 +269,80 @@ const shadowTex = tex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 
 const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
 const ballShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), shadowMat); ballShadow.rotation.x = -Math.PI / 2; scene.add(ballShadow);
 
-/* ── cartoon kids: round heads, big hair, team kit ────── */
-const kitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
-function build(add) {
-  const parts = [];
-  add((geo, col, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
-    geo = geo.index ? geo.toNonIndexed() : geo;
-    geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
-    geo.deleteAttribute('uv');
-    const c = new THREE.Color(col), n = geo.attributes.position.count, a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
-    geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(geo);
-  });
-  return new THREE.Mesh(mergeGeometries(parts), kitMat);
+/* ── players: a rigged footballer, posed by limb directions ── */
+const V3 = () => new THREE.Vector3(), _a = V3(), _c = V3(), _t = V3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+const LIMB = { spine: ['Spine', 'Neck'], thighL: ['LeftUpLeg', 'LeftLeg'], shinL: ['LeftLeg', 'LeftFoot'], footL: ['LeftFoot', 'LeftToeBase'], thighR: ['RightUpLeg', 'RightLeg'], shinR: ['RightLeg', 'RightFoot'], footR: ['RightFoot', 'RightToeBase'],
+  armL: ['LeftArm', 'LeftForeArm'], foreL: ['LeftForeArm', 'LeftHand'], armR: ['RightArm', 'RightForeArm'], foreR: ['RightForeArm', 'RightHand'] };
+const ORDER = Object.keys(LIMB), FEET = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'];
+let BASE = null, CLIP = null; const KIT = {};
+function loadModels() {
+  const tl = new THREE.TextureLoader();
+  const lt = (k) => new Promise((ok, no) => tl.load(`/models/footballer/kit-${k}.webp`, (t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; KIT[k] = t; ok(); }, undefined, no));
+  return Promise.all([
+    new Promise((ok, no) => new GLTFLoader().load('/models/footballer/footballer.glb', (g) => { BASE = g.scene; CLIP = g.animations[0]; ok(); }, undefined, no)),
+    ...['blue', 'red', 'blue-gk', 'red-gk'].map(lt),
+  ]);
 }
-const S = (r) => new THREE.SphereGeometry(r, 20, 14), C = (r1, r2, h) => new THREE.CylinderGeometry(r1, r2, h, 16), K = (r, h) => new THREE.CapsuleGeometry(r, h, 6, 16), B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-function makeKid({ jersey, trim, shorts, socks, skin, hair, gloves, num }) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  // body and head (built facing +z)
-  body.add(build((a) => {
-    a(K(0.24, 0.3), jersey, 0, 1.13, 0, 1, 1, 0.78);                                 // shirt
-    a(C(0.25, 0.245, 0.06), trim, 0, 0.86, 0, 1, 1, 0.8);                             // shirt hem
-    a(C(0.245, 0.27, 0.26), shorts, 0, 0.74, 0, 1, 1, 0.8);                           // shorts
-    a(C(0.075, 0.085, 0.12), skin, 0, 1.47, 0);                                        // neck
-    a(C(0.13, 0.13, 0.05), trim, 0, 1.44, 0, 1, 1, 0.85);                             // collar
-    a(S(0.27), skin, 0, 1.75, 0.01, 1, 1.02, 0.98);                                   // head
-    a(S(0.06), skin, -0.265, 1.73, 0); a(S(0.06), skin, 0.265, 1.73, 0);              // ears
-    a(S(0.05), '#ffffff', -0.095, 1.77, 0.235, 1, 1.15, 0.5); a(S(0.05), '#ffffff', 0.095, 1.77, 0.235, 1, 1.15, 0.5);
-    a(S(0.032), '#2a1c14', -0.095, 1.765, 0.258, 1, 1.15, 0.5); a(S(0.032), '#2a1c14', 0.095, 1.765, 0.258, 1, 1.15, 0.5);
-    a(B(0.09, 0.02, 0.02), hair, -0.1, 1.85, 0.25, 1, 1, 1, 0, 0, 0.15); a(B(0.09, 0.02, 0.02), hair, 0.1, 1.85, 0.25, 1, 1, 1, 0, 0, -0.15);
-    a(S(0.05), '#d9775f', 0, 1.65, 0.255, 1.3, 0.45, 0.4);                             // smile
-    a(S(0.285), hair, 0, 1.86, -0.04, 1.04, 0.78, 1.04);                               // hair cap
-    for (let i = 0; i < 9; i++) { const ang = -1.25 + i * 0.31; a(new THREE.ConeGeometry(0.1, 0.24, 6), hair, Math.sin(ang) * 0.2, 1.98, 0.1 + Math.cos(ang) * 0.12, 1, 1, 1, 1.1, 0, -ang * 0.6); }
-    for (let i = 0; i < 8; i++) { const ang = i / 8 * Math.PI * 2; a(new THREE.ConeGeometry(0.11, 0.26, 6), hair, Math.cos(ang) * 0.17, 2.02, -0.06 + Math.sin(ang) * 0.14, 1, 1, 1, Math.sin(ang) * 0.7, 0, -Math.cos(ang) * 0.7); }
-    a(S(0.2), hair, 0, 1.78, -0.12, 1.3, 1.1, 1);                                     // back of the head
-  }));
-  if (num != null) {
-    const nt = tex(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.font = '800 104px "Baloo 2", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 10; c.strokeStyle = trim; c.strokeText(num, 64, 70); c.fillStyle = '#ffffff'; c.fillText(num, 64, 70); });
-    const np = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshBasicMaterial({ map: nt, transparent: true, depthWrite: false })); np.position.set(0, 1.15, -0.2); np.rotation.y = Math.PI; body.add(np);
+function numTex(num, col) {
+  return tex(128, 128, (c) => { c.clearRect(0, 0, 128, 128); c.font = '800 100px "Baloo 2", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 8; c.strokeStyle = col; c.strokeText(num, 64, 72); c.fillStyle = '#ffffff'; c.fillText(num, 64, 72); });
+}
+function makePlayer(kit, idle) {
+  const holder = new THREE.Group(), rig = new THREE.Group(); holder.add(rig);
+  const model = SkeletonUtils.clone(BASE); model.scale.setScalar(0.92); rig.add(model);
+  let mat = null;
+  model.traverse((o) => { if (o.isMesh) { if (!mat) { mat = o.material.clone(); mat.map = KIT[kit]; mat.needsUpdate = true; } o.material = mat; o.frustumCulled = false; } });
+  const b = {}; model.traverse((o) => { if (o.isBone) b[o.name.replace(/_\d+$/, '')] = o; });
+  const P = { holder, rig, model, b, rest: {}, foot0: {}, mixer: null };
+  for (const k of ORDER) P.rest[k] = b[LIMB[k][0]].quaternion.clone();
+  model.updateMatrixWorld(true); for (const n of FEET) P.foot0[n] = b[n].getWorldPosition(_a).y;
+  if (idle) { P.mixer = new THREE.AnimationMixer(model); P.mixer.clipAction(CLIP).play(); }
+  // the shirt number on the back
+  P.num = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+  P.num.position.set(0, 1.27, -0.2); P.num.rotation.y = Math.PI; model.add(P.num); model.updateMatrixWorld(true); b.Spine2.attach(P.num);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.set(0.1, 0.015, 0); holder.add(sh); P.shadow = sh;
+  holder.visible = false; scene.add(holder);
+  return P;
+}
+// point each limb along a direction given in the model's own space (it faces +z)
+function pose(P, dirs, w = 1) {
+  const m = P.model, keep = w < 1 ? ORDER.map((k) => P.b[LIMB[k][0]].quaternion.clone()) : null;
+  if (w >= 1 && !P.mixer) for (const k of ORDER) P.b[LIMB[k][0]].quaternion.copy(P.rest[k]);
+  m.getWorldQuaternion(_q3);
+  for (const k of ORDER) {
+    const d = dirs[k]; if (!d) continue;
+    const A = P.b[LIMB[k][0]], C = P.b[LIMB[k][1]];
+    C.updateWorldMatrix(true, false);
+    A.getWorldPosition(_a); C.getWorldPosition(_c); _c.sub(_a).normalize();
+    _t.set(d[0], d[1], d[2]).normalize().applyQuaternion(_q3);
+    _q.setFromUnitVectors(_c, _t);
+    A.getWorldQuaternion(_q2); _q2.premultiply(_q);
+    A.parent.getWorldQuaternion(_q).invert(); A.quaternion.copy(_q.multiply(_q2));
   }
-  const limb = (side, isArm) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * (isArm ? 0.3 : 0.12), isArm ? 1.33 : 0.72, 0);
-    pivot.add(build((a) => {
-      if (isArm) {
-        a(S(0.1), jersey, 0, -0.02, 0); a(C(0.085, 0.08, 0.2), jersey, 0, -0.11, 0);
-        a(C(0.075, 0.07, 0.04), trim, 0, -0.22, 0);
-        a(C(0.065, 0.058, 0.24), skin, 0, -0.35, 0);
-        a(S(gloves ? 0.1 : 0.072), gloves || skin, 0, -0.5, 0.01, 1, 1, gloves ? 0.75 : 1);
-      } else {
-        a(C(0.1, 0.08, 0.22), skin, 0, -0.12, 0);
-        a(C(0.085, 0.075, 0.28), socks, 0, -0.36, 0); a(C(0.088, 0.088, 0.04), '#ffffff', 0, -0.25, 0);
-        a(K(0.085, 0.16), '#151a24', 0, -0.62, 0.07, 1, 1, 1, Math.PI / 2);
-        a(B(0.14, 0.03, 0.28), '#3a3f4a', 0, -0.69, 0.07);
-      }
-    }));
-    g.add(pivot); return pivot;
-  };
-  g.userData = { body, armL: limb(-1, true), armR: limb(1, true), legL: limb(-1, false), legR: limb(1, false) };
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.0), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.set(0.15, 0.015, 0.1); g.add(sh);
-  g.scale.setScalar(0.8);
-  return g;
+  if (keep) ORDER.forEach((k, i) => { const q = P.b[LIMB[k][0]].quaternion; q.copy(keep[i].slerp(q, w)); });
 }
-function pose(k, p) {
-  const u = k.userData;
-  u.legL.rotation.set(p.legL || 0, 0, p.legLz || 0); u.legR.rotation.set(p.legR || 0, 0, p.legRz || 0);
-  u.armL.rotation.set(p.armL || 0, 0, p.armLz || 0); u.armR.rotation.set(p.armR || 0, 0, p.armRz || 0);
-  u.body.rotation.x = p.lean || 0;
+// keep the lowest foot on the grass
+function ground(P, lift = 0) {
+  P.rig.position.y = 0; P.model.updateMatrixWorld(true);
+  let d = Infinity; for (const n of FEET) d = Math.min(d, P.b[n].getWorldPosition(_a).y - P.foot0[n]);
+  P.rig.position.y = -d + lift;
 }
+const mix = (A, B, k) => { const o = {}; for (const key in A) o[key] = B[key] ? A[key].map((v, i) => v + (B[key][i] - v) * k) : A[key]; for (const key in B) if (!A[key]) o[key] = B[key]; return o; };
+const STAND = { spine: [0, 1, 0.06], thighL: [0.06, -1, 0.02], shinL: [0.02, -1, -0.04], footL: [0.1, -0.3, 1], thighR: [-0.06, -1, 0.02], shinR: [-0.02, -1, -0.04], footR: [-0.1, -0.3, 1],
+  armL: [0.22, -1, -0.02], foreL: [0.12, -1, 0.22], armR: [-0.22, -1, -0.02], foreR: [-0.12, -1, 0.22] };
+function runPose(ph, lean = 0.18) {
+  const s = Math.sin(ph), a = 0.62 * s, kneeL = 0.25 + 0.9 * Math.max(0, -s), kneeR = 0.25 + 0.9 * Math.max(0, s);
+  const leg = (sw, knee, x) => [[x, -Math.cos(sw), Math.sin(sw)], [x * 0.3, -Math.cos(sw - knee), Math.sin(sw - knee)]];
+  const [tL, sL] = leg(a, kneeL, 0.05), [tR, sR] = leg(-a, kneeR, -0.05);
+  return { spine: [0, 1, lean], thighL: tL, shinL: sL, footL: [0.1, -0.35, 1], thighR: tR, shinR: sR, footR: [-0.1, -0.35, 1],
+    armL: [0.2, -1, -a * 0.8], foreL: [0.1, -0.4 + 0.2 * s, 1], armR: [-0.2, -1, a * 0.8], foreR: [-0.1, -0.4 - 0.2 * s, 1] };
+}
+const BACKSWING = { spine: [0.05, 1, 0.12], thighL: [0.08, -1, 0.25], shinL: [0.02, -1, -0.05], footL: [0.1, -0.3, 1], thighR: [-0.06, -0.8, -0.6], shinR: [-0.02, -0.25, -1], footR: [-0.1, -1, -0.3],
+  armL: [1, -0.25, 0.2], foreL: [1, -0.4, 0.4], armR: [-0.6, -0.8, -0.3], foreR: [-0.3, -0.9, 0.3] };
+const STRIKE = { spine: [0.05, 1, -0.05], thighL: [0.12, -1, 0.15], shinL: [0.04, -1, 0], footL: [0.1, -0.3, 1], thighR: [0.05, -0.55, 0.85], shinR: [0.04, -0.45, 1], footR: [0, 0.2, 1],
+  armL: [1, -0.15, -0.3], foreL: [1, -0.2, 0.1], armR: [-0.7, -0.7, 0.4], foreR: [-0.4, -0.6, 0.7] };
+const READY = { spine: [0, 1, 0.32], thighL: [0.3, -1, 0.35], shinL: [0.12, -1, -0.2], thighR: [-0.3, -1, 0.35], shinR: [-0.12, -1, -0.2], armL: [0.45, -0.8, 0.35], foreL: [0.15, -0.35, 1], armR: [-0.45, -0.8, 0.35], foreR: [-0.15, -0.35, 1] };
+const DIVE = { spine: [0, 1, 0.05], thighL: [0.25, -1, 0.05], shinL: [0.2, -1, -0.05], thighR: [-0.25, -1, 0.05], shinR: [-0.2, -1, -0.05], armL: [0.3, 1, 0.12], foreL: [0.25, 1, 0.25], armR: [-0.3, 1, 0.12], foreR: [-0.25, 1, 0.25] };
+const JUMP = { spine: [0, 1, 0.08], thighL: [0.12, -1, 0.3], shinL: [0.05, -1, -0.5], thighR: [-0.12, -1, 0.3], shinR: [-0.05, -1, -0.5], armL: [0.25, 1, 0.15], foreL: [0.15, 1, 0.3], armR: [-0.25, 1, 0.15], foreR: [-0.15, 1, 0.3] };
 
 /* ── game ─────────────────────────────────────────────── */
 const KEY = 'gp-penalty';
@@ -367,16 +381,13 @@ function glow(p, role) {
   if (p) { p.el.classList.add('now'); p.el.querySelector('i').dataset.r = role === 'keep' ? '🧤' : '⚽'; }
 }
 
-let kids = [];
+let PL = null, NUMT = null;
+function makeTeams() {
+  PL = [0, 1].map((t) => ({ sh: makePlayer(t ? 'red' : 'blue'), kp: makePlayer(t ? 'red-gk' : 'blue-gk', true) }));
+  NUMT = [0, 1].map((t) => ({ sh: NUMS.map((n) => numTex(n, TEAM[t].c)), kp: numTex(1, '#1b2a44') }));
+}
 function newGame() {
-  kids.forEach((k) => scene.remove(k)); kids = [];
-  G.teams = [0, 1].map((t) => Array.from({ length: setup.n }, (_, i) => {
-    const name = ((setup.names[t] || [])[i] || '').trim() || 'Player ' + (i + 1), look = t * 3 + i, T = TEAM[t];
-    const shooter = makeKid({ jersey: T.c, trim: T.light, shorts: T.shorts, socks: T.socks, skin: SKIN[look], hair: HAIR[look], num: NUMS[i] });
-    const keeper = makeKid({ jersey: T.keeper, trim: '#ffffff', shorts: '#1b1f2a', socks: T.keeper, skin: SKIN[look], hair: HAIR[look], gloves: '#20232c', num: 1 });
-    [shooter, keeper].forEach((k) => { k.visible = false; scene.add(k); kids.push(k); });
-    return { t, i, name, shooter, keeper };
-  }));
+  G.teams = [0, 1].map((t) => Array.from({ length: setup.n }, (_, i) => ({ t, i, name: ((setup.names[t] || [])[i] || '').trim() || 'Player ' + (i + 1) })));
   G.score = [0, 0]; G.kick = 0; G.next = [[0, 0], [0, 0]];
   $('sB').textContent = 0; $('sR').textContent = 0;
   buildHud();
@@ -388,78 +399,101 @@ function nextKick() {
   const s = G.kick % 2, k = 1 - s;                // Blue shoots first, then the teams take turns
   G.shooter = G.teams[s][G.next[s][0]++ % setup.n];
   G.keeper = G.teams[k][G.next[k][1]++ % setup.n];
-  kids.forEach((m) => { m.visible = false; });
-  const sh = G.shooter.shooter, kp = G.keeper.keeper;
-  sh.visible = kp.visible = true;
-  sh.position.set(SHX(), 0, 1.45); sh.rotation.set(0, Math.PI - 0.5, 0); pose(sh, { armLz: -0.25, armRz: 0.25 });
-  kp.position.set(0, 0, GZ + 0.45); kp.rotation.set(0, 0, 0); kp.userData.body.position.set(0, 0, 0);
+  PL.forEach((q) => { q.sh.holder.visible = q.kp.holder.visible = false; });
+  const sh = PL[s].sh, kp = PL[k].kp;
+  sh.holder.visible = kp.holder.visible = true;
+  sh.num.material.map = NUMT[s].sh[G.shooter.i]; sh.num.material.needsUpdate = true;
+  kp.num.material.map = NUMT[k].kp; kp.num.material.needsUpdate = true;
+  sh.holder.position.set(SHX(), 0, 1.45); sh.holder.rotation.set(0, Math.PI - 0.5, 0); pose(sh, STAND); ground(sh);
+  kp.holder.position.set(0, 0, GZ + 0.45); kp.holder.rotation.set(0, 0, 0); kp.rig.rotation.set(0, 0, 0); kp.rig.position.set(0, 0, 0);
+  kp.mixer.setTime(Math.random() * 2);
   ball.position.set(0, BR, 0); ball.rotation.set(0, 0, 0); ballV = null;
   net.position.set(0, 0, 0);
-  G.phase = 'keep'; G.t = 0; glow(G.keeper, 'keep'); showPick(true);
+  G.phase = 'keep'; G.t = 0; glow(G.keeper, 'keep'); tip(G.keeper, 'Defend'); showPick(true);
 }
 function showPick(on) { $('pick').classList.toggle('off', !on); }
+// a small note: whose turn it is and what to do
+function tip(p, what) {
+  const el = $('tip');
+  if (!p) { el.classList.remove('show'); return; }
+  el.querySelector('b').textContent = p.name; el.querySelector('b').style.color = TEAM[p.t].c;
+  el.querySelector('span').textContent = what;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
 document.querySelectorAll('#pick button').forEach((b) => b.addEventListener('click', () => {
   ac(); const d = Number(b.dataset.d);
   if (G.phase === 'keep') {
     // the keeper's choice stays secret: straight on to the shooter
-    G.kd = d; sfx.tap(); showPick(false); G.phase = 'wait';
-    setTimeout(() => { G.phase = 'shoot'; glow(G.shooter, 'shoot'); showPick(true); }, 350);
+    G.kd = d; sfx.tap(); showPick(false); tip(null); G.phase = 'wait';
+    setTimeout(() => { G.phase = 'shoot'; glow(G.shooter, 'shoot'); tip(G.shooter, 'Ready for kick'); showPick(true); }, 450);
   } else if (G.phase === 'shoot') {
-    G.sd = d; sfx.tap(); showPick(false); glow(null); G.phase = 'kick'; G.t = 0;
+    G.sd = d; sfx.tap(); showPick(false); tip(null); glow(null); G.phase = 'kick'; G.t = 0;
   }
 }));
 
-/* the kick: run up, strike, the keeper dives, goal or save */
+/* the kick: a calm run up, the strike, the keeper dives, goal or save */
 let ballV = null, saved = false, resultShown = false;
-const SHX = () => (innerWidth < innerHeight ? -0.62 : -1.05);   // on a tall phone the shooter stands nearer the middle
+const SHX = () => (innerWidth < innerHeight ? -0.7 : -1.15);   // on a tall phone the shooter stands nearer the middle
 const target = () => new THREE.Vector3(G.sd * 2.75, G.sd ? 0.95 : 1.55, GZ - 0.1);
-function say(text, col) { const s = $('say'); s.textContent = text; s.style.color = col; s.classList.add('show'); setTimeout(() => s.classList.remove('show'), 1300); }
+const T_RUN = 1.7, T_HIT = 2.05, FLY = 1.0, T_DIVE = 2.1, DIVE_D = 0.7, T_NEXT = 5.4;
+const ease = (k) => k * k * (3 - 2 * k);
+function say(text, col) { const s = $('say'); s.textContent = text; s.style.color = col; s.classList.add('show'); setTimeout(() => s.classList.remove('show'), 1500); }
 function kickFrame(dt) {
-  const t = (G.t += dt), sh = G.shooter.shooter, kp = G.keeper.keeper, ku = kp.userData;
-  // run up
-  const start = new THREE.Vector3(SHX(), 0, 1.45), hit = new THREE.Vector3(-0.28, 0, 0.42);
-  if (t < 0.75) {
-    const k = t / 0.75; sh.position.lerpVectors(start, hit, k); sh.rotation.y = Math.PI - 0.5 + 0.3 * k;
-    const sw = Math.sin(t * 15) * 0.75; pose(sh, { legL: sw, legR: -sw, armL: -sw * 0.8, armR: sw * 0.8, lean: 0.12 });
-  } else if (t < 1.1) {
-    const k = Math.min(1, (t - 0.75) / 0.18);
-    pose(sh, { legR: 0.9 - k * 2.4, legL: 0.15, armL: -0.9, armR: 0.6, armLz: -0.5, armRz: 0.4, lean: 0.25 });
+  const t = (G.t += dt), sh = PL[G.shooter.t].sh, kp = PL[G.keeper.t].kp;
+  // the shooter: a few steady steps, plant, swing, strike
+  const start = _t.set(SHX(), 0, 1.45), hit = new THREE.Vector3(-0.32, 0, 0.5);
+  if (t < T_RUN) {
+    const k = t / T_RUN;
+    sh.holder.position.lerpVectors(start, hit, ease(k)); sh.holder.rotation.y = Math.PI - 0.5 + 0.25 * k;
+    const speed = Math.sin(Math.PI * Math.min(1, k * 1.15));
+    pose(sh, mix(STAND, runPose(t * 7.5, 0.12 + 0.08 * speed), Math.min(1, t / 0.35) * (0.35 + 0.65 * speed)));
+  } else if (t < T_HIT - 0.1) {
+    const k = (t - T_RUN) / (T_HIT - 0.1 - T_RUN);
+    pose(sh, mix(mix(STAND, runPose(T_RUN * 7.5), 0.4), BACKSWING, ease(k)));
+  } else if (t < T_HIT + 0.08) {
+    const k = (t - (T_HIT - 0.1)) / 0.18;
+    pose(sh, mix(BACKSWING, STRIKE, ease(k)));
+    sh.holder.position.lerpVectors(hit, _c.set(-0.26, 0, 0.36), ease(k));
   } else {
-    const k = Math.min(1, (t - 1.1) / 0.4); pose(sh, { legR: -1.5 * (1 - k), legL: 0.1, armLz: -0.3, armRz: 0.3, lean: 0.25 * (1 - k) });
+    const k = Math.min(1, Math.max(0, (t - T_HIT - 0.5) / 0.8));
+    pose(sh, mix(STRIKE, STAND, ease(k)));
   }
+  ground(sh);
   // the ball leaves the foot
-  if (t >= 0.86 && !ballV) {
+  if (t >= T_HIT && !ballV) {
     sfx.kick(); saved = G.kd === G.sd; resultShown = false;
-    const T = target(), fly = 0.62;
-    if (saved) T.z = kp.position.z + 0.35;
-    ballV = { from: ball.position.clone(), to: T, fly, t0: t };
+    const T = target();
+    if (saved) T.z = kp.holder.position.z + 0.35;
+    ballV = { from: ball.position.clone(), to: T, t0: t };
   }
-  // the keeper waits, then dives (or jumps straight up)
-  const dk = Math.min(1, Math.max(0, (t - 0.9) / 0.45));
-  const e = 1 - Math.pow(1 - dk, 2.4);
-  if (G.kd) {
-    kp.position.x = -G.kd * 0 + G.kd * 1.85 * e;
-    kp.position.y = Math.sin(e * Math.PI) * 0.45 + 0.25 * e;
-    kp.rotation.z = -G.kd * 1.15 * e;
-    pose(kp, { armLz: -0.9 - 1.9 * e, armRz: 0.9 + 1.9 * e, legL: 0.3 * e, legR: -0.2 * e, legLz: -0.2 * e, legRz: 0.3 * e });
-  } else {
-    kp.position.y = Math.sin(e * Math.PI) * 0.55; kp.position.x = 0; kp.rotation.z = 0;
-    pose(kp, { armLz: -0.9 - 1.95 * e, armRz: 0.9 + 1.95 * e, legLz: -0.15 * e, legRz: 0.15 * e });
+  // the keeper: ready on his toes, then the dive (or a jump straight up)
+  kp.mixer.update(dt);
+  if (t >= T_DIVE) {
+    const dk = Math.min(1, (t - T_DIVE) / DIVE_D), e = 1 - Math.pow(1 - dk, 2.2), land = ease(Math.min(1, Math.max(0, (t - T_DIVE - DIVE_D) / 0.45)));
+    if (G.kd) {
+      kp.holder.position.x = G.kd * (1.75 * e + 0.25 * land);
+      kp.rig.rotation.z = -G.kd * (1.15 * e + 0.33 * land);
+      kp.rig.position.y = (Math.sin(e * Math.PI) * 0.45 + 0.3 * e) * (1 - land) + 0.12 * land;
+      pose(kp, DIVE, Math.min(1, dk * 2.5));
+    } else {
+      kp.rig.position.y = Math.sin(e * Math.PI) * 0.6;
+      pose(kp, JUMP, Math.min(1, dk * 2.5) * (1 - land));
+    }
   }
-  if (t < 0.9) { const idle = Math.sin(t * 9) * 0.04; kp.position.y = Math.abs(idle); pose(kp, { armLz: -0.9, armRz: 0.9, legLz: -0.2, legRz: 0.2, lean: 0.15 }); }
   // the ball's flight
   if (ballV) {
-    const bt = (t - ballV.t0) / ballV.fly;
+    const bt = (t - ballV.t0) / FLY;
     if (bt <= 1) {
-      ball.position.lerpVectors(ballV.from, ballV.to, bt); ball.position.y += Math.sin(bt * Math.PI) * 0.45;
-      ball.rotation.x -= dt * 28; ball.rotation.z += dt * 6 * G.sd;
+      const k = 1 - Math.pow(1 - bt, 1.25);
+      ball.position.lerpVectors(ballV.from, ballV.to, k); ball.position.y += Math.sin(k * Math.PI) * 0.4;
+      ball.rotation.x -= dt * 22; ball.rotation.z += dt * 5 * G.sd;
     } else {
       if (!resultShown) {
         resultShown = true;
-        if (saved) { sfx.save(); ballV.v = new THREE.Vector3(-G.sd * 1.5 + (Math.random() - 0.5), 3.2, 6.5); say('SAVED!', TEAM[G.keeper.t].c); }
-        else { sfx.goal(); ballV.v = new THREE.Vector3(G.sd * 0.4, -0.5, -7); G.score[G.shooter.t]++; const el = $(G.shooter.t ? 'sR' : 'sB'); el.textContent = G.score[G.shooter.t]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); say('GOAL!', TEAM[G.shooter.t].c); }
+        if (saved) { sfx.save(); ballV.v = new THREE.Vector3(-G.sd * 1.4 + (Math.random() - 0.5), 3, 5.5); say('SAVED!', TEAM[G.keeper.t].c); }
+        else { sfx.goal(); ballV.v = new THREE.Vector3(G.sd * 0.4, -0.5, -6); G.score[G.shooter.t]++; const el = $(G.shooter.t ? 'sR' : 'sB'); el.textContent = G.score[G.shooter.t]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); say('GOAL!', TEAM[G.shooter.t].c); }
       }
-      const v = ballV.v; v.y -= 14 * dt;
+      const v = ballV.v; v.y -= 13 * dt;
       ball.position.addScaledVector(v, dt);
       if (!saved && ball.position.z < GZ - ND * (1 - ball.position.y / GH) + 0.25) { ball.position.z = GZ - ND * (1 - Math.max(0, ball.position.y) / GH) + 0.25; v.z *= -0.15; v.x *= 0.5; net.position.z = -0.25; }
       if (ball.position.y < BR) { ball.position.y = BR; v.y *= -0.45; v.x *= 0.8; v.z *= 0.8; }
@@ -467,7 +501,7 @@ function kickFrame(dt) {
     }
   }
   net.position.z *= 0.9;
-  if (t > 3.2) {
+  if (t > T_NEXT) {
     if (G.score[0] >= WIN || G.score[1] >= WIN) return gameOver(G.score[0] >= WIN ? 0 : 1);
     G.kick++; nextKick();
   }
@@ -511,8 +545,8 @@ function fit() {
   const halfH = Math.atan(Math.tan(THREE.MathUtils.degToRad(asp < 1 ? 20 : 18)) / asp);
   camera.fov = Math.max(28, THREE.MathUtils.radToDeg(halfH) * 2);
   // a tall phone screen comes closer, so the goal stays big
-  if (asp < 1) { camera.position.set(0.3, 1.5, 4.6); camera.lookAt(0, 0.7, GZ); }
-  else { camera.position.set(0.4, 1.3, 5.6); camera.lookAt(0, 0.4, GZ); }
+  if (asp < 1) { camera.position.set(0.3, 1.7, 6.2); camera.lookAt(0, 0.8, GZ); }
+  else { camera.position.set(0.4, 1.65, 7.4); camera.lookAt(0, 0.55, GZ); }
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 }
@@ -524,8 +558,8 @@ renderer.setAnimationLoop((now) => {
   if (!POSTER && raw < 0.5) { perf.t += raw; perf.n++; if (perf.t > 1.5) { const fps = perf.n / perf.t; perf.t = perf.n = 0; if (fps < 45 && prNow > PR_MIN) { prNow = Math.max(PR_MIN, prNow - 0.2); renderer.setPixelRatio(prNow); renderer.setSize(innerWidth, innerHeight); } } }
   if (G.phase === 'kick') kickFrame(dt);
   else if (G.phase === 'keep' || G.phase === 'shoot' || G.phase === 'wait') {
-    const kp = G.keeper && G.keeper.keeper; if (kp) { kp.position.y = Math.abs(Math.sin(now / 160)) * 0.05; kp.position.x = Math.sin(now / 700) * 0.25; pose(kp, { armLz: -0.9, armRz: 0.9, legLz: -0.2, legRz: 0.2, lean: 0.15 }); }
-    const sh = G.shooter && G.shooter.shooter; if (sh) sh.userData.body.rotation.x = Math.sin(now / 400) * 0.03;
+    const kp = PL[G.keeper.t].kp; kp.mixer.update(dt); kp.holder.position.x = Math.sin(now / 900) * 0.18;
+    const sh = PL[G.shooter.t].sh, br = Math.sin(now / 500) * 0.03; pose(sh, mix(STAND, { spine: [0, 1, 0.06 + br] }, 1)); ground(sh);
   }
   ballShadow.position.set(ball.position.x, 0.014, ball.position.z); const hs = Math.max(0.3, 1 - ball.position.y * 0.3); ballShadow.scale.setScalar(hs);
   (scene.userData.flags || []).forEach((f, i) => { f.rotation.y = Math.sin(now / 500 + i) * 0.35; });
@@ -533,23 +567,24 @@ renderer.setAnimationLoop((now) => {
 });
 
 /* ── buttons ──────────────────────────────────────────── */
-$('start').onclick = () => { ac(); newGame(); };
+$('start').onclick = () => { if (!PL) return; ac(); newGame(); };
 $('again').onclick = () => { sfx.tap(); newGame(); };
 $('menu').onclick = () => { sfx.tap(); $('over').hidden = true; $('hud').hidden = true; $('pick').hidden = true; G.phase = 'setup'; renderSetup(); $('setup').hidden = false; };
 $('back').onclick = () => { if (history.length > 1) history.back(); else location.href = '/'; };
 renderSetup();
-$('loading').hidden = true;
+loadModels().then(() => { makeTeams(); $('loading').hidden = true; if (POSTER) poster(); window.__ready = 1; });
 
 // a picture for the dashboard: the strike, the keeper flying the other way
-if (POSTER) {
+function poster() {
   setup.n = 1; newGame(); G.phase = 'poster';
-  const sh = G.shooter.shooter, kp = G.keeper.keeper;
-  sh.position.set(-0.35, 0, 0.55); sh.rotation.y = Math.PI - 0.35; pose(sh, { legR: -1.3, legL: 0.15, armL: -0.9, armR: 0.6, armLz: -0.6, armRz: 0.5, lean: 0.25 });
-  kp.position.set(1.9, 0.8, GZ + 0.45); kp.rotation.z = -1.0; pose(kp, { armLz: -2.7, armRz: 2.7, legL: 0.3, legRz: 0.3 });
-  ball.position.set(-2.55, 1.95, GZ + 0.7); ball.rotation.set(0.6, 0.3, 0);
+  const sh = PL[0].sh, kp = PL[1].kp;
+  sh.holder.position.set(-0.3, 0, 0.42); sh.holder.rotation.y = Math.PI - 0.3; pose(sh, STRIKE); ground(sh);
+  kp.mixer.update(0.01); kp.holder.position.x = 1.8; kp.rig.rotation.z = -1.1; kp.rig.position.y = 0.55; pose(kp, DIVE);
+  ball.position.set(-2.55, 1.9, GZ + 0.7); ball.rotation.set(0.6, 0.3, 0);
 }
 window.__pen = { G, setup, newGame, step: (dt) => { if (G.phase === 'kick') kickFrame(dt); } };
 </script>
+<!-- Player model: "Goalkeeper Stylized - Rig and Animation" by dpducphong (Sketchfab), CC BY 4.0, recoloured. See /models/licenses/footballer.txt -->
 <script src="/fullscreen.js"></script>
 </body>
 </html>

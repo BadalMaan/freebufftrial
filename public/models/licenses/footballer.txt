@@ -1,0 +1,6 @@
+Penalty Shootout player model
+
+"Goalkeeper Stylized - Rig and Animation" by dpducphong
+https://sketchfab.com/3d-models/goalkeeper-stylized-rig-and-animation-7de86f9c36f84152a777f27a73646ada
+License: CC Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+Changes: textures compressed to WebP; kit recoloured into blue, red and keeper versions with the brand logos removed; posed in code.
