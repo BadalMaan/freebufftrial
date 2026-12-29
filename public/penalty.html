@@ -550,7 +550,7 @@ function fit() {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', () => { fit(); if (G.phase === 'poster') poster(); }); fit();
 
 let last = performance.now(); const perf = { t: 0, n: 0 };
 renderer.setAnimationLoop((now) => {
@@ -578,9 +578,20 @@ loadModels().then(() => { makeTeams(); $('loading').hidden = true; if (POSTER) p
 function poster() {
   setup.n = 1; newGame(); G.phase = 'poster';
   const sh = PL[0].sh, kp = PL[1].kp;
-  sh.holder.position.set(-0.3, 0, 0.42); sh.holder.rotation.y = Math.PI - 0.3; pose(sh, STRIKE); ground(sh);
-  kp.mixer.update(0.01); kp.holder.position.x = 1.8; kp.rig.rotation.z = -1.1; kp.rig.position.y = 0.55; pose(kp, DIVE);
-  ball.position.set(-2.55, 1.9, GZ + 0.7); ball.rotation.set(0.6, 0.3, 0);
+  // the strike, close up: the shooter big in front, the ball flying for the top corner, the keeper at full stretch
+  sh.holder.position.set(-0.45, 0, 0.42); sh.holder.rotation.y = Math.PI + 0.3; pose(sh, STRIKE); ground(sh);
+  kp.mixer.update(0.01); kp.holder.position.x = 1.2; kp.rig.rotation.z = -1.1; kp.rig.position.y = 0.62; pose(kp, DIVE);
+  const B = new THREE.Vector3(3.3, 2.15, GZ + 0.2); ball.position.copy(B); ball.rotation.set(0.6, 0.3, 0);
+  // a light trail behind the ball
+  const from = new THREE.Vector3(-0.1, BR, 0.1);
+  for (let i = 1; i <= 14; i++) {
+    const k = 1 - i * 0.045, p = new THREE.Vector3().lerpVectors(from, B, k); p.y += Math.sin(k * Math.PI) * 0.4;
+    const m = new THREE.Mesh(new THREE.SphereGeometry(BR * (1 - i * 0.05), 16, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 * (1 - i / 15), depthWrite: false }));
+    m.position.copy(p); scene.add(m);
+  }
+  ballShadow.visible = false;
+  camera.fov = 31; camera.position.set(0.45, 1.0, 4.3); camera.lookAt(0.8, 1.45, GZ); camera.updateProjectionMatrix();
+  renderer.toneMappingExposure = 1.15;
 }
 window.__pen = { G, setup, newGame, step: (dt) => { if (G.phase === 'kick') kickFrame(dt); } };
 </script>
