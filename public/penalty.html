@@ -48,11 +48,11 @@
   #pick.off { pointer-events: none; opacity: 0; transition: opacity .2s; }
 
   #say { position: fixed; z-index: 6; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.4); opacity: 0; font-size: 92px; font-weight: 800; letter-spacing: 2px; pointer-events: none; text-shadow: 0 6px 0 rgba(0,0,0,.25), 0 0 30px rgba(0,0,0,.25); -webkit-text-stroke: 3px #fff; transition: transform .35s cubic-bezier(.2,1.6,.4,1), opacity .25s; }
-  #tip { position: fixed; z-index: 6; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 4px); transform: translate(-50%, -14px); opacity: 0; display: flex; flex-direction: column; align-items: center; padding: 8px 26px 6px; border-radius: 20px; background: rgba(255,255,255,.94); color: #17223a; box-shadow: 0 10px 24px -10px rgba(0,0,0,.5); pointer-events: none; transition: opacity .3s, transform .4s cubic-bezier(.2,1.5,.4,1); white-space: nowrap; }
-  #tip.show { opacity: 1; transform: translate(-50%, 0); }
-  #tip b { font-size: 24px; font-weight: 800; line-height: 1.1; }
-  #tip span { font-size: 20px; font-weight: 800; line-height: 1.1; }
-  #tip small { font-size: 14px; font-weight: 700; color: #6b7690; }
+  #tip { position: fixed; z-index: 6; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.5); opacity: 0; display: flex; flex-direction: column; align-items: center; padding: 14px 40px 10px; border-radius: 28px; background: rgba(255,255,255,.95); color: #17223a; box-shadow: 0 0 0 4px var(--c, #2f6bff), 0 18px 40px -14px rgba(0,0,0,.55); pointer-events: none; transition: opacity .25s, transform .35s cubic-bezier(.2,1.5,.4,1); white-space: nowrap; }
+  #tip.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #tip b { font-size: 40px; font-weight: 800; line-height: 1.1; }
+  #tip span { font-size: 30px; font-weight: 800; line-height: 1.1; }
+  #tip small { font-size: 18px; font-weight: 700; color: #6b7690; }
   #say.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
   .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 18px; background: rgba(30,80,150,.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); overflow: auto; }
@@ -91,8 +91,8 @@
     #pick button { min-width: 0; flex: 1; max-width: 140px; height: 60px; padding: 5px 6px 0; font-size: 19px; flex-direction: column; gap: 0; border-radius: 20px; }
     #pick button span { font-size: 24px; margin: 2px 0 -6px; }
     #say { font-size: 64px; }
-    #tip { top: calc(max(10px, env(safe-area-inset-top)) + 92px); padding: 5px 16px 3px; }
-    #tip b { font-size: 19px; } #tip span { font-size: 16px; } #tip small { font-size: 12px; }
+    #tip { padding: 10px 26px 7px; }
+    #tip b { font-size: 30px; } #tip span { font-size: 22px; } #tip small { font-size: 14px; }
     #back { bottom: auto; top: 110px; width: 40px; height: 40px; }
   }
   body.poster #hud, body.poster #pick, body.poster #back, body.poster .screen, body.poster #gp-fullscreen, body.poster #tip { display: none !important; }
@@ -409,7 +409,13 @@ function nextKick() {
   kp.mixer.setTime(Math.random() * 2);
   ball.position.set(0, BR, 0); ball.rotation.set(0, 0, 0); ballV = null;
   net.position.set(0, 0, 0);
-  G.phase = 'keep'; G.t = 0; glow(G.keeper, 'keep'); tip(G.keeper, 'Defend'); showPick(true);
+  G.phase = 'keep'; G.t = 0; glow(G.keeper, 'keep'); announce(G.keeper, 'Defend');
+}
+// the popup shows whose turn it is, goes away, then the three choices come up
+let tipTimer = 0;
+function announce(p, what) {
+  clearTimeout(tipTimer); showPick(false); tip(p, what);
+  tipTimer = setTimeout(() => { tip(null); tipTimer = setTimeout(() => { if (G.phase === 'keep' || G.phase === 'shoot') showPick(true); }, 200); }, 1400);
 }
 function showPick(on) { $('pick').classList.toggle('off', !on); }
 // a small note: whose turn it is and what to do
@@ -417,17 +423,17 @@ function tip(p, what) {
   const el = $('tip');
   if (!p) { el.classList.remove('show'); return; }
   el.querySelector('b').textContent = p.name; el.querySelector('b').style.color = TEAM[p.t].c;
-  el.querySelector('span').textContent = what;
+  el.querySelector('span').textContent = what; el.style.setProperty('--c', TEAM[p.t].icon);
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 document.querySelectorAll('#pick button').forEach((b) => b.addEventListener('click', () => {
   ac(); const d = Number(b.dataset.d);
   if (G.phase === 'keep') {
     // the keeper's choice stays secret: straight on to the shooter
-    G.kd = d; sfx.tap(); showPick(false); tip(null); G.phase = 'wait';
-    setTimeout(() => { G.phase = 'shoot'; glow(G.shooter, 'shoot'); tip(G.shooter, 'Ready for kick'); showPick(true); }, 450);
+    clearTimeout(tipTimer); G.kd = d; sfx.tap(); showPick(false); tip(null); G.phase = 'wait';
+    setTimeout(() => { G.phase = 'shoot'; glow(G.shooter, 'shoot'); announce(G.shooter, 'Ready for kick'); }, 350);
   } else if (G.phase === 'shoot') {
-    G.sd = d; sfx.tap(); showPick(false); tip(null); glow(null); G.phase = 'kick'; G.t = 0;
+    clearTimeout(tipTimer); G.sd = d; sfx.tap(); showPick(false); tip(null); glow(null); G.phase = 'kick'; G.t = 0;
   }
 }));
 
@@ -435,7 +441,7 @@ document.querySelectorAll('#pick button').forEach((b) => b.addEventListener('cli
 let ballV = null, saved = false, resultShown = false;
 const SHX = () => (innerWidth < innerHeight ? -0.7 : -1.15);   // on a tall phone the shooter stands nearer the middle
 const target = () => new THREE.Vector3(G.sd * 2.75, G.sd ? 0.95 : 1.55, GZ - 0.1);
-const T_RUN = 1.7, T_HIT = 2.05, FLY = 1.0, T_DIVE = 2.1, DIVE_D = 0.7, T_NEXT = 5.4;
+const T_RUN = 1.3, T_HIT = 1.6, FLY = 0.8, T_DIVE = 1.64, DIVE_D = 0.6, T_NEXT = 4.4, STEP = 8.6;
 const ease = (k) => k * k * (3 - 2 * k);
 function say(text, col) { const s = $('say'); s.textContent = text; s.style.color = col; s.classList.add('show'); setTimeout(() => s.classList.remove('show'), 1500); }
 function kickFrame(dt) {
@@ -446,10 +452,10 @@ function kickFrame(dt) {
     const k = t / T_RUN;
     sh.holder.position.lerpVectors(start, hit, ease(k)); sh.holder.rotation.y = Math.PI - 0.5 + 0.25 * k;
     const speed = Math.sin(Math.PI * Math.min(1, k * 1.15));
-    pose(sh, mix(STAND, runPose(t * 7.5, 0.12 + 0.08 * speed), Math.min(1, t / 0.35) * (0.35 + 0.65 * speed)));
+    pose(sh, mix(STAND, runPose(t * STEP, 0.12 + 0.08 * speed), Math.min(1, t / 0.35) * (0.35 + 0.65 * speed)));
   } else if (t < T_HIT - 0.1) {
     const k = (t - T_RUN) / (T_HIT - 0.1 - T_RUN);
-    pose(sh, mix(mix(STAND, runPose(T_RUN * 7.5), 0.4), BACKSWING, ease(k)));
+    pose(sh, mix(mix(STAND, runPose(T_RUN * STEP), 0.4), BACKSWING, ease(k)));
   } else if (t < T_HIT + 0.08) {
     const k = (t - (T_HIT - 0.1)) / 0.18;
     pose(sh, mix(BACKSWING, STRIKE, ease(k)));
@@ -507,6 +513,7 @@ function kickFrame(dt) {
   }
 }
 function gameOver(t) {
+  clearTimeout(tipTimer); tip(null);
   G.phase = 'over'; sfx.win(); glow(null); showPick(false);
   $('wTeam').textContent = TEAM[t].name; $('wTeam').style.color = TEAM[t].c;
   $('wNames').textContent = G.teams[t].map((p) => p.name).join(' · ');
@@ -569,7 +576,7 @@ renderer.setAnimationLoop((now) => {
 /* ── buttons ──────────────────────────────────────────── */
 $('start').onclick = () => { if (!PL) return; ac(); newGame(); };
 $('again').onclick = () => { sfx.tap(); newGame(); };
-$('menu').onclick = () => { sfx.tap(); $('over').hidden = true; $('hud').hidden = true; $('pick').hidden = true; G.phase = 'setup'; renderSetup(); $('setup').hidden = false; };
+$('menu').onclick = () => { sfx.tap(); clearTimeout(tipTimer); tip(null); $('over').hidden = true; $('hud').hidden = true; $('pick').hidden = true; G.phase = 'setup'; renderSetup(); $('setup').hidden = false; };
 $('back').onclick = () => { if (history.length > 1) history.back(); else location.href = '/'; };
 renderSetup();
 loadModels().then(() => { makeTeams(); $('loading').hidden = true; if (POSTER) poster(); window.__ready = 1; });
@@ -593,7 +600,7 @@ function poster() {
   camera.fov = 31; camera.position.set(0.45, 1.0, 4.3); camera.lookAt(0.8, 1.45, GZ); camera.updateProjectionMatrix();
   renderer.toneMappingExposure = 1.15;
 }
-window.__pen = { G, setup, newGame, step: (dt) => { if (G.phase === 'kick') kickFrame(dt); } };
+window.__pen = { G, setup, newGame, cam: camera, get PL() { return PL; }, step: (dt) => { if (G.phase === 'kick') kickFrame(dt); } };
 </script>
 <!-- Player model: "Goalkeeper Stylized - Rig and Animation" by dpducphong (Sketchfab), CC BY 4.0, recoloured. See /models/licenses/footballer.txt -->
 <script src="/fullscreen.js"></script>

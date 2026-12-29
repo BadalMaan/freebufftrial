@@ -19,7 +19,7 @@
   #stage canvas { display: block; width: 100%; height: 100%; }
 
   /* top: every player */
-  #hud { position: fixed; z-index: 5; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 10px; pointer-events: none; padding: 0 10px; }
+  #hud { position: fixed; z-index: 5; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; pointer-events: none; padding: 0 12px; max-width: 70vw; }
   .pl { width: 62px; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .3s, opacity .3s; }
   .pl i { position: relative; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--c); box-shadow: 0 0 0 3px #fff, 0 6px 12px -6px rgba(0,0,0,.6); }
   .pl i::after { content: ""; width: 44%; height: 30%; border-radius: 5px; background: rgba(15,25,45,.75); box-shadow: inset 0 2px 0 rgba(255,255,255,.35); transform: translateY(-14%); }
@@ -64,7 +64,7 @@
   .nm i { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--c); }
   .nm input { width: 100%; min-width: 0; border: 0; outline: 0; background: none; font: 700 18px "Baloo 2", system-ui, sans-serif; color: #1c1a2e; }
   .row2 { display: flex; gap: 12px; }
-  #back { position: fixed; z-index: 11; top: max(12px, env(safe-area-inset-top)); left: 12px; padding: 6px 14px 3px; border-radius: 14px; font-size: 20px; font-weight: 800; background: #fff; box-shadow: 0 6px 14px -8px rgba(0,0,0,.5); }
+  #back { position: fixed; z-index: 11; bottom: max(14px, env(safe-area-inset-bottom)); left: 12px; padding: 6px 14px 3px; border-radius: 14px; font-size: 20px; font-weight: 800; background: #fff; box-shadow: 0 6px 14px -8px rgba(0,0,0,.5); }
   #over .crown { font-size: 64px; line-height: 1; }
   #wName { font-size: clamp(40px, 9vw, 64px); font-weight: 800; line-height: 1; max-width: 86vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #8cc8f7; color: #fff; font-size: 26px; font-weight: 800; }
@@ -116,11 +116,11 @@ const scene = new THREE.Scene();
 // high up in the sky: soft blue sky all round, clouds drifting far below the cage
 {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#5aa8f0'); gr.addColorStop(0.55, '#8cc8f7'); gr.addColorStop(1, '#d6ecfc');
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#2f7fe0'); gr.addColorStop(0.55, '#4d9cec'); gr.addColorStop(1, '#8fc6f5');
   g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
 }
-scene.fog = new THREE.Fog('#b9dcf8', 70, 190);
+scene.fog = new THREE.Fog('#5aa3ee', 70, 190);
 const camera = new THREE.PerspectiveCamera(56, 1, 0.5, 400);
 scene.add(new THREE.HemisphereLight('#ffffff', '#8fa6c8', 1.2));
 const sun = new THREE.DirectionalLight('#fff3df', 2.1); sun.position.set(-14, 34, 12);
@@ -139,7 +139,7 @@ const plateTex = (base) => canvasTex(256, 256, (g, w, h) => {
   for (let i = 0; i < 1200; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '40,50,90'},${Math.random() * 0.05})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
 }, 1);
 const netTex = canvasTex(128, 128, (g, w, h) => {
-  g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(48,54,60,.95)'; g.lineWidth = 5;
+  g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(20,24,34,1)'; g.lineWidth = 7;
   for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64 + h, h); g.stroke(); g.beginPath(); g.moveTo(i * 64, h); g.lineTo(i * 64 + h, 0); g.stroke(); }
 }, 1);
 netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
@@ -222,12 +222,12 @@ cage.add(new THREE.Mesh(mergeGeometries(nets), new THREE.MeshBasicMaterial({ map
 const cloudTex = canvasTex(256, 128, (g, w, h) => {
   for (let i = 0; i < 14; i++) { const x = rand(40, w - 40), y = rand(45, h - 35), rr = rand(22, 46); const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
 });
-const cloudMat = new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, depthWrite: false, fog: false });
+const cloudMat = new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, opacity: 0.45, depthWrite: false, fog: false });
 const clouds = [];
-for (let i = 0; i < 26; i++) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), cloudMat); const sc = rand(28, 60);
+for (let i = 0; i < 12; i++) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), cloudMat); const sc = rand(18, 34);
   m.scale.set(sc, sc / 2, 1); m.rotation.x = -Math.PI / 2;
-  const a = rand(0, Math.PI * 2), d = rand(8, 95); m.position.set(Math.cos(a) * d, -30 - rand(0, 18), Math.sin(a) * d);
+  const a = rand(0, Math.PI * 2), d = rand(30, 95); m.position.set(Math.cos(a) * d, -45 - rand(0, 15), Math.sin(a) * d);
   scene.add(m); clouds.push(m);
 }
 
@@ -335,10 +335,12 @@ function setAim(a) {
   if (p.tile < 0) return;
   showAimLine(p);
 }
-const aimLine = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, depthWrite: false }));
-aimLine.rotation.x = -Math.PI / 2; aimLine.visible = false; cage.add(aimLine);
-const aimMat = aimLine.material;
-aimMat.map = canvasTex(64, 8, (g) => { for (let i = 0; i < 4; i++) { g.fillStyle = '#fff'; g.fillRect(i * 16, 0, 10, 8); } }); aimMat.map.wrapS = THREE.RepeatWrapping;
+const AIM_MAX = 60, AIM_GAP = 0.8;
+const aimDotTex = canvasTex(64, 64, (g) => { g.beginPath(); g.arc(32, 32, 27, 0, 7); g.fillStyle = '#ffffff'; g.fill(); g.beginPath(); g.arc(32, 32, 19, 0, 7); g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(20,25,45,.55)'; g.beginPath(); g.arc(32, 32, 29, 0, 7); g.stroke(); });
+const aimMat = new THREE.MeshBasicMaterial({ map: aimDotTex, transparent: true, depthWrite: false, color: '#ffffff' });
+const aimGeo = new THREE.PlaneGeometry(0.6, 0.6); aimGeo.rotateX(-Math.PI / 2);
+const aimLine = new THREE.InstancedMesh(aimGeo, aimMat, AIM_MAX); aimLine.visible = false; aimLine.frustumCulled = false; aimLine.renderOrder = 3; cage.add(aimLine);
+const _m4 = new THREE.Matrix4();
 function rayLen(x, z, dx, dz) {
   // distance from (x,z) along (dx,dz) to the hexagon wall
   let best = 99;
@@ -352,10 +354,10 @@ function rayLen(x, z, dx, dz) {
 }
 function showAimLine(p) {
   const t = tiles[p.tile], dx = Math.sin(p.dir), dz = Math.cos(p.dir), L = rayLen(t.x, t.z, dx, dz) - 0.7;
-  aimLine.visible = true; aimLine.scale.set(0.12, L, 1);
-  aimLine.position.set(t.x + dx * (0.7 + L / 2), 0.05, t.z + dz * (0.7 + L / 2));
-  aimLine.rotation.set(-Math.PI / 2, 0, p.dir);  // local Y of the plane runs along the aim
-  aimMat.map.repeat.set(L / 0.8, 1); aimMat.map.rotation = Math.PI / 2;
+  const n = Math.max(0, Math.min(AIM_MAX, Math.floor(L / AIM_GAP) + 1));
+  for (let i = 0; i < n; i++) { const d = 0.75 + i * AIM_GAP, k = 1 - i / (n + 6) * 0.3; _m4.makeScale(k, 1, k).setPosition(t.x + dx * d, 0.06, t.z + dz * d); aimLine.setMatrixAt(i, _m4); }
+  aimLine.count = n; aimLine.instanceMatrix.needsUpdate = true;
+  aimMat.color.set(p.color); aimLine.visible = true;
 }
 $('shoot').onclick = () => {
   const p = G.cur; if (G.phase !== 'place' || p.tile < 0) return;
