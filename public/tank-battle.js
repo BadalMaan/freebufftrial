@@ -3,7 +3,7 @@
    Drag anywhere to aim (pull back: the length is the power), then press FIRE.
    A hit takes 45 off a rival tank. Tanks can drive back and forth inside their own half. Teammates never take damage.
    Every blast digs a real crater in the ground, and tanks above it drop into the hole.
-   Mystery boxes float over the field: shoot one to win a hidden power:
+   Powers lie hidden under the ground, where nobody can see them: blast the ground near one to dig it up and win it:
    health (+30), a shield (blocks the next hit) or, rarely, a double missile
    (two missiles back to back on the same path: 90 if both land, nothing if they miss). */
 (() => {
@@ -105,7 +105,7 @@
   }
 
   /* ── state ─────────────────────────────────────────────── */
-  const S = { phase: 'setup', players: [], order: [], turn: -1, shells: [], fx: [], boxes: [], cam: { x: 900, y: 800, s: 0.6 }, shake: 0, aim: null, follow: null, hold: 0, t: 0, double: false, salvo: null };
+  const S = { hidden: [], phase: 'setup', players: [], order: [], turn: -1, shells: [], fx: [], boxes: [], cam: { x: 900, y: 800, s: 0.6 }, shake: 0, aim: null, follow: null, hold: 0, t: 0, double: false, salvo: null };
   const me = () => S.order[S.turn];
   function spotsFor(n, side) {
     // each team on its own half, spread out, never on the big hill in the middle
@@ -127,7 +127,7 @@
     const B = S.players.filter((p) => p.team === 'blue'), R = S.players.filter((p) => p.team === 'red');
     S.order = []; for (let i = 0; i < n; i++) S.order.push(B[i], R[i]);
     S.shells = []; S.fx = []; S.boxes = []; S.turn = -1; S.lastTeam = null; S.ptr = { blue: -1, red: -1 };
-    for (let i = 0; i < 3; i++) addBox(true);
+    S.hidden = []; for (let i = 0; i < 6; i++) hide();
     buildHud();
     $('setup').hidden = true; $('over').hidden = true; $('tb').hidden = $('tr').hidden = false;
     S.cam.x = B[0].x + 300; S.cam.y = B[0].y - 150;
@@ -139,6 +139,22 @@
       const x = rand(WW * 0.22, WW * 0.78);
       if (S.boxes.every((b) => Math.abs(b.x - x) > 240)) { S.boxes.push({ x, y: hillY(x) - (high ? rand(500, 1100) : 1300), vy: 0, chute: 1, landed: false, ph: rand(0, 6), pop: 0, tilt: 0 }); return; }
     }
+  }
+  // a power buried somewhere in the field, a little under the surface, out of sight
+  function hide() {
+    for (let k = 0; k < 40; k++) {
+      const x = rand(WW * 0.08, WW * 0.92);
+      if (S.players.some((p) => Math.abs(p.x - x) < 110) || S.hidden.some((h) => Math.abs(h.x - x) < 200)) continue;
+      const r = Math.random(); S.hidden.push({ x, y: groundAt(x, 0) + rand(20, 60), key: r < 0.4 ? 'heal' : r < 0.82 ? 'shield' : 'double' }); return;
+    }
+  }
+  function dugUp(h, p) {
+    S.hidden = S.hidden.filter((q) => q !== h); hide();
+    p.pw[h.key]++;
+    const icon = h.key === 'heal' ? '💚' : h.key === 'shield' ? '🛡️' : '🚀';
+    S.fx.push({ k: 'prize', x: h.x, y: h.y, t: 0, life: 1.8, icon });
+    pop(h.x, h.y - 150, h.key === 'heal' ? 'HEALTH' : h.key === 'shield' ? 'SHIELD' : 'DOUBLE MISSILE', h.key === 'double' ? '#ff7a1a' : '#1c1a2e');
+    sparkle(h.x, h.y - 40, '#ffe066'); sfx.power(); updateHud();
   }
   function stepBox(b, dt) {
     if (b.pop) { b.pop += dt; return; }
@@ -163,7 +179,7 @@
     S.ptr[team] = k; S.lastTeam = team; S.turn = S.order.indexOf(mates[k]);
     const p = me();
     p.shield = false;            // a shield lasts until its owner's next turn
-    S.double = false; S.aim = null; S.phase = 'aim'; S.follow = null;
+    S.double = false; S.aim = null; S.aimT = null; S.phase = 'aim'; S.follow = null;
     $('shoot').classList.remove('on');
     updateHud(); renderPowers(); mvShow(true);
     const tp = $('turnPop'); tp.style.setProperty('--c', TEAM[p.team].ring); tp.querySelector('b').textContent = `${p.name}'s turn`;
@@ -228,13 +244,13 @@
   cv.addEventListener('pointermove', (e) => {
     if (!drag || S.phase !== 'aim') return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y, L = Math.hypot(dx, dy);
-    if (L < 10) return;
+    if (L < 18) return;
     const p = me();
     let a = Math.atan2(-dy, -dx);
     // the barrel can't point into the ground
     if (Math.sin(a) > 0.15) a = Math.atan2(-0.15, Math.cos(a));
-    p.aim = a; p.face = Math.cos(a) >= 0 ? 1 : -1;
-    p.pull = clamp(L / Math.min(240, innerWidth * 0.3), 0.06, 1);
+    S.aimT = { a, pull: clamp((L - 18) / Math.min(400, innerWidth * 0.5), 0.05, 1) };
+    if (!S.aim) { p.aim = a; p.pull = S.aimT.pull; }
     S.aim = true; $('shoot').classList.add('on');
   });
   const endDrag = () => { drag = null; };
@@ -310,7 +326,7 @@
       if (q.hp <= 0) setTimeout(() => destroy(q), 250);
     });
     // a box caught in the blast pops open too
-    S.boxes.forEach((b) => { if (!b.pop && Math.hypot(b.x - x, b.y - 22 - y) < BLAST + 30) openBox(b, s.by); });
+    S.hidden.slice().forEach((h) => { if (Math.hypot(h.x - x, h.y - y) < BLAST + 26) dugUp(h, s.by); });
     updateHud();
     shellGone(s, hit);
   }
@@ -489,7 +505,7 @@
     const p = me(); if (S.phase !== 'aim' || !p || !S.aim) return;
     // the first part of the real path, as clear evenly spaced dots
     const m = muzzle(p), v = lerp(VMIN, VMAX, p.pull); let x = m.x, y = m.y, vx = Math.cos(p.aim) * v, vy = Math.sin(p.aim) * v, acc = 0;
-    const n = Math.round(7 + p.pull * 13), GAP = 34; let drawn = 0;
+    const n = Math.round(10 + p.pull * 20), GAP = 32; let drawn = 0;
     for (let i = 0; i < 600 && drawn < n; i++) {
       const h = 1 / 240, nx = x + vx * h, ny = y + (vy + G * h) * h; vy += G * h; acc += Math.hypot(nx - x, ny - y); x = nx; y = ny;
       if (solid(x, y)) break;
@@ -560,6 +576,9 @@
       else if (f.k === 'ball') { const r = f.r * (0.45 + Math.sqrt(k) * 0.75), a = 1 - k; const g = ctx.createRadialGradient(f.x, f.y - r * 0.1, 0, f.x, f.y, r); g.addColorStop(0, `rgba(255,255,235,${a})`); g.addColorStop(0.38, `rgba(255,214,90,${a})`); g.addColorStop(0.78, `rgba(255,120,30,${a * 0.92})`); g.addColorStop(1, 'rgba(200,40,10,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, 7); ctx.fill(); }
       else if (f.k === 'flash') blit(SPR.flash, f.x, f.y, f.r, 1 - k);
       else if (f.k === 'spark') { f.vy += 300 * dt; f.x += f.vx * dt; f.y += f.vy * dt; ctx.fillStyle = f.c; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(f.x, f.y, 4, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+      else if (f.k === 'prize') { const up = Math.min(1, k * 3), y = f.y - 40 - up * 110 + Math.sin(k * 9) * 4, sc = 0.6 + up * 0.6;
+        ctx.globalAlpha = Math.min(1, (1 - k) * 3); blit(SPR.flash, f.x, y, 70 * sc, 0.8 * (1 - k));
+        ctx.globalAlpha = Math.min(1, (1 - k) * 3); ctx.font = `${Math.round(54 * sc)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.icon, f.x, y); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1; }
       else if (f.k === 'text') { const y = f.y - k * 60; ctx.globalAlpha = Math.min(1, (1 - k) * 2.5); ctx.font = '800 34px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = '#fff'; ctx.strokeText(f.text, f.x, y); ctx.fillStyle = f.c; ctx.fillText(f.text, f.x, y); ctx.globalAlpha = 1; }
     }
   }
@@ -570,7 +589,10 @@
     if (S.phase === 'fly' || S.phase === 'hold') S.shells.forEach((s) => { if (!s.dead) stepShell(s, dt); });
     S.shells = S.shells.filter((s) => !s.dead || S.follow === s);
     S.players.forEach((p) => {
-      if (S.phase === 'aim' && p === me()) drive(p, dt);
+      if (S.phase === 'aim' && p === me()) {
+        drive(p, dt);
+        if (S.aimT) { let d = S.aimT.a - p.aim; d = Math.atan2(Math.sin(d), Math.cos(d)); p.aim += d * Math.min(1, dt * 7); p.pull += (S.aimT.pull - p.pull) * Math.min(1, dt * 7); p.face = Math.cos(p.aim) >= 0 ? 1 : -1; }
+      }
       settle(p, dt); p.hurt = Math.max(0, p.hurt - dt * 1.5); p.recoil = Math.max(0, p.recoil - dt * 4);
       if (p.dead && Math.random() < dt * 14) S.fx.push({ k: 'smoke', x: p.x + rand(-14, 14), y: p.y - 40, vx: rand(-10, 10), vy: -rand(30, 60), t: 0, life: rand(1.6, 2.4), r: rand(10, 18), c: 70 });
     });
