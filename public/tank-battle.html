@@ -86,11 +86,15 @@
   #turnPop.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
   #turnPop b { font-size: 28px; font-weight: 800; color: var(--c); white-space: nowrap; }
   .pl .pw { position: absolute; top: -6px; left: -4px; display: flex; gap: 1px; font-size: 13px; }
-  @media (max-width: 560px) {
+  @media (max-width: 560px), (max-height: 460px) {
     .team { gap: 3px; } .tname { font-size: 14px; padding: 6px 14px 3px; }
     .icons { gap: 3px; padding: 0; } .pl { width: 40px; } .pl svg { width: 38px; height: 38px; } .pl b { font-size: 10px; max-width: 42px; }
     #powers button { width: 54px; height: 54px; font-size: 24px; }
   }
+  .mv { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 5; width: 62px; height: 62px; border-radius: 50%; font-size: 26px; color: #fff; background: linear-gradient(150deg, #4b5563, #1f2937); box-shadow: 0 0 0 3px #fff, 0 8px 16px -8px rgba(0,0,0,.6); touch-action: none; }
+  .mv:active { transform: scale(.92); }
+  #mvL { left: calc(50% - 170px); } #mvR { left: calc(50% + 108px); }
+  @media (max-width: 560px) { #mvL { left: calc(50% - 150px); } #mvR { left: calc(50% + 92px); } .mv { width: 54px; height: 54px; } #shoot { padding: 10px 22px 6px; font-size: 24px; } }
 </style>
 </head>
 <body>
@@ -100,6 +104,7 @@
 <button id="shoot" aria-label="Fire">🔥 FIRE</button>
 
 <div id="powers"></div>
+<button class="mv" id="mvL" aria-label="Back">◀</button><button class="mv" id="mvR" aria-label="Forward">▶</button>
 <div id="turnPop"><b></b></div>
 <div class="screen" id="setup">
   <button class="sback" id="sback" aria-label="Back">←</button>
