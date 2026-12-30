@@ -53,23 +53,29 @@
   #shoot:active { transform: translateX(-50%) translateY(3px) scale(.97); }
   #shoot svg { width: 34px; height: 34px; margin-top: -4px; }
 
-  .screen { position: fixed; inset: 0; z-index: 20; display: flex; overflow: auto; padding: 16px; background: rgba(40, 30, 80, .35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-  .card { margin: auto; width: min(640px, 100%); padding: 22px; border-radius: 30px; background: #fbfaff; text-align: center; box-shadow: 0 0 0 8px rgba(255,255,255,.45), 0 40px 80px -30px rgba(30,20,70,.8); }
-  .logo { font-size: clamp(38px, 7vh, 56px); font-weight: 800; line-height: 1; background: linear-gradient(90deg, #2f6fe0, #8a4dd8 50%, #d62f4a); -webkit-background-clip: text; background-clip: text; color: transparent; margin: 4px 0 16px; }
-  .modes { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
-  .modes button { padding: 10px 20px 6px; border-radius: 18px; font-size: 24px; font-weight: 800; color: #4b3f8a; background: #fff; box-shadow: inset 0 0 0 2.5px #e2dcf5; }
-  .modes button.on { color: #fff; background: linear-gradient(150deg, #7a5cf0, #4a2fc0); box-shadow: 0 5px 0 #2e1b85; }
-  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
-  .side { display: flex; flex-direction: column; gap: 8px; }
-  .side h3 { color: #fff; font-size: 18px; padding: 6px 0 3px; border-radius: 12px; }
-  .side.b h3 { background: #2f5fd0; } .side.r h3 { background: #b8243a; }
-  .nm { display: flex; align-items: center; gap: 6px; padding: 5px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 2.5px var(--c); }
-  .nm i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #1c1a2e; box-shadow: inset 0 -9px 0 -4px var(--c), inset 0 9px 0 -4px #1c1a2e; position: relative; }
-  .nm i::after { content: ''; position: absolute; left: 0; right: 0; top: 9px; height: 6px; background: var(--c); }
-  .nm input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: 800 16px "Baloo 2", sans-serif; color: #1c1a2e; }
-  .go { font-size: 26px; font-weight: 800; color: #fff; padding: 12px 54px 8px; border-radius: 22px; background: linear-gradient(150deg, #f5b400, #e0700a); box-shadow: 0 6px 0 #a34c06, 0 18px 30px -12px rgba(224, 112, 10, .8); }
-  .go:active { transform: translateY(4px); box-shadow: 0 2px 0 #a34c06; }
-  .go.alt { background: #fff; color: #4b3f8a; box-shadow: inset 0 0 0 3px #e2dcf5; padding: 10px 30px 6px; font-size: 20px; margin-left: 8px; }
+  .screen { position: fixed; inset: 0; z-index: 20; display: flex; overflow: auto; padding: 14px; background: linear-gradient(180deg, rgba(120,200,255,.55), rgba(255,240,210,.55)); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+  .card { margin: auto; width: min(600px, 100%); padding: 0 0 20px; border-radius: 30px; overflow: hidden; background: #fffdf8; text-align: center; box-shadow: 0 0 0 6px #fff, 0 30px 70px -25px rgba(30,40,80,.75); }
+  .hero { position: relative; height: clamp(130px, 26vh, 210px); background: url(/images/games/tank-battle.jpg?v=4) center 60% / cover; }
+  .hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 45%, #fffdf8); }
+  .logo { position: relative; z-index: 1; margin: -46px 0 14px; font-size: clamp(40px, 7vh, 60px); font-weight: 800; line-height: 1; color: #ffcf24; letter-spacing: .02em;
+    -webkit-text-stroke: 7px #3b2415; paint-order: stroke fill; text-shadow: 0 6px 0 #3b2415, 0 12px 18px rgba(0,0,0,.35); }
+  .modes { display: inline-flex; gap: 4px; padding: 5px; margin-bottom: 16px; border-radius: 20px; background: #efe8da; }
+  .modes button { padding: 9px 22px 5px; border-radius: 15px; font-size: 22px; font-weight: 800; color: #7a6248; transition: background .2s, color .2s; }
+  .modes button.on { color: #fff; background: linear-gradient(180deg, #8bd432, #4f9e17); box-shadow: 0 4px 0 #36720c; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 18px 18px; }
+  .side { min-width: 0; display: flex; flex-direction: column; padding: 0 10px 2px; border-radius: 20px; }
+  .side.b { background: #eaf1ff; } .side.r { background: #ffecee; }
+  .side h3 { color: #fff; font-size: 18px; padding: 6px 0 3px; margin: 0 -10px 10px; border-radius: 20px 20px 10px 10px; }
+  .side.b h3 { background: linear-gradient(180deg, #4a7cf0, #2a50c4); } .side.r h3 { background: linear-gradient(180deg, #ea4a5c, #b8243a); }
+  .nm { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 2.5px var(--c), 0 3px 0 rgba(0,0,0,.08); }
+  .nm i { flex: none; width: 34px; height: 22px; position: relative; }
+  .nm i::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; border-radius: 6px; background: #2b2f36; }
+  .nm i::after { content: ''; position: absolute; left: 4px; right: 6px; bottom: 7px; height: 10px; border-radius: 6px 8px 3px 3px; background: var(--c); box-shadow: 16px -6px 0 -3px var(--c); }
+  .nm input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: 800 17px "Baloo 2", sans-serif; color: #1c1a2e; }
+  .go { font-size: 28px; font-weight: 800; color: #fff; padding: 12px 60px 8px; border-radius: 24px; background: linear-gradient(180deg, #ffb520, #f0700a); box-shadow: 0 6px 0 #a94a05, 0 16px 26px -12px rgba(224,112,10,.8); }
+  .go:active { transform: translateY(4px); box-shadow: 0 2px 0 #a94a05; }
+  .go.alt { background: #fff; color: #7a6248; box-shadow: inset 0 0 0 3px #efe8da; padding: 10px 30px 6px; font-size: 20px; margin-left: 8px; }
+  #over .card { padding-top: 22px; }
   .win { font-size: 46px; font-weight: 800; line-height: 1.05; margin: 6px 0 4px; }
   .wnames { font-size: 20px; font-weight: 700; color: #5a547a; margin-bottom: 18px; }
   .sback { position: absolute; left: 14px; top: 14px; width: 42px; height: 42px; border-radius: 14px; background: rgba(255,255,255,.85); font-size: 22px; font-weight: 800; color: #2a2550; }
@@ -109,6 +115,7 @@
 <div class="screen" id="setup">
   <button class="sback" id="sback" aria-label="Back">←</button>
   <div class="card">
+    <div class="hero"></div>
     <div class="logo">TANK BATTLE</div>
     <div class="modes" id="modes"></div>
     <div class="sides">

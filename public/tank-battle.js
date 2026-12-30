@@ -46,8 +46,8 @@
   const BED = WH - 70;                               // bedrock: never dug away
   let terr = null, tg = null, mask = null;
   let seed = 7; const srnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const hillY = (x) => 1040 - 120 * Math.sin(x * 0.0016 + 0.7) - 55 * Math.sin(x * 0.0041 + 2.1) - 22 * Math.sin(x * 0.0113 + 0.4)
-    - 220 * Math.exp(-(((x - WW / 2) / 340) ** 2));   // a big hill in the middle, so shots have to arc
+  const hillY = (x) => 1040 - 42 * Math.sin(x * 0.0016 + 0.7) - 24 * Math.sin(x * 0.0041 + 2.1) - 8 * Math.sin(x * 0.0113 + 0.4)
+    - 70 * Math.exp(-(((x - WW / 2) / 300) ** 2));   // small rolling hills, a little rise in the middle
   function paintGround() {
     terr = document.createElement('canvas'); terr.width = TW; terr.height = TH;
     tg = terr.getContext('2d'); tg.setTransform(TS, 0, 0, TS, 0, 0); tg.lineJoin = 'round';
@@ -276,8 +276,9 @@
   }
 
   // the gun's pivot, in the turret's mantlet, turned with the hull's tilt
-  const pivot = (p) => { const c = Math.cos(p.tilt), sn = Math.sin(p.tilt), lx = p.face * 22, ly = -54; return { x: p.x + lx * c - ly * sn, y: p.y + lx * sn + ly * c }; };
-  const muzzle = (p) => { const q = pivot(p); return { x: q.x + Math.cos(p.aim) * 74, y: q.y + Math.sin(p.aim) * 74 }; };
+  const TK = 1.3;   // tank size
+  const pivot = (p) => { const c = Math.cos(p.tilt), sn = Math.sin(p.tilt), lx = p.face * 22 * TK, ly = -54 * TK; return { x: p.x + lx * c - ly * sn, y: p.y + lx * sn + ly * c }; };
+  const muzzle = (p) => { const q = pivot(p); return { x: q.x + Math.cos(p.aim) * 74 * TK, y: q.y + Math.sin(p.aim) * 74 * TK }; };
   function fire() {
     const p = me(); S.phase = 'fly'; $('shoot').classList.remove('on'); $('powers').innerHTML = ''; mvShow(false); S.move = 0; S.vel = 0;
     const n = S.double ? 2 : 1;
@@ -301,7 +302,7 @@
       // a mystery box it flies through gives its power to the shooter
       S.boxes.forEach((b) => { if (!b.pop && Math.abs(s.x - b.x) < 30 && s.y > b.y - 50 && s.y < b.y + 4) openBox(b, s.by); });
       if (s.x < -200 || s.x > WW + 200 || s.y > WH) { s.dead = true; shellGone(s, false); return; }
-      const hitTank = S.players.find((q) => !q.dead && q !== s.by && Math.abs(s.x - q.x) < 58 && s.y > q.y - 64 && s.y < q.y + 4);
+      const hitTank = S.players.find((q) => !q.dead && q !== s.by && Math.abs(s.x - q.x) < 74 && s.y > q.y - 84 && s.y < q.y + 4);
       if (hitTank || solid(s.x, s.y)) { s.dead = true; explode(s.x, s.y, s); return; }
     }
     s.trail.push({ x: s.x, y: s.y }); if (s.trail.length > 26) s.trail.shift();
@@ -320,9 +321,9 @@
     let hit = false;
     S.players.forEach((q) => {
       if (q.dead || q.team === s.by.team) return;
-      if (Math.hypot(q.x - x, q.y - 30 - y) > HITR) return;
-      if (q.shield) { q.shield = false; pop(q.x, q.y - 140, 'BLOCKED', '#1e9be0'); sfx.shield(); return; }
-      hit = true; q.hp -= DMG; q.hurt = 1; pop(q.x, q.y - 140, `-${DMG}`, '#ff3b3b');
+      if (Math.hypot(q.x - x, q.y - 38 - y) > HITR + 12) return;
+      if (q.shield) { q.shield = false; pop(q.x, q.y - 175, 'BLOCKED', '#1e9be0'); sfx.shield(); return; }
+      hit = true; q.hp -= DMG; q.hurt = 1; pop(q.x, q.y - 175, `-${DMG}`, '#ff3b3b');
       if (q.hp <= 0) setTimeout(() => destroy(q), 250);
     });
     // a box caught in the blast pops open too
@@ -355,25 +356,23 @@
 
   /* ── tanks settle on the ground, and drop into new holes ── */
   function settle(p, dt) {
-    const gl = groundAt(p.x - 40, p.y - 60), gr = groundAt(p.x + 40, p.y - 60), gc = groundAt(p.x, p.y - 60);
+    const gl = groundAt(p.x - 52, p.y - 60), gr = groundAt(p.x + 52, p.y - 60), gc = groundAt(p.x, p.y - 60);
     const rest = Math.min(Math.max(gl, gr), gc + 6);
     if (rest > p.y + 1) { p.vy += G * dt; p.y = Math.min(rest, p.y + p.vy * dt); if (p.y >= rest) { if (p.vy > 300) { S.shake = Math.max(S.shake, 6); sfx.thud(); } p.vy = 0; } }
     else { p.y = lerp(p.y, rest, Math.min(1, dt * 22)); p.vy = 0; }
-    p.tilt = lerp(p.tilt, clamp(Math.atan2(gr - gl, 80), -0.5, 0.5), Math.min(1, dt * 8));
+    p.tilt = lerp(p.tilt, clamp(Math.atan2(gr - gl, 104), -0.5, 0.5), Math.min(1, dt * 8));
   }
 
   /* ── camera: your tank and the field ahead while aiming, the shell while it flies ── */
-  function viewScale() { return Math.max(Math.min(innerWidth / 1150, innerHeight / 720), innerHeight / 1150); }
+  function viewScale() { return Math.max(Math.min(innerWidth / 1050, innerHeight / 640), innerHeight / 1050); }
   function updateCam(dt) {
     const p = me(); let tx = S.cam.x, ty = S.cam.y, s = viewScale(), k = 3;
     if (S.phase === 'aim' && p) {
-      const foe = S.players.filter((q) => q.team !== p.team && !q.dead).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
-      if (foe) { const dx = Math.abs(foe.x - p.x) + 300, top = Math.min(p.y, foe.y) - 190, bot = Math.max(p.y, foe.y) + 80;
-        const fit = Math.min(s, innerWidth / dx, (innerHeight - 150) / (bot - top));
-        if (fit >= 0.38) { s = fit; tx = (p.x + foe.x) / 2; ty = (top + bot) / 2 - 40 / s; }
-        else { s = Math.max(0.42, Math.min(s, innerWidth / 900)); const hw = innerWidth / 2 / s; tx = p.x + p.face * hw * 0.45; ty = p.y - 160; }   // too far to fit: your tank stays in view, arrows point to the rivals
-        k = 2.5; }
-      else { const hw = innerWidth / 2 / s; tx = p.x + p.face * hw * 0.45; ty = p.y - 200; }
+      // your tank on one side of the screen, looking out over your own half only: the rivals stay out of sight
+      const hw = innerWidth / 2 / s;
+      tx = p.x + p.face * hw * 0.4; ty = p.y - 130;
+      if (p.team === 'blue') tx = Math.min(tx, WW / 2 - hw - 30); else tx = Math.max(tx, WW / 2 + hw + 30);
+      k = 3;
     }
     else if (S.follow && isFinite(S.follow.x)) { const f = S.follow; tx = f.x + (f.stop ? 0 : f.vx * 0.15); ty = f.y - (f.stop ? 60 : 0); s *= 0.9; k = f.stop ? 3 : 6; }
     if (S.phase === 'over') { tx = WW / 2; ty = 900; s = Math.max(innerWidth / WW, innerHeight / WH) * 1.3; k = 1; }
@@ -429,12 +428,12 @@
   function drawTank(p) {
     const dead = p.dead, body = dead ? '#4a4d55' : p.body, f = p.face;
     const hi = shade(body, 0.28), mid = body, lo = shade(body, -0.28), edge = shade(body, -0.55);
-    ctx.save(); ctx.translate(p.x, p.y);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.scale(TK, TK);
     ctx.fillStyle = 'rgba(40,25,10,.28)'; ctx.beginPath(); ctx.ellipse(0, 2, 66, 9, 0, 0, 7); ctx.fill();
     ctx.rotate(p.tilt);
     if (p.hurt > 0 && !dead) ctx.translate(Math.sin(S.t * 70) * 3 * p.hurt, 0);
     // the gun barrel, behind the turret, at its own angle
-    ctx.save(); ctx.rotate(-p.tilt); const q = pivot(p); ctx.translate(q.x - p.x, q.y - p.y); ctx.rotate(p.aim);
+    ctx.save(); ctx.rotate(-p.tilt); const q = pivot(p); ctx.translate((q.x - p.x) / TK, (q.y - p.y) / TK); ctx.rotate(p.aim);
     const rc = -p.recoil * 12, bgr = ctx.createLinearGradient(0, -4, 0, 4); bgr.addColorStop(0, dead ? '#55585e' : '#5d636d'); bgr.addColorStop(0.5, dead ? '#3d4046' : '#3a3f47'); bgr.addColorStop(1, '#1f2329');
     ctx.fillStyle = bgr; rr(rc, -4, 66, 8, 3); ctx.fill();
     ctx.fillStyle = '#2a2e35'; rr(rc + 28, -5.5, 12, 11, 4); ctx.fill();          // fume extractor
@@ -485,7 +484,7 @@
     if (dead) { ctx.fillStyle = 'rgba(15,15,15,.4)'; ctx.fillRect(-64, -80, 128, 82); }
     ctx.restore();
     if (p.shield && !dead) {
-      ctx.save(); const a = 0.55 + 0.15 * Math.sin(S.t * 5), R = 92, cy = p.y - 34;
+      ctx.save(); const a = 0.55 + 0.15 * Math.sin(S.t * 5), R = 92 * TK, cy = p.y - 34 * TK;
       const sg = ctx.createRadialGradient(p.x, cy, 36, p.x, cy, R); sg.addColorStop(0, 'rgba(120,220,255,0)'); sg.addColorStop(0.8, `rgba(120,220,255,${a * 0.45})`); sg.addColorStop(1, `rgba(200,245,255,${a})`);
       ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(p.x, cy, R, Math.PI, 0); ctx.lineTo(p.x + R, p.y + 4); ctx.lineTo(p.x - R, p.y + 4); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, cy, R, Math.PI, 0); ctx.stroke(); ctx.restore();
@@ -494,7 +493,7 @@
   function drawTag(p) {
     if (p.dead) return;
     p.shown = lerp(p.shown, Math.max(0, p.hp), 0.12);
-    const x = p.x, y = p.y - 128, w = 96;
+    const x = p.x, y = p.y - 160, w = 104;
     ctx.font = '800 20px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.fillStyle = '#fff';
     ctx.strokeText(p.name, x, y - 8); ctx.fillText(p.name, x, y - 8);
     ctx.fillStyle = 'rgba(0,0,0,.45)'; rr(x - w / 2 - 3, y - 3, w + 6, 14, 7); ctx.fill();
@@ -503,17 +502,16 @@
   }
   function drawAim() {
     const p = me(); if (S.phase !== 'aim' || !p || !S.aim) return;
-    // the first part of the real path, as clear evenly spaced dots
-    const m = muzzle(p), v = lerp(VMIN, VMAX, p.pull); let x = m.x, y = m.y, vx = Math.cos(p.aim) * v, vy = Math.sin(p.aim) * v, acc = 0;
-    const n = Math.round(10 + p.pull * 20), GAP = 32; let drawn = 0;
-    for (let i = 0; i < 600 && drawn < n; i++) {
-      const h = 1 / 240, nx = x + vx * h, ny = y + (vy + G * h) * h; vy += G * h; acc += Math.hypot(nx - x, ny - y); x = nx; y = ny;
-      if (solid(x, y)) break;
-      if (acc >= GAP) { acc = 0; drawn++; const k = drawn / n, r = 7.5 - k * 3, a = 1 - k * 0.6;
-        ctx.globalAlpha = a; ctx.fillStyle = 'rgba(30,20,10,.5)'; ctx.beginPath(); ctx.arc(x, y + 1.5, r + 2.5, 0, 7); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-        ctx.fillStyle = TEAM[p.team].ring; ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
-    }
+    const m = muzzle(p), L = 60 + p.pull * 240, c = Math.cos(p.aim), sn = Math.sin(p.aim);
+    const x0 = m.x + c * 14, y0 = m.y + sn * 14, x1 = x0 + c * L, y1 = y0 + sn * L;
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(20,15,10,.3)'; ctx.lineWidth = 9; ctx.setLineDash([16, 12]); ctx.lineDashOffset = -S.t * 40;
+    ctx.beginPath(); ctx.moveTo(x0, y0 + 2); ctx.lineTo(x1, y1 + 2); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 5.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.translate(x1, y1); ctx.rotate(p.aim);
+    ctx.fillStyle = 'rgba(20,15,10,.3)'; ctx.beginPath(); ctx.moveTo(18, 2); ctx.lineTo(-9, -12); ctx.lineTo(-9, 16); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-9, -14); ctx.lineTo(-9, 14); ctx.closePath(); ctx.fill();
+    ctx.restore();
   }
   function drawBox(b) {
     const sc = b.pop ? 1 + b.pop * 2.5 : 1, al = b.pop ? Math.max(0, 1 - b.pop * 3) : 1;
@@ -616,17 +614,6 @@
     drawAim();
     drawFx(dt);
     ctx.restore();
-    const used = [];
-    if (S.phase === 'aim' && me()) S.players.forEach((q) => {
-      if (q.dead || q.team === me().team) return;
-      const sx = (q.x - S.cam.x) * S.cam.s + innerWidth / 2, sy = (q.y - 30 - S.cam.y) * S.cam.s + innerHeight / 2;
-      if (sx > 10 && sx < innerWidth - 10 && sy > 10 && sy < innerHeight - 10) return;
-      const ex = clamp(sx, 34, innerWidth - 34); let ey = clamp(sy, 120, innerHeight - 110); while (used.some((u) => Math.abs(u[0] - ex) < 60 && Math.abs(u[1] - ey) < 48)) ey -= 50; used.push([ex, ey]); const a = Math.atan2(sy - ey, sx - ex);
-      ctx.save(); ctx.translate(ex, ey); ctx.fillStyle = TEAM[q.team].ring; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-      ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(4, -13); ctx.lineTo(4, 13); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
-      ctx.font = '800 14px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.strokeText(q.name, -Math.cos(a) * 14, 26); ctx.fillStyle = '#fff'; ctx.fillText(q.name, -Math.cos(a) * 14, 26);
-      ctx.restore();
-    });
   }
   function loop(now) {
     requestAnimationFrame(loop);
