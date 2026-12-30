@@ -154,7 +154,7 @@ $('bugs').onclick=e=>{const b=e.target.closest('button');if(b){opt.bugs=+b.datas
 $('one').onclick=()=>{sound();document.activeElement?.blur();lastBat=0;g=fresh(opt.n,opt.bugs);enter()};
 $('veil').onclick=()=>{$('veil').hidden=true};
 function power(){const x=(clock()-held)/1.25%2;return ease(x<1?x:2-x)}
-const sway=()=>{if((held<0&&!drag)||view!='throw')return[0,0];const t=clock()-(drag?drag.t:held),a=.004+Math.min(t,4)*.005;return[Math.sin(t*3.1)*a,Math.sin(t*4.3+1)*a*.6]};
+const sway=()=>{return[0,0];const t=clock()-(drag?drag.t:held),a=.004+Math.min(t,4)*.005;return[Math.sin(t*3.1)*a,Math.sin(t*4.3+1)*a*.6]};
 const LIM=.5,near=a=>mid+clamp(Math.atan2(Math.sin(a-mid),Math.cos(a-mid)),-LIM,LIM); // shots stay inside a front sector, as in discus
 const SLOW=.4; // the tapped gulli is shown in slow motion so there is time to hit
 const lift0=(k,p)=>k=='throw'?.03+.2*p:.6; // launch angle: a throw is flat, a danda hit goes up
@@ -248,7 +248,7 @@ function stride(f){const L=a=>[0,-Math.cos(a),Math.sin(a)],o={lean:.26,twist:Mat
 /* ---------- 3D village ---------- */
 let ground=()=>null,line=()=>{},origin=()=>[0,0],heading=()=>0;
 function world(files){
-  const ren=new T.WebGLRenderer({canvas:cv,antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.12;
+  const ren=new T.WebGLRenderer({canvas:cv,antialias:true});let PR=Math.min(devicePixelRatio,1.5);ren.setPixelRatio(PR);ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.12;
   const aniso=ren.capabilities.getMaxAnisotropy(),sc=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.05,420);sc.fog=new T.Fog(0xe3c3a0,50,230);
   const std=(c,o)=>new T.MeshStandardMaterial({color:c,roughness:.92,metalness:0,...o});
   const mesh=(geo,m,x,y,z,p,sh=1)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=!!sh;o.receiveShadow=true;p.add(o);return o};
@@ -256,7 +256,7 @@ function world(files){
   let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
   const tex=(w,h,f,rep)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=aniso;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(...rep)}return t};
   sc.add(new T.HemisphereLight(0xdfeaf5,0x7d5a44,.75));
-  const sun=new T.DirectionalLight(0xffe2b4,1.75);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:1,far:120});sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;sc.add(sun,sun.target);
+  const sun=new T.DirectionalLight(0xffe2b4,1.75);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:1,far:120});sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;sc.add(sun,sun.target);
   sc.add(new T.Mesh(new T.SphereGeometry(230,40,24),new T.MeshBasicMaterial({side:T.BackSide,fog:false,toneMapped:false,map:tex(2048,1024,(x,w,h)=>{
     const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,'#3f7fb5');q.addColorStop(.3,'#8db9d2');q.addColorStop(.45,'#ecd0ab');q.addColorStop(.5,'#e3c3a0');q.addColorStop(1,'#e3c3a0');x.fillStyle=q;x.fillRect(0,0,w,h);
     for(let i=0;i<26;i++){const cx=rnd()*w,cy=h*(.2+rnd()*.2),s=60+rnd()*130;for(let j=0;j<26;j++){const a=cx+(rnd()-.5)*s*3.4,b=cy+(rnd()-.5)*s*.32,r=s*(.12+rnd()*.24),k=x.createRadialGradient(a,b,0,a,b,r);k.addColorStop(0,'rgba(255,243,226,.17)');k.addColorStop(1,'rgba(255,243,226,0)');x.fillStyle=k;x.fillRect(a-r,b-r,r*2,r*2)}}})})));
@@ -337,10 +337,18 @@ function world(files){
   const crew=[0,1].map(t=>[0,1,2].map(i=>person((i+t)%2?'boy':'man',t)));
   const ring=new T.Mesh(new T.RingGeometry(.55,.68,44),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}));ring.rotation.x=-Math.PI/2;sc.add(ring);
   // aiming dots: the first part of the real flight path, longer with more force
-  const ND=16,dotGeo=new T.BufferGeometry(),dotPos=new Float32Array(ND*3);dotGeo.setAttribute('position',new T.BufferAttribute(dotPos,3));
-  const dots=new T.Points(dotGeo,new T.PointsMaterial({size:7*ren.getPixelRatio(),sizeAttenuation:false,transparent:true,depthTest:false,toneMapped:false,map:tex(32,32,x=>{x.beginPath();x.arc(16,16,11,0,7);x.fillStyle='#fff';x.fill();x.lineWidth=2;x.strokeStyle='rgba(70,35,12,.55)';x.stroke()})}));dots.frustumCulled=false;dots.renderOrder=5;sc.add(dots);
+  const ND=40,dotGeo=new T.BufferGeometry(),dotPos=new Float32Array(ND*3);dotGeo.setAttribute('position',new T.BufferAttribute(dotPos,3));
+  const dots=new T.Points(dotGeo,new T.PointsMaterial({size:15*ren.getPixelRatio(),sizeAttenuation:false,transparent:true,depthTest:false,toneMapped:false,map:tex(32,32,x=>{x.beginPath();x.arc(16,16,12,0,7);x.fillStyle='rgba(60,28,10,.75)';x.fill();x.beginPath();x.arc(16,16,8.5,0,7);x.fillStyle='#fff';x.fill()})}));dots.frustumCulled=false;dots.renderOrder=5;sc.add(dots);
   const EMPTY={n:[0,0],team:0,f:[],seq:0};
-  function point(shot,p){const q=sim(shot,EMPTY).pts,n=5+Math.round(p*(ND-5)),top=Math.min(q.length-1,16+p*64);for(let i=0;i<n;i++){const e=q[Math.floor((i+1)/n*top)];dotPos.set(e,i*3)}dotGeo.attributes.position.needsUpdate=true;dotGeo.setDrawRange(0,n)}
+  let lastKey='',lastQ=null;
+  function point(shot,p){
+    // the path is worked out again only when the aim or power really changes
+    const key=[shot.k,shot.from[0].toFixed(2),shot.from[1].toFixed(2),shot.yaw.toFixed(3),shot.el.toFixed(3),shot.v.toFixed(2)].join();
+    if(key!==lastKey){lastKey=key;lastQ=sim(shot,EMPTY).pts}
+    const q=lastQ,top=Math.min(q.length-1,14+p*46),GAP=.5;let n=0,acc=0,want=GAP;
+    for(let i=1;i<=Math.ceil(top)&&n<ND;i++){const a=q[i-1],b=q[i],f=i>top?top-(i-1):1,l=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])*f;
+      while(acc+l>=want&&n<ND){const k=(want-acc)/l*f;dotPos.set([a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k],n*3);n++;want+=GAP}acc+=l}
+    dotGeo.attributes.position.needsUpdate=true;dotGeo.setDrawRange(0,n)}
   // chalk lines marking the allowed front sector
   const chalk=[-1,1].map(()=>{const m=new T.Mesh(new T.PlaneGeometry(.045,1),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,toneMapped:false}));m.rotation.order='YXZ';sc.add(m);return m});
   // flight line: the exact path the physics gave
@@ -351,17 +359,19 @@ function world(files){
     trail.geometry.dispose();trail.geometry=new T.BufferGeometry();trail.geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));trail.geometry.setIndex(ix)};
   const ray=new T.Raycaster();ground=(x,y)=>{ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},cam);const h=ray.intersectObject(floor)[0];return h?[h.point.x,h.point.z]:null};
   origin=()=>{const q=new T.Vector3(g.gp[0],g.ph=='throw'?HAND:.05,g.gp[1]).project(cam);return[(q.x+1)/2*innerWidth,(1-q.y)/2*innerHeight]};
+  window.__gdOrigin=()=>origin();
   heading=(x,y)=>{ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},cam);const d=ray.ray.direction,c=cam.position,t=d.y<-.012?-c.y/d.y:c.y/.012;return Math.atan2(c.x+d.x*t-g.gp[0],-(c.z+d.z*t-g.gp[1]))};
   const size=()=>{ren.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?62:50;cam.updateProjectionMatrix()};size();addEventListener('resize',size);
 
-  const at=v(),want=v(),look=v();let last=clock(),prev='',knocked=false;
+  const at=v(),want=v(),look=v(),fps={t:0,n:0};let last=clock(),prev='',knocked=false;
   function go(k,to,dt,face,sp,ps,rate=10,jump=30){
     const d=dist(k.p,to);if(d>jump)k.p=to.slice();const m=Math.min(dist(k.p,to),sp*dt),q=dist(k.p,to);if(q>.001)k.p=[k.p[0]+(to[0]-k.p[0])/q*m,k.p[1]+(to[1]-k.p[1])/q*m];
     const mv=dist(k.p,to)>.12,y=mv?Math.atan2(to[0]-k.p[0],-(to[1]-k.p[1])):face;k.y+=Math.atan2(Math.sin(y-k.y),Math.cos(y-k.y))*Math.min(1,dt*(mv?12:rate));
     k.gait+=dt*Math.min(sp,7)*2.05;k.cur=blend(k.cur,mv?stride(k.gait):ps,1-Math.exp(-dt*(mv?14:rate)));
     k.hold.position.set(k.p[0],0,k.p[1]);k.hold.rotation.y=Math.PI-k.y;k.apply()}
   function frame(){
-    requestAnimationFrame(frame);const now=clock(),dt=Math.min(.05,now-last);last=now;
+    requestAnimationFrame(frame);const now=clock(),raw=now-last,dt=Math.min(.05,raw);last=now;
+    if(raw<.5){fps.t+=raw;fps.n++;if(fps.t>2){const f=fps.n/fps.t;fps.t=fps.n=0;if(f<45&&PR>.85){PR=Math.max(.85,PR-.2);ren.setPixelRatio(PR);size();dots.material.size=15*PR}}}
     const home=!g,s=g||{n:[2,2],team:0,bi:0,gp:[0,0],ph:'home',k:'khutti',f:[]},bt=s.team,ft=1-bt,nf=s.n[ft],flying=run&&(s.ph=='fly'||s.ph=='out'),thr=s.ph=='throw'||(flying&&s.shot.k=='throw'),gp=s.gp,over=s.ph=='over';
     let gx=gp[0],gy=.03,gz=gp[1],spin=0,kI=0;
     if(home){view='home';if(!calm)yaw=Math.sin(now*.12)*.5}
