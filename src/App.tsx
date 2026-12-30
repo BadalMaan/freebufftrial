@@ -132,7 +132,10 @@ const HIDE_SEEK: Game = { id: 'house-hide-seek', title: 'House Hide & Seek', img
 const BRAIN_GAMES: Game = { id: 'brain-games', title: 'Brain Games', img: '/images/games/brain-games.jpg?v=3', src: '/brain-games.html', tag: 'Fun' }
 const PENALTY: Game = { id: 'penalty', title: 'Penalty Shootout', img: '/images/games/penalty.jpg?v=2', src: '/penalty.html', tag: 'Fun' }
 const LASER_CAGE: Game = { id: 'laser-cage', title: 'Laser Cage', img: '/images/games/laser-cage.jpg', src: '/laser-cage.html', tag: 'Fun' }
-const FUN_GAMES: Game[] = [SUPERHERO, PENALTY, BRAIN_GAMES, LASER_CAGE, GULLI_DANDA, IMPOSTER, SNIPER_ISLAND, ARROW_BATTLE, CAR_RACE, HILL_RACE, GUESS_GAMES, HIDE_SEEK, SKY_BRIDGE, HIDE_SHOOT, LUDO]
+const RACE_GAMES: Game = { id: 'race-games', title: 'Race Games', img: '/images/games/race-games.jpg', src: '/race-games.html', tag: 'Fun' }
+const SHOOTING_GAMES: Game = { id: 'shooting-games', title: 'Shooting Games', img: '/images/games/shooting-games.jpg', src: '/shooting-games.html', tag: 'Fun' }
+const HIDE_GAMES: Game = { id: 'hide-games', title: 'Hide and Seek Games', img: '/images/games/hide-games.jpg', src: '/hide-games.html', tag: 'Fun' }
+const FUN_GAMES: Game[] = [SUPERHERO, PENALTY, BRAIN_GAMES, RACE_GAMES, SHOOTING_GAMES, HIDE_GAMES, GULLI_DANDA, IMPOSTER, GUESS_GAMES, SKY_BRIDGE, LUDO]
 
 const SKILLS: Skill[] = [
   {

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Shooting Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&display=swap" rel="stylesheet" />
+<link rel="prefetch" href="/laser-cage.html" />
+<link rel="prefetch" href="/sniper-island.html" />
+<link rel="prefetch" href="/arrow-battle.html" />
+<style>
+  :root{
+    --cream:#f6ecd7;--cream-light:#fffaf0;--cream-deep:#efe0c4;
+    --ink:#33261a;--ink-soft:#6f5b44;--line:#e8d9bd;
+    --orange:#e8813a;--orange-deep:#cf6a24;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scrollbar-width:none}
+  html::-webkit-scrollbar{width:0;height:0}
+  html{min-height:100%}
+  body{min-height:100vh;color:var(--ink);overflow-x:hidden;-webkit-tap-highlight-color:transparent;
+    background:radial-gradient(130% 110% at 0% 0%,#fffaf0 0%,var(--cream) 52%,#eddfc1 100%);
+    font-family:'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  img{display:block;max-width:100%}
+  .wrap{width:100%;max-width:1040px;margin:0 auto;padding:clamp(34px,5vw,56px) clamp(14px,2.4vw,24px) 40px}
+  .head{display:flex;flex-direction:column;gap:6px;margin-bottom:clamp(16px,2.4vw,24px)}
+  .head small{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+  .head h1{font-size:clamp(1.7rem,3.2vw,2.3rem);font-weight:800;letter-spacing:-.01em;line-height:1.1}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.3vw,20px);align-content:start}
+  .show{display:flex;flex-direction:column;gap:10px;min-width:0;padding:9px 9px 3px;
+    border-radius:22px;background:var(--cream-light);border:1px solid var(--line);
+    box-shadow:0 18px 34px -30px rgba(72,52,30,.5);color:inherit;text-decoration:none;
+    opacity:0;transform:translateY(30px);
+    transition:opacity .5s ease,transform .55s cubic-bezier(.2,.7,.2,1),box-shadow .22s ease,border-color .22s ease;
+    animation:in .55s cubic-bezier(.2,.7,.2,1) forwards}
+  .show:nth-child(2){animation-delay:.08s}
+  .show:nth-child(3){animation-delay:.16s}
+  .show:hover{transform:translateY(-4px);border-color:#dcc8a4;box-shadow:0 26px 44px -28px rgba(72,52,30,.55)}
+  .show:active{transform:scale(.98)}
+  .media{position:relative;display:block;width:100%;aspect-ratio:16/10;border-radius:16px;overflow:hidden;
+    background:var(--cream-deep);box-shadow:0 14px 26px -22px rgba(51,38,26,.8)}
+  .media img{width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+  .show:hover .media img{transform:scale(1.05)}
+  .shade{position:absolute;inset:0;background:radial-gradient(80% 80% at 50% 60%,rgba(24,16,8,.34),rgba(24,16,8,0) 70%);
+    opacity:0;transition:opacity .35s ease}
+  .show:hover .shade{opacity:1}
+  .disc{position:absolute;left:50%;top:50%;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;
+    color:#fffdf6;background:linear-gradient(145deg,#f29a4a,var(--orange-deep));
+    box-shadow:0 16px 28px -14px rgba(120,55,10,.8),inset 0 1px 0 rgba(255,255,255,.4);
+    opacity:0;transform:translate(-50%,-50%) scale(.78);transition:opacity .3s ease,transform .4s cubic-bezier(.2,.7,.2,1)}
+  .show:hover .disc{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  .copy{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;padding:0 6px 10px}
+  .tag{padding:4px 10px;border-radius:999px;background:rgba(255,250,240,.85);border:1px solid var(--line);
+    font-size:.6rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+  .copy h2{margin:0;font-size:1rem;line-height:1.22;letter-spacing:-.01em;font-weight:800}
+  .play{display:inline-flex;align-items:center;gap:7px;margin-top:2px;padding:8px 16px;border-radius:999px;color:#fffdf6;
+    font-weight:800;font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;
+    background:linear-gradient(145deg,#f29a4a,var(--orange-deep));box-shadow:0 12px 22px -16px rgba(207,106,36,1);
+    transition:transform .2s ease,box-shadow .2s ease}
+  .play svg{width:11px;height:11px;fill:currentColor}
+  .show:hover .play{transform:translateY(-2px);box-shadow:0 26px 40px -22px rgba(207,106,36,1)}
+  @keyframes in{to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.show{animation:none;opacity:1;transform:none;transition:none}}
+  @media (max-width:1080px){
+    .wrap{max-width:760px}
+    .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @media (max-width:720px){
+    .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .media{border-radius:14px}
+  }
+  @media (max-width:380px){
+    .grid{grid-template-columns:1fr;max-width:320px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <small>Fun</small>
+    <h1>Shooting Games</h1>
+  </div>
+  <div class="grid">
+    <a class="show" href="/laser-cage.html" aria-label="Play Laser Cage">
+      <span class="media">
+        <img src="/images/games/laser-cage.jpg" alt="Laser Cage" decoding="async" />
+        <span class="shade"></span>
+        <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+      </span>
+      <span class="copy">
+        <span class="tag">Shooting</span>
+        <h2>Laser Cage</h2>
+        <span class="play">Play <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+      </span>
+    </a>
+    <a class="show" href="/sniper-island.html" aria-label="Play Sniper Island">
+      <span class="media">
+        <img src="/images/games/sniper-island.jpg" alt="Sniper Island" decoding="async" />
+        <span class="shade"></span>
+        <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+      </span>
+      <span class="copy">
+        <span class="tag">Shooting</span>
+        <h2>Sniper Island</h2>
+        <span class="play">Play <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+      </span>
+    </a>
+    <a class="show" href="/arrow-battle.html" aria-label="Play Arrow Battle">
+      <span class="media">
+        <img src="/images/games/arrow-battle.jpg" alt="Arrow Battle" decoding="async" />
+        <span class="shade"></span>
+        <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+      </span>
+      <span class="copy">
+        <span class="tag">Shooting</span>
+        <h2>Arrow Battle</h2>
+        <span class="play">Play <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+      </span>
+    </a>
+  </div>
+</div>
+</body>
+</html>
