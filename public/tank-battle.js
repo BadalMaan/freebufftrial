@@ -364,7 +364,7 @@
   }
 
   /* ── camera: your tank and the field ahead while aiming, the shell while it flies ── */
-  function viewScale() { return Math.max(Math.min(innerWidth / 1050, innerHeight / 640), innerHeight / 1050); }
+  function viewScale() { return Math.max(Math.min(innerWidth / 1400, innerHeight / 850), innerHeight / 1350); }
   function updateCam(dt) {
     const p = me(); let tx = S.cam.x, ty = S.cam.y, s = viewScale(), k = 3;
     if (S.phase === 'aim' && p) {
@@ -502,16 +502,17 @@
   }
   function drawAim() {
     const p = me(); if (S.phase !== 'aim' || !p || !S.aim) return;
-    const m = muzzle(p), L = 60 + p.pull * 240, c = Math.cos(p.aim), sn = Math.sin(p.aim);
-    const x0 = m.x + c * 14, y0 = m.y + sn * 14, x1 = x0 + c * L, y1 = y0 + sn * L;
-    ctx.save(); ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(20,15,10,.3)'; ctx.lineWidth = 9; ctx.setLineDash([16, 12]); ctx.lineDashOffset = -S.t * 40;
-    ctx.beginPath(); ctx.moveTo(x0, y0 + 2); ctx.lineTo(x1, y1 + 2); ctx.stroke();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 5.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
-    ctx.translate(x1, y1); ctx.rotate(p.aim);
-    ctx.fillStyle = 'rgba(20,15,10,.3)'; ctx.beginPath(); ctx.moveTo(18, 2); ctx.lineTo(-9, -12); ctx.lineTo(-9, 16); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-9, -14); ctx.lineTo(-9, 14); ctx.closePath(); ctx.fill();
-    ctx.restore();
+    // the first part of the real curved path, as clear dots that shrink and fade
+    const m = muzzle(p), v = lerp(VMIN, VMAX, p.pull); let x = m.x, y = m.y, vx = Math.cos(p.aim) * v, vy = Math.sin(p.aim) * v, acc = 0;
+    const n = Math.round(12 + p.pull * 18), GAP = 30; let drawn = 0;
+    for (let i = 0; i < 900 && drawn < n; i++) {
+      const h = 1 / 240, nx = x + vx * h, ny = y + (vy + G * h) * h; vy += G * h; acc += Math.hypot(nx - x, ny - y); x = nx; y = ny;
+      if (solid(x, y)) break;
+      if (acc >= GAP) { acc = 0; drawn++; const k = drawn / n, r = 7.5 - k * 3.5;
+        ctx.globalAlpha = 1 - k * 0.65;
+        ctx.fillStyle = 'rgba(30,20,10,.45)'; ctx.beginPath(); ctx.arc(x, y + 1.5, r + 2.2, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+    }
   }
   function drawBox(b) {
     const sc = b.pop ? 1 + b.pop * 2.5 : 1, al = b.pop ? Math.max(0, 1 - b.pop * 3) : 1;
