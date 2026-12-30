@@ -565,8 +565,7 @@ function drawNote(cur) {
   // the currency's name, its code and the value
   const tx = W * .5;
   x.fillStyle = ink; fs = H * .17; x.font = `700 ${fs}px Georgia, "Times New Roman", serif`; while (x.measureText(name.toUpperCase()).width > W * .3 && fs > 30) { fs *= .93; x.font = `700 ${fs}px Georgia, "Times New Roman", serif`; }
-  x.fillText(name.toUpperCase(), tx, H * .43);
-  x.fillStyle = mid; x.font = `700 ${H * .085}px Georgia, serif`; x.fillText(iso.split('').join(' '), tx, H * .6);
+  x.fillText(name.toUpperCase(), tx, H * .48);
   const v = val.toLocaleString('en-US'); x.fillStyle = ink;
   const corner = (X, Y, al, size) => { x.textAlign = al; x.font = `800 ${size}px Georgia, serif`; x.fillText(v, X, Y); };
   corner(W - m - 52 * k, m + 92 * k, 'right', H * .13); corner(m + 52 * k, H - m - 82 * k, 'left', H * .13);
