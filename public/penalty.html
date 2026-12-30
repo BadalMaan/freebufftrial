@@ -298,7 +298,7 @@ function makePlayer(kit, idle) {
   if (idle) { P.mixer = new THREE.AnimationMixer(model); P.mixer.clipAction(CLIP).play(); }
   // the shirt number on the back
   P.num = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
-  P.num.position.set(0, 1.27, -0.2); P.num.rotation.y = Math.PI; model.add(P.num); model.updateMatrixWorld(true); b.Spine2.attach(P.num);
+  P.num.position.set(0, 1.27, -0.2); P.num.rotation.y = Math.PI; model.add(P.num); model.updateMatrixWorld(true); b.Spine2.attach(P.num); P.num.visible = false;
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1), shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.set(0.1, 0.015, 0); holder.add(sh); P.shadow = sh;
   holder.visible = false; scene.add(holder);
   return P;
@@ -348,7 +348,7 @@ const JUMP = { spine: [0, 1, 0.08], thighL: [0.12, -1, 0.3], shinL: [0.05, -1, -
 const KEY = 'gp-penalty';
 const setup = Object.assign({ n: 1, names: [[], []] }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(setup)); } catch (e) { /* fine */ } };
-const G = { phase: 'setup', teams: [[], []], score: [0, 0], kick: 0, next: [[0, 0], [0, 0]], shooter: null, keeper: null, kd: 0, sd: 0, t: 0 };
+const G = { phase: 'setup', teams: [[], []], score: [0, 0], kick: 0, next: [[0, 0], [0, 0]], shooter: null, keeper: null, kd: 0, sd: 0, t: 0, sm: 1, push: 0, shake: 0 };
 const WIN = 5;
 
 function renderSetup() {
@@ -404,11 +404,12 @@ function nextKick() {
   sh.holder.visible = kp.holder.visible = true;
   sh.num.material.map = NUMT[s].sh[G.shooter.i]; sh.num.material.needsUpdate = true;
   kp.num.material.map = NUMT[k].kp; kp.num.material.needsUpdate = true;
-  sh.holder.position.set(SHX(), 0, 1.45); sh.holder.rotation.set(0, Math.PI - 0.5, 0); pose(sh, STAND); ground(sh);
+  sh.holder.position.copy(START()); sh.holder.rotation.set(0, faceStart(), 0); pose(sh, STAND); ground(sh);
   kp.holder.position.set(0, 0, GZ + 0.45); kp.holder.rotation.set(0, 0, 0); kp.rig.rotation.set(0, 0, 0); kp.rig.position.set(0, 0, 0);
   kp.mixer.setTime(Math.random() * 2);
   ball.position.set(0, BR, 0); ball.rotation.set(0, 0, 0); ballV = null;
   net.position.set(0, 0, 0);
+  G.sm = 1; G.push = 0; G.shake = 0; camAt(0, 0);
   G.phase = 'keep'; G.t = 0; glow(G.keeper, 'keep'); announce(G.keeper, 'Defend');
 }
 // the popup shows whose turn it is, goes away, then the three choices come up
@@ -437,45 +438,57 @@ document.querySelectorAll('#pick button').forEach((b) => b.addEventListener('cli
   }
 }));
 
-/* the kick: a calm run up, the strike, the keeper dives, goal or save */
+/* the kick: a full run up, plant, strike; the keeper sets, dives, catches it or the net bulges */
 let ballV = null, saved = false, resultShown = false;
 const SHX = () => (innerWidth < innerHeight ? -0.7 : -1.15);   // on a tall phone the shooter stands nearer the middle
+const START = () => _s0.set(SHX() * 1.45, 0, 3.2), HIT = new THREE.Vector3(-0.32, 0, 0.5), _s0 = new THREE.Vector3();
+const faceStart = () => { const s0 = START(); return Math.atan2(HIT.x - s0.x, HIT.z - s0.z); };
 const target = () => new THREE.Vector3(G.sd * 2.75, G.sd ? 0.95 : 1.55, GZ - 0.1);
-const T_RUN = 1.3, T_HIT = 1.6, FLY = 0.8, T_DIVE = 1.64, DIVE_D = 0.6, T_NEXT = 4.4, STEP = 8.6;
-const ease = (k) => k * k * (3 - 2 * k);
+const T_RUN = 1.5, T_HIT = 1.75, FLY = 0.8, T_DIVE = 1.8, DIVE_D = 0.55, T_NEXT = 5.2, STEP = 12.5;
+const ease = (k) => k * k * (3 - 2 * k), clamp01 = (k) => Math.min(1, Math.max(0, k));
 function say(text, col) { const s = $('say'); s.textContent = text; s.style.color = col; s.classList.add('show'); setTimeout(() => s.classList.remove('show'), 1500); }
-function kickFrame(dt) {
-  const t = (G.t += dt), sh = PL[G.shooter.t].sh, kp = PL[G.keeper.t].kp;
-  // the shooter: a few steady steps, plant, swing, strike
-  const start = _t.set(SHX(), 0, 1.45), hit = new THREE.Vector3(-0.32, 0, 0.5);
+const _h = new THREE.Vector3(), _h2 = new THREE.Vector3();
+function hands(kp) { kp.b.LeftHand.getWorldPosition(_h); kp.b.RightHand.getWorldPosition(_h2); return _h.add(_h2).multiplyScalar(0.5).add(_h2.set(0, 0, 0.12)); }
+function kickFrame(raw) {
+  // a moment of slow motion as the ball reaches the goal
+  let slow = 1;
+  if (ballV && !resultShown && (G.t - ballV.t0) / FLY > 0.45) slow = 0.38;
+  G.sm += (slow - G.sm) * Math.min(1, raw * 10);
+  const dt = raw * G.sm, t = (G.t += dt), sh = PL[G.shooter.t].sh, kp = PL[G.keeper.t].kp;
+  // the shooter: a real run, faster and faster, the last long stride, plant, swing, strike
+  const start = START(), f0 = faceStart(), fEnd = Math.PI - 0.25;
   if (t < T_RUN) {
-    const k = t / T_RUN;
-    sh.holder.position.lerpVectors(start, hit, ease(k)); sh.holder.rotation.y = Math.PI - 0.5 + 0.25 * k;
-    const speed = Math.sin(Math.PI * Math.min(1, k * 1.15));
-    pose(sh, mix(STAND, runPose(t * STEP, 0.12 + 0.08 * speed), Math.min(1, t / 0.35) * (0.35 + 0.65 * speed)));
+    const k = t / T_RUN, along = 0.35 * k * k + 0.65 * ease(k);
+    sh.holder.position.lerpVectors(start, HIT, along);
+    sh.holder.rotation.y = f0 + (fEnd - f0) * ease(clamp01((k - 0.6) / 0.4));
+    const ph = t * STEP * (0.8 + 0.3 * k), w = clamp01(t / 0.22);
+    pose(sh, mix(STAND, runPose(ph, 0.22 + 0.1 * Math.sin(Math.PI * k)), w));
+    ground(sh, 0.05 * w * Math.abs(Math.sin(ph)));
   } else if (t < T_HIT - 0.1) {
     const k = (t - T_RUN) / (T_HIT - 0.1 - T_RUN);
-    pose(sh, mix(mix(STAND, runPose(T_RUN * STEP), 0.4), BACKSWING, ease(k)));
+    sh.holder.rotation.y = fEnd;
+    pose(sh, mix(runPose(T_RUN * STEP * 1.1, 0.25), BACKSWING, ease(k))); ground(sh);
   } else if (t < T_HIT + 0.08) {
     const k = (t - (T_HIT - 0.1)) / 0.18;
     pose(sh, mix(BACKSWING, STRIKE, ease(k)));
-    sh.holder.position.lerpVectors(hit, _c.set(-0.26, 0, 0.36), ease(k));
+    sh.holder.position.lerpVectors(HIT, _c.set(-0.26, 0, 0.36), ease(k)); ground(sh);
   } else {
-    const k = Math.min(1, Math.max(0, (t - T_HIT - 0.5) / 0.8));
-    pose(sh, mix(STRIKE, STAND, ease(k)));
+    const k = clamp01((t - T_HIT - 0.6) / 0.8);
+    pose(sh, mix(STRIKE, STAND, ease(k))); ground(sh);
   }
-  ground(sh);
   // the ball leaves the foot
   if (t >= T_HIT && !ballV) {
     sfx.kick(); saved = G.kd === G.sd; resultShown = false;
-    const T = target();
-    if (saved) T.z = kp.holder.position.z + 0.35;
-    ballV = { from: ball.position.clone(), to: T, t0: t };
+    ballV = { from: ball.position.clone(), to: target(), aim: new THREE.Vector3(), t0: t };
   }
-  // the keeper: ready on his toes, then the dive (or a jump straight up)
+  // the keeper: sets on his toes as the shooter arrives, then dives (or jumps straight up)
   kp.mixer.update(dt);
-  if (t >= T_DIVE) {
-    const dk = Math.min(1, (t - T_DIVE) / DIVE_D), e = 1 - Math.pow(1 - dk, 2.2), land = ease(Math.min(1, Math.max(0, (t - T_DIVE - DIVE_D) / 0.45)));
+  if (t < T_DIVE) {
+    const w = clamp01((t - (T_HIT - 0.45)) / 0.3);
+    kp.holder.position.x *= 0.9;
+    if (w > 0) { pose(kp, READY, w * 0.85); kp.rig.position.y = -0.05 * w; }
+  } else {
+    const dk = Math.min(1, (t - T_DIVE) / DIVE_D), e = 1 - Math.pow(1 - dk, 2.2), land = ease(clamp01((t - T_DIVE - DIVE_D) / 0.45));
     if (G.kd) {
       kp.holder.position.x = G.kd * (1.75 * e + 0.25 * land);
       kp.rig.rotation.z = -G.kd * (1.15 * e + 0.33 * land);
@@ -483,30 +496,39 @@ function kickFrame(dt) {
       pose(kp, DIVE, Math.min(1, dk * 2.5));
     } else {
       kp.rig.position.y = Math.sin(e * Math.PI) * 0.6;
-      pose(kp, JUMP, Math.min(1, dk * 2.5) * (1 - land));
+      pose(kp, JUMP, Math.min(1, dk * 2.5) * (1 - 0.6 * land));
     }
   }
-  // the ball's flight
+  kp.model.updateMatrixWorld(true);
+  // the ball's flight: when the keeper guessed right it flies into his gloves and stays there
   if (ballV) {
     const bt = (t - ballV.t0) / FLY;
     if (bt <= 1) {
       const k = 1 - Math.pow(1 - bt, 1.25);
-      ball.position.lerpVectors(ballV.from, ballV.to, k); ball.position.y += Math.sin(k * Math.PI) * 0.4;
+      ballV.aim.copy(ballV.to); if (saved) ballV.aim.lerp(hands(kp), ease(clamp01(bt * 1.3)));
+      ball.position.lerpVectors(ballV.from, ballV.aim, k); ball.position.y += Math.sin(k * Math.PI) * 0.4;
       ball.rotation.x -= dt * 22; ball.rotation.z += dt * 5 * G.sd;
+      G.push = 0.13 * ease(bt);
     } else {
       if (!resultShown) {
         resultShown = true;
-        if (saved) { sfx.save(); ballV.v = new THREE.Vector3(-G.sd * 1.4 + (Math.random() - 0.5), 3, 5.5); say('SAVED!', TEAM[G.keeper.t].c); }
-        else { sfx.goal(); ballV.v = new THREE.Vector3(G.sd * 0.4, -0.5, -6); G.score[G.shooter.t]++; const el = $(G.shooter.t ? 'sR' : 'sB'); el.textContent = G.score[G.shooter.t]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); say('GOAL!', TEAM[G.shooter.t].c); }
+        if (saved) { sfx.save(); say('SAVED!', TEAM[G.keeper.t].c); G.shake = 0.12; }
+        else { sfx.goal(); ballV.v = new THREE.Vector3(G.sd * 0.4, -0.5, -6); G.score[G.shooter.t]++; const el = $(G.shooter.t ? 'sR' : 'sB'); el.textContent = G.score[G.shooter.t]; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); say('GOAL!', TEAM[G.shooter.t].c); G.shake = 0.3; }
       }
-      const v = ballV.v; v.y -= 13 * dt;
-      ball.position.addScaledVector(v, dt);
-      if (!saved && ball.position.z < GZ - ND * (1 - ball.position.y / GH) + 0.25) { ball.position.z = GZ - ND * (1 - Math.max(0, ball.position.y) / GH) + 0.25; v.z *= -0.15; v.x *= 0.5; net.position.z = -0.25; }
-      if (ball.position.y < BR) { ball.position.y = BR; v.y *= -0.45; v.x *= 0.8; v.z *= 0.8; }
-      ball.rotation.x += v.z * dt * 4;
+      if (saved) ball.position.copy(hands(kp));
+      else {
+        const v = ballV.v; v.y -= 13 * dt;
+        ball.position.addScaledVector(v, dt);
+        if (ball.position.z < GZ - ND * (1 - ball.position.y / GH) + 0.25) { ball.position.z = GZ - ND * (1 - Math.max(0, ball.position.y) / GH) + 0.25; v.z *= -0.15; v.x *= 0.5; net.position.z = -0.45; }
+        if (ball.position.y < BR) { ball.position.y = BR; v.y *= -0.45; v.x *= 0.8; v.z *= 0.8; }
+        ball.rotation.x += v.z * dt * 4;
+      }
+      G.push *= 1 - Math.min(1, raw * 0.8);
     }
   }
   net.position.z *= 0.9;
+  G.shake *= 1 - Math.min(1, raw * 5);
+  camAt(G.push, G.shake);
   if (t > T_NEXT) {
     if (G.score[0] >= WIN || G.score[1] >= WIN) return gameOver(G.score[0] >= WIN ? 0 : 1);
     G.kick++; nextKick();
@@ -541,19 +563,27 @@ const sfx = {
   whistle: () => { tone(2600, 2500, 0.18, 'sine', 0.08); tone(2600, 2400, 0.45, 'sine', 0.08, 0.22); },
   kick: () => { tone(160, 60, 0.12, 'sine', 0.35); noise(0.06, 0.25, 1800); },
   goal: () => { noise(2.2, 0.32, 900); noise(2.2, 0.18, 2200, 0.1); [523, 659, 784].forEach((f, i) => tone(f, f, 0.25, 'triangle', 0.07, i * 0.09)); },
-  save: () => { tone(130, 60, 0.18, 'sine', 0.3); noise(1.2, 0.18, 700, 0.05); },
+  save: () => { tone(110, 50, 0.16, 'sine', 0.35); noise(0.08, 0.3, 400); noise(1.6, 0.22, 520, 0.1); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.3, 'triangle', 0.1, i * 0.1)),
 };
 
 /* ── camera: behind the shooter, the goal in the middle ── */
+const CB = { p: new THREE.Vector3(), l: new THREE.Vector3() }, _cp = new THREE.Vector3();
+// push: how far it moves in toward the goal while the ball flies; shake: a little jolt on a goal
+function camAt(push, shake) {
+  camera.position.lerpVectors(CB.p, CB.l, push);
+  if (shake > 0.003) camera.position.add(_cp.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
+  camera.lookAt(CB.l);
+}
 function fit() {
   const asp = innerWidth / innerHeight; camera.aspect = asp;
   // the whole goal always fits across the screen
   const halfH = Math.atan(Math.tan(THREE.MathUtils.degToRad(asp < 1 ? 20 : 18)) / asp);
   camera.fov = Math.max(28, THREE.MathUtils.radToDeg(halfH) * 2);
   // a tall phone screen comes closer, so the goal stays big
-  if (asp < 1) { camera.position.set(0.3, 1.7, 6.2); camera.lookAt(0, 0.8, GZ); }
-  else { camera.position.set(0.4, 1.65, 7.4); camera.lookAt(0, 0.55, GZ); }
+  if (asp < 1) { CB.p.set(0.3, 1.9, 7.0); CB.l.set(0, 0.8, GZ); }
+  else { CB.p.set(0.4, 1.95, 9.3); CB.l.set(0, 0.6, GZ); }
+  if (G.phase !== 'poster') camAt(G.push || 0, 0);
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 }
@@ -600,7 +630,7 @@ function poster() {
   camera.fov = 31; camera.position.set(0.45, 1.0, 4.3); camera.lookAt(0.8, 1.45, GZ); camera.updateProjectionMatrix();
   renderer.toneMappingExposure = 1.15;
 }
-window.__pen = { G, setup, newGame, cam: camera, get PL() { return PL; }, step: (dt) => { if (G.phase === 'kick') kickFrame(dt); } };
+window.__pen = { G, setup, newGame, cam: camera, get PL() { return PL; }, step: (dt) => kickFrame(dt) };
 </script>
 <!-- Player model: "Goalkeeper Stylized - Rig and Animation" by dpducphong (Sketchfab), CC BY 4.0, recoloured. See /models/licenses/footballer.txt -->
 <script src="/fullscreen.js"></script>
