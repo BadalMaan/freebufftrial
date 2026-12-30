@@ -26,7 +26,7 @@
   .cnt { min-width: 34px; height: 30px; padding: 3px 8px 0; border-radius: 15px; font-size: 21px; font-weight: 800; line-height: 27px; color: #fff; text-align: center; background: var(--c); box-shadow: 0 0 0 3px #fff, 0 6px 12px -6px rgba(0,0,0,.5); margin-bottom: -7px; position: relative; z-index: 1; }
   .cnt.bump { animation: bump .45s cubic-bezier(.3,1.8,.5,1); }
   @keyframes bump { 40% { transform: scale(1.45); } }
-  .av { width: clamp(46px, 11vw, 62px); height: clamp(46px, 11vw, 62px); border-radius: 50%; display: grid; place-items: center; font-size: clamp(26px, 6.4vw, 36px); background: #fff; box-shadow: 0 0 0 4px var(--c), 0 10px 18px -10px rgba(0,0,0,.55); }
+  .av { width: clamp(46px, 11vw, 62px); height: clamp(46px, 11vw, 62px); border-radius: 50%; display: grid; place-items: center; padding-top: 4px; font-size: clamp(24px, 6vw, 34px); font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.2); background: radial-gradient(circle at 35% 28%, rgba(255,255,255,.5), rgba(255,255,255,0) 42%), var(--c); border: 3px solid #fff; box-shadow: 0 0 0 4px var(--c), 0 10px 18px -10px rgba(0,0,0,.55); }
   .pl.now .av { box-shadow: 0 0 0 4px var(--c), 0 0 0 9px rgba(255,255,255,.85), 0 0 22px 8px var(--c); animation: glow 1.4s ease-in-out infinite; }
   @keyframes glow { 50% { box-shadow: 0 0 0 4px var(--c), 0 0 0 9px rgba(255,255,255,.6), 0 0 10px 3px var(--c); } }
   .pl b { margin-top: 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(12px, 3.2vw, 15px); font-weight: 800; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
@@ -46,7 +46,7 @@
   .seg.size button { font-size: 18px; }
   .names { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 4px 0 18px; }
   .nm { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px var(--c), 0 4px 0 rgba(0,0,0,.06); }
-  .nm span { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: color-mix(in srgb, var(--c) 18%, #fff); }
+  .nm span { flex: none; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), rgba(255,255,255,0) 45%), var(--c); box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
   .nm input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: 800 17px "Baloo 2", sans-serif; color: #2b2238; }
   .go { font-size: 28px; font-weight: 800; color: #fff; padding: 11px 60px 7px; border-radius: 24px; background: linear-gradient(180deg, #ffb21f, #f06e0a); box-shadow: 0 6px 0 #a64905, 0 16px 26px -12px rgba(224,112,10,.8); }
   .go:active { transform: translateY(4px); box-shadow: 0 2px 0 #a64905; }
@@ -56,6 +56,7 @@
   .rk { display: flex; align-items: center; gap: 10px; padding: 6px 14px 4px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 3px var(--c); font-size: 20px; font-weight: 800; }
   .rk .em { font-size: 26px; } .rk .n { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rk .s { min-width: 40px; padding: 2px 10px 0; border-radius: 12px; color: #fff; background: var(--c); }
   .rk.top { background: #fff8db; }
+  .rk .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; padding-top: 3px; color: #fff; font-size: 17px; background: var(--c); }
   @media (max-width: 420px) { .names { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -96,8 +97,8 @@
   const $ = (id) => document.getElementById(id);
   const POSTER = new URLSearchParams(location.search).has('poster');
   const PLAYERS = [
-    { c: '#ff4d5e', em: '🦁', def: 'Lion' }, { c: '#3a7bff', em: '🐼', def: 'Panda' }, { c: '#1fb35a', em: '🐸', def: 'Frog' },
-    { c: '#ff9419', em: '🦊', def: 'Fox' }, { c: '#9a5cf0', em: '🐨', def: 'Koala' }, { c: '#ff5fae', em: '🐰', def: 'Bunny' },
+    { c: '#ff4d5e', def: 'Red' }, { c: '#3a7bff', def: 'Blue' }, { c: '#1fb35a', def: 'Green' },
+    { c: '#ff9419', def: 'Orange' }, { c: '#9a5cf0', def: 'Purple' }, { c: '#ff5fae', def: 'Pink' },
   ];
   const SIZES = [['Small', 4], ['Medium', 6], ['Big', 8]];
   const setup = Object.assign({ n: 2, size: 6, names: [] }, (() => { try { return JSON.parse(localStorage.getItem('gp-dots-setup')) || {}; } catch (e) { return {}; } })());
@@ -111,7 +112,7 @@
     const box = $('names'); box.innerHTML = '';
     for (let i = 0; i < setup.n; i++) {
       const P = PLAYERS[i], r = document.createElement('label'); r.className = 'nm'; r.style.setProperty('--c', P.c);
-      r.innerHTML = `<span>${P.em}</span><input maxlength="10">`;
+      r.innerHTML = '<span></span><input maxlength="10">';
       const inp = r.querySelector('input'); inp.placeholder = P.def; inp.value = setup.names[i] || '';
       inp.oninput = () => { setup.names[i] = inp.value; save(); };
       box.appendChild(r);
@@ -178,7 +179,7 @@
   function startGame() {
     ac();
     G.N = setup.size; G.turn = 0; G.anims = []; G.hover = null; G.last = null;
-    G.players = Array.from({ length: setup.n }, (_, i) => ({ ...PLAYERS[i], name: (setup.names[i] || '').trim() || PLAYERS[i].def, score: 0 }));
+    G.players = Array.from({ length: setup.n }, (_, i) => { const name = (setup.names[i] || '').trim() || PLAYERS[i].def; return { ...PLAYERS[i], name, em: [...name][0].toUpperCase(), score: 0 }; });
     G.h = Array.from({ length: G.N + 1 }, () => Array(G.N).fill(-1));
     G.v = Array.from({ length: G.N }, () => Array(G.N + 1).fill(-1));
     G.box = Array.from({ length: G.N }, () => Array(G.N).fill(-1));
@@ -250,7 +251,7 @@
       const w = G.box[r][c]; if (w < 0) continue; const a = now[r + ',' + c], k = a ? back(a.t / 0.45) : 1; if (k <= 0) continue;
       const P = G.players[w], cx = X(c) + s / 2, cy = Y(r) + s / 2, h = (s - 9) * k;
       ctx.globalAlpha = Math.min(1, k); ctx.fillStyle = P.c + '38'; rr(cx - h / 2, cy - h / 2, h, h, s * 0.14); ctx.fill();
-      ctx.font = `${Math.round(s * 0.5 * k)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(P.em, cx, cy + s * 0.03); ctx.globalAlpha = 1;
+      ctx.font = `800 ${Math.round(s * 0.5 * k)}px "Baloo 2", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = P.c; ctx.fillText(P.em, cx, cy + s * 0.06); ctx.globalAlpha = 1;
     }
     // faint guides where lines can go
     ctx.strokeStyle = 'rgba(80,60,100,.09)'; ctx.lineWidth = Math.max(2, s * 0.05); ctx.lineCap = 'round'; ctx.setLineDash([s * 0.08, s * 0.14]);
@@ -300,7 +301,7 @@
     $('wtitle').style.color = winners.length > 1 ? '#2b2238' : winners[0].c;
     const rk = $('rank'); rk.innerHTML = '';
     ranked.forEach((p, k) => { const d = document.createElement('div'); d.className = 'rk' + (p.score === top ? ' top' : ''); d.style.setProperty('--c', p.c);
-      d.innerHTML = `<span class="em">${p.score === top ? '👑' : k + 1}</span><span class="em">${p.em}</span><span class="n"></span><span class="s">${p.score}</span>`; d.querySelector('.n').textContent = p.name; rk.appendChild(d); });
+      d.innerHTML = `<span class="em">${p.score === top ? '👑' : k + 1}</span><span class="dot">${p.em}</span><span class="n"></span><span class="s">${p.score}</span>`; d.querySelector('.n').textContent = p.name; rk.appendChild(d); });
     $('over').hidden = false; confetti();
   }
   function confetti() {
