@@ -1045,6 +1045,7 @@ function streetFrame() {
 }
 const camF = new THREE.Vector3(), camLook = new THREE.Vector3();
 function roomCam(out, look, zoom = view.zoom, yaw = view.yaw) {
+  zoom = Math.max(0, zoom);   // below 0 the camera stays put and the lens zooms in
   const d = 2.1 + zoom * 3.9, ht = 2.15 + zoom * 2.85, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   // over the right shoulder, so the seeker's blaster stays in view
   const sh = .55 * (1 - zoom * .6), rx = -fz, rz = fx;
@@ -1058,9 +1059,12 @@ function placeCamera() {
     if (streetCamOverride) { camera.position.copy(streetCamOverride.pos); camera.lookAt(streetCamOverride.look); }
     else { camera.position.copy(streetCam.pos); camera.lookAt(streetCam.look); }
   } else {
-    camera.fov = camera.aspect < 1 ? 70 : 56;
+    // past the nearest spot the lens keeps zooming: up to about 3x closer
+    camera.fov = (camera.aspect < 1 ? 70 : 56) * (1 + Math.min(0, view.zoom) * .66);
     roomCam(camera.position, camLook); camera.lookAt(camLook);
     if (view.kick) camera.rotateX(view.kick);
+    // zoomed right in, the player steps out of the way so the whole room shows
+    if (actor) actor.root.visible = view.zoom > -.12;
     // the wall behind the camera steps aside so the room reads like a doll's house
     const room = rooms.get(view.house);
     if (room) { camF.set(-Math.sin(view.yaw), 0, -Math.cos(view.yaw)); room.walls.forEach(w => { w.grp.visible = w.n.dot(camF) < .45; }); }
@@ -1073,7 +1077,7 @@ function resize() {
   camera.aspect = w / Math.max(1, h); placeCamera(); dirty = true;
 }
 addEventListener('resize', resize);
-function setZoom(z) { view.zoomT = THREE.MathUtils.clamp(z, 0, 1); dirty = true; }
+function setZoom(z) { view.zoomT = THREE.MathUtils.clamp(z, -1, 1); dirty = true; }
 
 let drag = null; const pointers = new Map(); let pinch = null;
 canvas.addEventListener('pointerdown', e => {
@@ -1090,9 +1094,9 @@ canvas.addEventListener('pointermove', e => {
   const now = performance.now(), dx = e.clientX - drag.x, dy = e.clientY - drag.y, dt = Math.max(1, now - drag.t);
   drag.moved += Math.abs(dx) + Math.abs(dy);
   if (view.mode === 'room') {
-    const k = 3.2 / canvas.clientWidth;
+    const lens = 1 + Math.min(0, view.zoom) * .66, k = 3.2 / canvas.clientWidth * lens;   // zoomed in, looking around is finer
     view.yaw += dx * k; view.yawVel = view.yawVel * .4 + (dx * k / dt * 1000) * .6;
-    view.pitch = THREE.MathUtils.clamp(view.pitch - dy * .006, -1, 1.2);
+    view.pitch = THREE.MathUtils.clamp(view.pitch - dy * .006 * lens, -1, 1.2);
   } else if (view.maxPan > 0) {
     const k = (view.maxPan * 2.4) / canvas.clientWidth;
     view.panX = THREE.MathUtils.clamp(view.panX - dx * k, -view.maxPan, view.maxPan); view.panVel = -dx * k / dt * 1000 * .6;
