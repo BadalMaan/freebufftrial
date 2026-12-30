@@ -129,9 +129,10 @@ const WORD_HILL_RACE: Game = { id: 'word-hill-race', title: 'Word Hill Race', im
 const WORD_IMPOSTER: Game = { id: 'word-imposter', title: 'Word Imposter', img: '/images/games/imposter.jpg', src: '/imposter.html?pa', tag: 'Reading' }
 const MEMORY_TILES: Game = { id: 'memory-tiles', title: 'Memory Match', img: '/images/games/card-matching.jpg', src: '/memory-tiles.html', tag: 'Reading' }
 const HIDE_SEEK: Game = { id: 'house-hide-seek', title: 'House Hide & Seek', img: '/images/games/hide-seek.jpg', src: '/hide-seek.html', tag: 'Fun' }
+const WATER_SORT: Game = { id: 'water-sort', title: 'Water Sort', img: '/images/games/water-sort.jpg', src: '/water-sort.html', tag: 'Fun' }
 const PENALTY: Game = { id: 'penalty', title: 'Penalty Shootout', img: '/images/games/penalty.jpg', src: '/penalty.html', tag: 'Fun' }
 const LASER_CAGE: Game = { id: 'laser-cage', title: 'Laser Cage', img: '/images/games/laser-cage.jpg', src: '/laser-cage.html', tag: 'Fun' }
-const FUN_GAMES: Game[] = [SUPERHERO, PENALTY, LASER_CAGE, GULLI_DANDA, IMPOSTER, SNIPER_ISLAND, ARROW_BATTLE, CAR_RACE, HILL_RACE, GUESS_GAMES, HIDE_SEEK, SKY_BRIDGE, HIDE_SHOOT, LUDO]
+const FUN_GAMES: Game[] = [SUPERHERO, PENALTY, WATER_SORT, LASER_CAGE, GULLI_DANDA, IMPOSTER, SNIPER_ISLAND, ARROW_BATTLE, CAR_RACE, HILL_RACE, GUESS_GAMES, HIDE_SEEK, SKY_BRIDGE, HIDE_SHOOT, LUDO]
 
 const SKILLS: Skill[] = [
   {

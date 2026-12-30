@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#8fd3ff">
+<title>Water Sort</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; overflow: hidden; background: #bfe8ff; touch-action: none; font-family: "Baloo 2", system-ui, sans-serif; color: #17223a; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  button { font-family: inherit; border: 0; cursor: pointer; background: none; color: inherit; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* top: each player with his colours */
+  #hud { position: fixed; z-index: 5; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 12px; pointer-events: none; }
+  .pc { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px; background: rgba(255,255,255,.88); box-shadow: 0 8px 18px -10px rgba(20,60,40,.6); transition: transform .25s, box-shadow .25s; }
+  .pc i { width: 42px; height: 42px; flex: none; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 19px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); background: var(--c); box-shadow: 0 0 0 3px #fff; }
+  .pc .tx { display: flex; flex-direction: column; line-height: 1.05; }
+  .pc b { font-size: 16px; font-weight: 800; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drops { display: flex; gap: 5px; margin-top: 3px; }
+  .drop { position: relative; width: 16px; height: 20px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: var(--d); box-shadow: inset -3px -3px 0 rgba(0,0,0,.15), inset 2px 2px 0 rgba(255,255,255,.45); }
+  .drop.ok::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .pc.now { transform: scale(1.1); box-shadow: 0 0 0 4px var(--c), 0 0 26px 6px var(--c); animation: glow 1.1s ease-in-out infinite alternate; }
+  @keyframes glow { to { box-shadow: 0 0 0 4px var(--c), 0 0 38px 12px var(--c); } }
+
+  #solo { position: fixed; z-index: 5; top: max(10px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
+  #solo .lvl { padding: 6px 22px 3px; border-radius: 999px; background: rgba(255,255,255,.9); font-size: 24px; font-weight: 800; box-shadow: 0 8px 18px -10px rgba(20,60,40,.6); }
+  #solo .lvl b { color: #2f9e44; }
+  #solo button { pointer-events: auto; width: 46px; height: 46px; border-radius: 50%; font-size: 24px; font-weight: 800; background: rgba(255,255,255,.9); box-shadow: 0 8px 18px -10px rgba(20,60,40,.6); }
+  #solo button:active { transform: scale(.92); }
+
+  #turn { position: fixed; z-index: 6; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.5); opacity: 0; padding: 12px 34px 8px; border-radius: 26px; background: rgba(255,255,255,.95); box-shadow: 0 0 0 4px var(--c, #2f9e44), 0 18px 40px -14px rgba(0,0,0,.5); font-size: 34px; font-weight: 800; white-space: nowrap; pointer-events: none; transition: opacity .25s, transform .35s cubic-bezier(.2,1.5,.4,1); }
+  #turn.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #turn b { color: var(--c); }
+
+  .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 18px; background: rgba(60,140,90,.28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); overflow: auto; }
+  .panel { width: min(94vw, 600px); padding: 22px 20px 24px; border-radius: 28px; background: rgba(255,255,255,.96); box-shadow: 0 30px 60px -24px rgba(20,60,40,.6); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  #modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  #modes button { padding: 9px 16px 5px; border-radius: 16px; font-size: 20px; font-weight: 800; background: #eef6f0; box-shadow: inset 0 0 0 2px #d3e8d8; }
+  #modes button.on { color: #fff; background: linear-gradient(180deg, #46c46a, #23934a); box-shadow: 0 4px 0 #146b32; }
+  #players { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .prow { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 18px; background: #f3f8f4; box-shadow: inset 0 0 0 2px #e0ede3; }
+  .prow input { width: 120px; flex: none; min-width: 0; padding: 6px 10px 3px; border: 0; outline: 0; border-radius: 12px; font: 700 18px "Baloo 2", system-ui, sans-serif; color: #17223a; background: #fff; box-shadow: inset 0 0 0 2px #dde9e0; }
+  .prow input:focus { box-shadow: inset 0 0 0 2px #2f9e44; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { position: relative; width: 30px; height: 30px; border-radius: 50%; background: var(--d); box-shadow: inset -3px -3px 0 rgba(0,0,0,.15); transition: transform .12s; }
+  .chip.on { transform: scale(1.12); box-shadow: 0 0 0 3px #fff, 0 0 0 6px #17223a; }
+  .chip.on::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 16px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .chip.taken { opacity: .2; pointer-events: none; }
+  .big { min-width: 170px; padding: 11px 34px 7px; border-radius: 22px; font-size: 28px; font-weight: 800; color: #fff; background: linear-gradient(180deg, #46c46a, #23934a); box-shadow: 0 7px 0 #146b32, 0 16px 26px -10px rgba(0,0,0,.45); }
+  .big.plain { color: #17223a; background: #fff; box-shadow: 0 7px 0 rgba(0,0,0,.2), 0 16px 26px -10px rgba(0,0,0,.4); }
+  .cup { font-size: 64px; line-height: 1; }
+  #wName { font-size: 40px; font-weight: 800; line-height: 1.1; text-align: center; }
+  #wCols { display: flex; gap: 8px; }
+  #wCols .drop { width: 26px; height: 32px; }
+  #doneLvl { font-size: 36px; font-weight: 800; }
+  .row { display: flex; gap: 12px; margin-top: 6px; }
+
+  #back { position: fixed; z-index: 11; left: 12px; bottom: max(14px, env(safe-area-inset-bottom)); width: 46px; height: 46px; border-radius: 16px; font-size: 24px; font-weight: 800; background: #fff; box-shadow: 0 6px 14px -8px rgba(0,0,0,.5); }
+
+  @media (max-width: 720px) {
+    #hud { gap: 6px; padding: 0 8px; }
+    .pc { padding: 4px 10px 4px 4px; gap: 6px; }
+    .pc i { width: 32px; height: 32px; font-size: 15px; }
+    .pc b { font-size: 13px; max-width: 70px; }
+    .drop { width: 12px; height: 15px; } .drops { gap: 3px; }
+    #turn { font-size: 26px; padding: 10px 24px 6px; }
+    .prow { flex-direction: column; align-items: stretch; gap: 6px; }
+    .prow input { width: 100%; }
+    .chip { width: 28px; height: 28px; }
+  }
+  body.poster #solo, body.poster #back, body.poster .screen, body.poster #gp-fullscreen, body.poster #turn { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" hidden></div>
+<div id="solo" hidden><button id="undo" aria-label="Undo">↶</button><div class="lvl">Level <b id="lvl">1</b></div><button id="restart" aria-label="Restart">⟳</button></div>
+<div id="turn"></div>
+
+<div id="setup" class="screen">
+  <div class="panel">
+    <div id="modes"></div>
+    <div id="players"></div>
+    <button id="start" class="big">PLAY</button>
+  </div>
+</div>
+<div id="over" class="screen" hidden>
+  <div class="panel">
+    <div class="cup">🏆</div>
+    <div id="wName"></div>
+    <div id="wCols"></div>
+    <div class="row"><button id="again" class="big">AGAIN</button><button id="menu" class="big plain">MENU</button></div>
+  </div>
+</div>
+<div id="done" class="screen" hidden>
+  <div class="panel">
+    <div class="cup">⭐</div>
+    <div id="doneLvl"></div>
+    <div class="row"><button id="next" class="big">NEXT</button><button id="menu2" class="big plain">MENU</button></div>
+  </div>
+</div>
+<button id="back" aria-label="Back">←</button>
+
+<script>
+(() => {
+const $ = (id) => document.getElementById(id);
+const POSTER = new URLSearchParams(location.search).has('poster');
+if (POSTER) document.body.classList.add('poster');
+const CAP = 6;          // layers in a full tube
+const PAL = ['#ef3b4f', '#ff8a1f', '#ffd21f', '#2fbf4a', '#36b9f5', '#2f5bea', '#9b4dea', '#ff6fb5', '#14b8a6', '#9a5b2c'];
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = (v) => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return `rgb(${f(r)},${f(g)},${f(b)})`; };
+
+/* ── canvas ─────────────────────────────────────────── */
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const bg = document.createElement('canvas'), bgx = bg.getContext('2d');
+
+// a seeded random, so the garden stays the same on every resize
+function rng(seed) { return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+
+function drawGarden() {
+  bg.width = W * DPR; bg.height = H * DPR; const g = bgx; g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const R = rng(7), hz = H * (W > H ? 0.5 : 0.42);
+  // sky
+  let gr = g.createLinearGradient(0, 0, 0, hz); gr.addColorStop(0, '#5fc0ff'); gr.addColorStop(1, '#dff5ff'); g.fillStyle = gr; g.fillRect(0, 0, W, hz + 2);
+  // sun
+  const sx = W * 0.86, sy = H * 0.12, sr = Math.min(W, H) * 0.07;
+  gr = g.createRadialGradient(sx, sy, 0, sx, sy, sr * 3.2); gr.addColorStop(0, 'rgba(255,246,190,.95)'); gr.addColorStop(0.3, 'rgba(255,240,170,.45)'); gr.addColorStop(1, 'rgba(255,240,170,0)'); g.fillStyle = gr; g.fillRect(sx - sr * 4, sy - sr * 4, sr * 8, sr * 8);
+  g.fillStyle = '#fff2a8'; g.beginPath(); g.arc(sx, sy, sr, 0, 7); g.fill();
+  // clouds
+  for (let i = 0; i < 5; i++) {
+    const cx = R() * W, cy = H * (0.06 + R() * 0.18), s = Math.min(W, H) * (0.05 + R() * 0.04);
+    g.fillStyle = 'rgba(255,255,255,.92)';
+    for (const [dx, dy, r] of [[0, 0, 1], [1.1, 0.15, 0.8], [-1.1, 0.2, 0.75], [0.5, -0.45, 0.75], [-0.5, -0.35, 0.6]]) { g.beginPath(); g.arc(cx + dx * s, cy + dy * s, r * s, 0, 7); g.fill(); }
+  }
+  // far hills
+  const hill = (y, amp, col, ph) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W + 20; x += 20) g.lineTo(x, y - Math.sin(x / W * Math.PI * 2 + ph) * amp - Math.sin(x / W * 7 + ph * 2) * amp * 0.3); g.lineTo(W, H); g.fill(); };
+  hill(hz - H * 0.05, H * 0.04, '#a9dd8a', 0.6);
+  // round trees along the hills
+  for (let i = 0; i < 14; i++) {
+    const x = (i + R() * 0.6) / 14 * W, y = hz - H * (0.01 + R() * 0.04), s = Math.min(W, H) * (0.035 + R() * 0.03);
+    g.fillStyle = '#7a5332'; g.fillRect(x - s * 0.12, y - s * 0.4, s * 0.24, s * 1.1);
+    const tc = ['#4fae4a', '#5cbc52', '#3f9d45'][i % 3];
+    for (const [dx, dy, r] of [[0, -1, 1], [-0.7, -0.5, 0.75], [0.7, -0.5, 0.75], [0, -1.6, 0.7]]) { g.fillStyle = tc; g.beginPath(); g.arc(x + dx * s, y + dy * s, r * s, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(x - s * 0.3, y - s * 1.4, s * 0.35, 0, 7); g.fill();
+  }
+  hill(hz + H * 0.015, H * 0.025, '#8fd170', 2.1);
+  // white picket fence
+  const fy = hz + H * 0.02, fh = Math.min(W, H) * 0.07, step = Math.max(18, fh * 0.42);
+  g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(90,120,90,.35)'; g.lineWidth = 1;
+  g.fillRect(0, fy - fh * 0.62, W, fh * 0.1); g.fillRect(0, fy - fh * 0.3, W, fh * 0.1);
+  for (let x = 4; x < W; x += step) { g.beginPath(); g.moveTo(x, fy); g.lineTo(x, fy - fh * 0.82); g.lineTo(x + step * 0.28, fy - fh); g.lineTo(x + step * 0.56, fy - fh * 0.82); g.lineTo(x + step * 0.56, fy); g.closePath(); g.fill(); g.stroke(); }
+  // lawn with soft mown stripes
+  gr = g.createLinearGradient(0, fy, 0, H); gr.addColorStop(0, '#79c95a'); gr.addColorStop(1, '#4fa83f'); g.fillStyle = gr; g.fillRect(0, fy, W, H - fy);
+  for (let i = 0; i < 8; i++) { if (i % 2) continue; g.fillStyle = 'rgba(255,255,255,.05)'; const y0 = fy + (H - fy) * i / 8; g.fillRect(0, y0, W, (H - fy) / 8); }
+  for (let i = 0; i < 1600; i++) { const x = R() * W, y = fy + R() * (H - fy); g.fillStyle = R() < 0.5 ? 'rgba(30,90,30,.18)' : 'rgba(220,255,180,.16)'; g.fillRect(x, y, 1.5, 3 + R() * 3); }
+  // bushes with flowers along the fence and at the sides
+  const bush = (x, y, s) => {
+    for (const [dx, dy, r] of [[0, 0, 1], [-0.9, 0.2, 0.75], [0.9, 0.2, 0.75], [0.4, -0.5, 0.7], [-0.4, -0.45, 0.65]]) { g.fillStyle = '#3f9a3e'; g.beginPath(); g.arc(x + dx * s, y + dy * s, r * s, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(x - s * 0.3, y - s * 0.4, s * 0.4, 0, 7); g.fill();
+    for (let k = 0; k < 7; k++) flower(x + (R() - 0.5) * s * 2.2, y + (R() - 0.7) * s * 1.2, s * 0.16);
+  };
+  const FC = ['#ff5d8f', '#ffd23f', '#ffffff', '#b77dff', '#ff8a3d', '#5cc8ff'];
+  function flower(x, y, r) {
+    g.fillStyle = FC[(R() * FC.length) | 0];
+    for (let p = 0; p < 5; p++) { const a = p / 5 * Math.PI * 2; g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.75, 0, 7); g.fill(); }
+    g.fillStyle = '#ffcf33'; g.beginPath(); g.arc(x, y, r * 0.6, 0, 7); g.fill();
+  }
+  const bs = Math.min(W, H) * 0.055;
+  for (let i = 0; i < 7; i++) bush((i + 0.2 + R() * 0.6) / 7 * W, fy + bs * 0.2, bs * (0.8 + R() * 0.5));
+  // flowers dotted on the lawn, more at the edges
+  for (let i = 0; i < 60; i++) {
+    const side = R() < 0.5, x = side ? R() * W * 0.16 : W - R() * W * 0.16, y = fy + bs + R() * (H - fy - bs);
+    const r = Math.min(W, H) * (0.006 + R() * 0.006); g.strokeStyle = '#2f7d2f'; g.lineWidth = r * 0.5; g.beginPath(); g.moveTo(x, y + r); g.lineTo(x, y + r * 4); g.stroke(); flower(x, y, r);
+  }
+  for (let i = 0; i < 40; i++) flower(R() * W, fy + bs + R() * (H - fy - bs), Math.min(W, H) * (0.004 + R() * 0.003));
+}
+
+/* ── game state ─────────────────────────────────────── */
+const KEY = 'gp-water';
+const setup = Object.assign({ mode: 0, names: [], cols: [], level: 1 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(setup)); } catch (e) { /* fine */ } };
+const G = { phase: 'setup', solo: true, tubes: [], locked: [], players: [], cur: 0, sel: -1, anim: null, hist: [], start: [] };
+const perPlayer = (n) => (n <= 3 ? 2 : 1);
+
+const done = (t) => t.length === CAP && t.every((c) => c === t[0]);
+const topRun = (t) => { if (!t.length) return 0; let r = 1; while (r < t.length && t[t.length - 1 - r] === t[t.length - 1]) r++; return r; };
+function canPour(a, b) {
+  if (a === b) return false; const A = G.tubes[a], B = G.tubes[b];
+  if (!A.length || G.locked[a] || B.length >= CAP) return false;
+  return !B.length || B[B.length - 1] === A[A.length - 1];
+}
+const anyMove = () => G.tubes.some((_, a) => G.tubes.some((__, b) => canPour(a, b) && !(G.tubes[b].length === 0 && topRun(G.tubes[a]) === G.tubes[a].length)));
+
+// a quick search that proves the tubes can be sorted
+function solvable(start, limit = 120000) {
+  const seen = new Set(); let nodes = 0;
+  const key = (t) => t.map((x) => x.join('')).sort().join('|');
+  const fin = (t) => t.every((x) => !x.length || done(x));
+  function dfs(t) {
+    if (fin(t)) return true; if (++nodes > limit) return false;
+    const k = key(t); if (seen.has(k)) return false; seen.add(k);
+    for (let a = 0; a < t.length; a++) {
+      const A = t[a]; if (!A.length || done(A)) continue;
+      const run = topRun(A), top = A[A.length - 1]; let triedEmpty = false;
+      for (let b = 0; b < t.length; b++) {
+        if (a === b) continue; const B = t[b]; if (B.length >= CAP) continue;
+        if (B.length && B[B.length - 1] !== top) continue;
+        if (!B.length) { if (run === A.length || triedEmpty) continue; triedEmpty = true; }
+        const n = Math.min(run, CAP - B.length), nt = t.map((x) => x.slice());
+        for (let i = 0; i < n; i++) nt[b].push(nt[a].pop());
+        if (dfs(nt)) return true;
+      }
+    }
+    return false;
+  }
+  return dfs(start.map((x) => x.slice()));
+}
+function makePuzzle(colors) {
+  for (let tries = 0; tries < 400; tries++) {
+    const deck = []; colors.forEach((c) => { for (let i = 0; i < CAP; i++) deck.push(c); });
+    for (let i = deck.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    const tubes = colors.map((_, i) => deck.slice(i * CAP, i * CAP + CAP)); tubes.push([], []);
+    if (tubes.some((t) => t.length && (topRun(t) > 2 || new Set(t).size < 3))) continue;     // well mixed
+    if (solvable(tubes)) return tubes;
+  }
+  const t = colors.map((c) => Array(CAP).fill(c)); t.push([], []); return t;
+}
+
+/* ── setup screen ───────────────────────────────────── */
+function defaults(n) {
+  const k = perPlayer(n);
+  for (let i = 0; i < n; i++) {
+    let c = (setup.cols[i] || []).filter((x) => x < PAL.length).slice(0, k);
+    setup.cols[i] = c;
+  }
+  // no colour twice; fill the gaps
+  const used = new Set();
+  for (let i = 0; i < n; i++) setup.cols[i] = setup.cols[i].filter((c) => (used.has(c) ? false : (used.add(c), true)));
+  for (let i = 0; i < n; i++) while (setup.cols[i].length < k) { const c = PAL.findIndex((_, j) => !used.has(j)); used.add(c); setup.cols[i].push(c); }
+}
+function renderSetup() {
+  $('modes').innerHTML = '';
+  [0, 2, 3, 4, 5, 6].forEach((n) => {
+    const b = document.createElement('button'); b.textContent = n ? `${n} Players` : 'Solo';
+    b.classList.toggle('on', setup.mode === n); b.onclick = () => { sfx.tap(); setup.mode = n; save(); renderSetup(); };
+    $('modes').appendChild(b);
+  });
+  const box = $('players'); box.innerHTML = '';
+  const n = setup.mode; if (!n) return;
+  defaults(n); save();
+  for (let i = 0; i < n; i++) {
+    const row = document.createElement('div'); row.className = 'prow';
+    const inp = document.createElement('input'); inp.maxLength = 12; inp.placeholder = 'Player ' + (i + 1); inp.value = setup.names[i] || '';
+    inp.oninput = () => { setup.names[i] = inp.value; save(); };
+    const chips = document.createElement('div'); chips.className = 'chips';
+    PAL.forEach((col, c) => {
+      const ch = document.createElement('button'); ch.className = 'chip'; ch.style.setProperty('--d', col);
+      const mine = setup.cols[i].includes(c), other = !mine && setup.cols.slice(0, n).some((cs, j) => j !== i && cs.includes(c));
+      ch.classList.toggle('on', mine); ch.classList.toggle('taken', other);
+      ch.onclick = () => { sfx.tap(); if (mine) return; const cs = setup.cols[i]; cs.push(c); if (cs.length > perPlayer(n)) cs.shift(); save(); renderSetup(); };
+      chips.appendChild(ch);
+    });
+    row.append(inp, chips); box.appendChild(row);
+  }
+}
+
+/* ── start a game ───────────────────────────────────── */
+function newGame() {
+  G.solo = !setup.mode; G.sel = -1; G.anim = null; G.hist = []; parts.length = 0;
+  let colors;
+  if (G.solo) {
+    const pick = PAL.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, 5); colors = pick;
+    G.players = [];
+  } else {
+    defaults(setup.mode);
+    G.players = Array.from({ length: setup.mode }, (_, i) => ({ i, name: (setup.names[i] || '').trim() || 'Player ' + (i + 1), cols: setup.cols[i].slice() }));
+    colors = G.players.flatMap((p) => p.cols);
+  }
+  G.tubes = makePuzzle(colors); G.start = G.tubes.map((t) => t.slice()); G.locked = G.tubes.map(() => false);
+  G.cur = 0;
+  $('setup').hidden = true; $('over').hidden = true; $('done').hidden = true;
+  $('solo').hidden = !G.solo; $('hud').hidden = G.solo;
+  if (G.solo) $('lvl').textContent = setup.level; else buildHud();
+  layout(); G.phase = 'play';
+  if (!G.solo) announce();
+  sfx.start();
+}
+function buildHud() {
+  const hud = $('hud'); hud.innerHTML = '';
+  G.players.forEach((p) => {
+    const d = document.createElement('div'); d.className = 'pc'; d.style.setProperty('--c', PAL[p.cols[0]]);
+    const ic = document.createElement('i'); ic.textContent = /^Player \d$/.test(p.name) ? p.name.slice(-1) : p.name[0].toUpperCase();
+    ic.style.background = p.cols.length > 1 ? `linear-gradient(135deg, ${PAL[p.cols[0]]} 50%, ${PAL[p.cols[1]]} 50%)` : PAL[p.cols[0]];
+    const tx = document.createElement('div'); tx.className = 'tx'; const b = document.createElement('b'); b.textContent = p.name;
+    const ds = document.createElement('div'); ds.className = 'drops';
+    p.drops = p.cols.map((c) => { const e = document.createElement('span'); e.className = 'drop'; e.style.setProperty('--d', PAL[c]); ds.appendChild(e); return e; });
+    tx.append(b, ds); d.append(ic, tx); hud.appendChild(d); p.el = d;
+  });
+  updateHud();
+}
+const colourDone = (c) => G.tubes.some((t) => done(t) && t[0] === c);
+function updateHud() {
+  G.players.forEach((p, i) => { p.el.classList.toggle('now', i === G.cur && G.phase === 'play'); p.cols.forEach((c, k) => p.drops[k].classList.toggle('ok', colourDone(c))); });
+}
+let turnTimer = 0;
+function announce() {
+  const p = G.players[G.cur], el = $('turn'); el.style.setProperty('--c', PAL[p.cols[0]]);
+  el.innerHTML = ''; const b = document.createElement('b'); b.textContent = p.name; el.append(b, document.createTextNode("'s turn"));
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(turnTimer); turnTimer = setTimeout(() => el.classList.remove('show'), 1000);
+  updateHud();
+}
+
+/* ── layout: one garden table, one or two rows of tubes ─ */
+const L = { w: 60, h: 260, rows: [], pos: [] };
+function layout() {
+  const n = G.tubes.length || 7;
+  const hudH = (G.solo ? 70 : ($('hud').offsetHeight || 60) + 20) + 10;
+  const rows = (W < H * 1.05 && n > 4) ? 2 : 1, per = Math.ceil(n / rows);
+  const availH = (H - hudH - 30) / rows;
+  let h = availH * 0.7, w = h / 4.3;
+  w = Math.min(w, (W * 0.94) / (per * 1.7)); h = w * 4.3;
+  L.w = w; L.h = h; L.pos = []; L.rows = [];
+  const gapX = w * 1.7, blockH = h * 1.42;
+  const top = hudH + (H - hudH - 20 - rows * blockH) / 2;
+  for (let r = 0; r < rows; r++) {
+    const cnt = Math.min(per, n - r * per), y = top + blockH * (r + 1) - h * 0.2;
+    const x0 = W / 2 - (cnt - 1) * gapX / 2;
+    for (let k = 0; k < cnt; k++) L.pos.push({ x: x0 + k * gapX, y });
+    L.rows.push({ x0: x0 - gapX * 0.6, x1: x0 + (cnt - 1) * gapX + gapX * 0.6, y });
+  }
+}
+function resize() {
+  DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR; drawGarden(); if (G.tubes.length) layout();
+}
+addEventListener('resize', resize);
+
+/* ── drawing a tube: glass, liquid that stays level when it tilts ─ */
+function clipArea(poly, c) {
+  // area of the part of the polygon with y >= c
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], pin = p[1] >= c, qin = q[1] >= c;
+    if (pin) out.push(p);
+    if (pin !== qin) { const t = (c - p[1]) / (q[1] - p[1]); out.push([p[0] + (q[0] - p[0]) * t, c]); }
+  }
+  let a = 0; for (let i = 0; i < out.length; i++) { const p = out[i], q = out[(i + 1) % out.length]; a += p[0] * q[1] - q[0] * p[1]; }
+  return Math.abs(a) / 2;
+}
+function tubePath(g, w, h, inset) {
+  const x0 = -w / 2 + inset, x1 = w / 2 - inset, y0 = -h / 2 + inset * 0.5, r = (x1 - x0) / 2, y1 = h / 2 - inset - r;
+  g.moveTo(x0, y0); g.lineTo(x0, y1); g.arc(0, y1, r, Math.PI, 0, true); g.lineTo(x1, y0);
+}
+function drawTube(i, x, baseY, rot, bands, opts = {}) {
+  const w = L.w, h = L.h, t = w * 0.09, px = x, py = baseY - h / 2;
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  const toW = (lx, ly) => [px + lx * cs - ly * sn, py + lx * sn + ly * cs];
+  ctx.save(); ctx.translate(px, py); ctx.rotate(rot);
+  // shadow on the table when standing
+  // glass back
+  ctx.beginPath(); tubePath(ctx, w, h, 0); ctx.closePath();
+  ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fill();
+  // liquid
+  const iw = w - t * 2, top = -h / 2 + h * 0.13, bottom = h / 2 - t, liqH = bottom - top, unit = iw * liqH / CAP;
+  ctx.save(); ctx.beginPath(); tubePath(ctx, w, h, t); ctx.closePath(); ctx.clip();
+  ctx.rotate(-rot); ctx.translate(-px, -py);
+  const poly = [toW(-iw / 2, -h / 2 + t), toW(iw / 2, -h / 2 + t), toW(iw / 2, bottom), toW(-iw / 2, bottom)];
+  const ys = poly.map((p) => p[1]), yMin = Math.min(...ys), yMax = Math.max(...ys);
+  const level = (v) => { if (v <= 0) return yMax; let lo = yMin, hi = yMax; for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (clipArea(poly, m) > v * unit) lo = m; else hi = m; } return (lo + hi) / 2; };
+  let v = 0, surf = yMax;
+  for (const [col, amt] of bands) {
+    if (amt <= 0.001) continue;
+    const yb = level(v), yt = level(v + amt); v += amt; surf = yt;
+    const gr = ctx.createLinearGradient(px - w, 0, px + w, 0); gr.addColorStop(0, shade(PAL[col], 0.12)); gr.addColorStop(0.5, PAL[col]); gr.addColorStop(1, shade(PAL[col], -0.18));
+    ctx.fillStyle = gr; ctx.fillRect(px - h, yt - 0.5, h * 2, yb - yt + 1);
+  }
+  if (v > 0.001) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(px - h, surf, h * 2, Math.max(1.5, w * 0.05)); }
+  opts.surf = surf;
+  ctx.restore();
+  // glass shine and outline
+  ctx.beginPath(); tubePath(ctx, w, h, 0); ctx.closePath();
+  ctx.lineWidth = Math.max(2, w * 0.07); ctx.strokeStyle = opts.sel ? '#ffffff' : 'rgba(255,255,255,.92)'; ctx.stroke();
+  ctx.lineWidth = Math.max(1, w * 0.025); ctx.strokeStyle = 'rgba(40,70,90,.45)'; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.roundRect(-w / 2 + t * 1.5, -h / 2 + h * 0.1, w * 0.12, h * 0.7, w * 0.06); ctx.fill();
+  // the lip at the top
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.roundRect(-w / 2 - w * 0.08, -h / 2 - w * 0.06, w * 1.16, w * 0.14, w * 0.07); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,70,90,.4)'; ctx.lineWidth = Math.max(1, w * 0.02); ctx.stroke();
+  // a cork once a colour is done
+  if (opts.cork) {
+    const ck = opts.cork; ctx.fillStyle = '#b8794a'; ctx.beginPath(); ctx.roundRect(-w * 0.36, -h / 2 - w * 0.36 + (1 - ck) * -w * 0.6, w * 0.72, w * 0.42, w * 0.1); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(-w * 0.3, -h / 2 - w * 0.3 + (1 - ck) * -w * 0.6, w * 0.6, w * 0.08);
+  }
+  if (opts.glow) { ctx.beginPath(); tubePath(ctx, w, h, 0); ctx.closePath(); ctx.shadowColor = opts.glow; ctx.shadowBlur = w * 0.5; ctx.strokeStyle = opts.glow; ctx.lineWidth = w * 0.05; ctx.stroke(); }
+  ctx.restore();
+  opts.lip = (dir) => toW(dir * w / 2, -h / 2);
+  return opts;
+}
+const toBands = (t, extra) => { const out = []; for (const c of t) { if (out.length && out[out.length - 1][0] === c) out[out.length - 1][1]++; else out.push([c, 1]); } if (extra) { if (out.length && out[out.length - 1][0] === extra[0]) out[out.length - 1][1] += extra[1]; else out.push(extra.slice()); } return out; };
+
+function drawTable() {
+  for (const r of L.rows) {
+    const y = r.y + 2, th = Math.max(10, L.w * 0.26);
+    ctx.fillStyle = 'rgba(30,70,20,.25)'; ctx.beginPath(); ctx.ellipse((r.x0 + r.x1) / 2, y + th * 2.6, (r.x1 - r.x0) / 2 + 10, th * 0.9, 0, 0, 7); ctx.fill();
+    // legs
+    ctx.fillStyle = '#8a5a34'; for (const lx of [r.x0 + th, r.x1 - th * 1.8]) ctx.fillRect(lx, y + th, th * 0.8, th * 1.9);
+    const gr = ctx.createLinearGradient(0, y, 0, y + th); gr.addColorStop(0, '#d9a06a'); gr.addColorStop(1, '#a8703f');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.roundRect(r.x0, y, r.x1 - r.x0, th, th * 0.35); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(r.x0 + th * 0.4, y + 2, r.x1 - r.x0 - th * 0.8, Math.max(2, th * 0.14));
+    ctx.strokeStyle = 'rgba(90,50,20,.25)'; ctx.lineWidth = 1.2; for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(r.x0 + th, y + th * k / 4 + 2); ctx.lineTo(r.x1 - th, y + th * k / 4 + 2); ctx.stroke(); }
+  }
+}
+
+/* ── little things: sparkles and two butterflies ────── */
+const parts = [];
+function sparkle(x, y, col) { for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 180; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, life: 1, col: Math.random() < 0.5 ? col : '#fff6a8', r: 2 + Math.random() * 4 }); } }
+const flies = [{ c: '#ff7ab8', p: 0 }, { c: '#ffd23f', p: 3 }];
+function drawFly(f, t) {
+  const x = W * (0.5 + 0.45 * Math.sin(t * 0.13 + f.p)), y = H * (0.3 + 0.08 * Math.sin(t * 0.37 + f.p * 2)), flap = Math.abs(Math.sin(t * 12 + f.p)), s = Math.min(W, H) * 0.014;
+  ctx.save(); ctx.translate(x, y); ctx.fillStyle = f.c;
+  ctx.beginPath(); ctx.ellipse(-s * 0.9, -s * 0.2, s * flap + 1, s * 1.1, -0.4, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s * 0.9, -s * 0.2, s * flap + 1, s * 1.1, 0.4, 0, 7); ctx.fill();
+  ctx.fillStyle = '#3a2a20'; ctx.fillRect(-s * 0.15, -s, s * 0.3, s * 1.8); ctx.restore();
+}
+
+/* ── pouring ────────────────────────────────────────── */
+const A_MOVE = 0.26, A_BACK = 0.26;
+function pour(a, b) {
+  const A = G.tubes[a], B = G.tubes[b], n = Math.min(topRun(A), CAP - B.length), col = A[A.length - 1];
+  if (G.solo) G.hist.push(G.tubes.map((t) => t.slice()));
+  const dir = L.pos[a].x < L.pos[b].x ? 1 : -1;
+  G.anim = { a, b, n, col, dir, t: 0, pourT: 0.22 + n * 0.1, rot: dir * (1.15 + 0.3 * (1 - (A.length - n) / CAP)) };
+  G.sel = -1; sfx.pour(n);
+}
+function finishPour() {
+  const { a, b, n } = G.anim; G.anim = null;
+  for (let i = 0; i < n; i++) G.tubes[b].push(G.tubes[a].pop());
+  if (done(G.tubes[b])) { G.locked[b] = 0.001; const p = L.pos[b]; sparkle(p.x, p.y - L.h * 1.05, PAL[G.tubes[b][0]]); sfx.done(); }
+  if (G.solo) {
+    if (G.tubes.every((t) => !t.length || done(t))) { G.phase = 'won'; setTimeout(() => { sfx.win(); $('doneLvl').textContent = 'Level ' + setup.level; $('done').hidden = false; }, 700); }
+    else if (!anyMove()) setTimeout(() => say('No moves'), 300);
+    return;
+  }
+  const win = G.players.find((p) => p.cols.every(colourDone));
+  if (win) { G.phase = 'won'; updateHud(); setTimeout(() => gameOver(win), 800); return; }
+  if (!anyMove()) mixUp();
+  G.cur = (G.cur + 1) % G.players.length; announce();
+}
+// nobody can move: shake up the tubes that are not finished
+function mixUp() {
+  const open = G.tubes.map((t, i) => i).filter((i) => !G.locked[i]);
+  const all = open.flatMap((i) => G.tubes[i]);
+  for (let k = 0; k < 200; k++) {
+    for (let i = all.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [all[i], all[j]] = [all[j], all[i]]; }
+    const t = G.tubes.map((x) => x.slice()); let p = 0;
+    open.forEach((i, k2) => { t[i] = k2 < open.length - 2 ? all.slice(p, p + CAP) : []; p += k2 < open.length - 2 ? CAP : 0; });
+    if (solvable(t.filter((_, i) => !G.locked[i]))) { G.tubes = t; break; }
+  }
+  sfx.mix(); say('Shuffle!');
+}
+function say(txt) { const el = $('turn'); el.style.setProperty('--c', '#2f9e44'); el.textContent = txt; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(turnTimer); turnTimer = setTimeout(() => el.classList.remove('show'), 1200); }
+function gameOver(p) {
+  G.phase = 'over'; sfx.win(); updateHud();
+  $('wName').textContent = p.name; $('wName').style.color = PAL[p.cols[0]];
+  $('wCols').innerHTML = ''; p.cols.forEach((c) => { const d = document.createElement('span'); d.className = 'drop ok'; d.style.setProperty('--d', PAL[c]); $('wCols').appendChild(d); });
+  $('over').hidden = false;
+}
+
+/* ── input ──────────────────────────────────────────── */
+function hit(x, y) {
+  for (let i = 0; i < L.pos.length; i++) { const p = L.pos[i]; if (Math.abs(x - p.x) < L.w * 0.85 && y < p.y + L.w * 0.5 && y > p.y - L.h * 1.25) return i; }
+  return -1;
+}
+const shake = { i: -1, t: 0 };
+cv.addEventListener('pointerdown', (e) => {
+  ac(); if (G.phase !== 'play' || G.anim) return;
+  const i = hit(e.clientX, e.clientY); if (i < 0) { G.sel = -1; return; }
+  if (G.sel < 0) {
+    if (!G.tubes[i].length || G.locked[i]) { shake.i = i; shake.t = 0.4; sfx.no(); return; }
+    G.sel = i; sfx.tap(); return;
+  }
+  if (i === G.sel) { G.sel = -1; return; }
+  if (canPour(G.sel, i)) { pour(G.sel, i); return; }
+  if (G.tubes[i].length && !G.locked[i]) { G.sel = i; sfx.tap(); return; }
+  shake.i = i; shake.t = 0.4; sfx.no();
+});
+
+/* ── the loop ───────────────────────────────────────── */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; const T = now / 1000;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.drawImage(bg, 0, 0, W, H);
+  flies.forEach((f) => drawFly(f, T));
+  if (G.tubes.length && G.phase !== 'setup') {
+    drawTable();
+    const an = G.anim; if (an) an.t += dt;
+    let stream = null;
+    for (let i = 0; i < G.tubes.length; i++) {
+      if (an && i === an.a) continue;
+      const p = L.pos[i]; let x = p.x, y = p.y;
+      if (i === G.sel) y -= L.h * 0.13;
+      if (shake.i === i && shake.t > 0) x += Math.sin(shake.t * 60) * L.w * 0.12 * shake.t;
+      let bands = toBands(G.tubes[i]);
+      if (an && i === an.b) { const k = Math.max(0, Math.min(1, (an.t - A_MOVE) / an.pourT)); bands = toBands(G.tubes[i], [an.col, an.n * k]); }
+      if (G.locked[i] && G.locked[i] < 1) G.locked[i] = Math.min(1, G.locked[i] + dt * 3);
+      const o = drawTube(i, x, y, 0, bands, { sel: i === G.sel, cork: G.locked[i], glow: i === G.sel ? '#ffffff' : null });
+      if (an && i === an.b) an.surf = o.surf;
+    }
+    if (an) {
+      // lift, glide over the other tube, tilt, pour, come back
+      const pa = L.pos[an.a], pb = L.pos[an.b], tot = A_MOVE + an.pourT + A_BACK;
+      let k; if (an.t < A_MOVE) k = an.t / A_MOVE; else if (an.t < A_MOVE + an.pourT) k = 1; else k = Math.max(0, 1 - (an.t - A_MOVE - an.pourT) / A_BACK);
+      const e = k * k * (3 - 2 * k), rot = an.rot * e;
+      // where the tube must be so its lip sits just over the other tube's mouth
+      const w = L.w, h = L.h, lipX = an.dir * w / 2, lipY = -h / 2, lx = lipX * Math.cos(an.rot) - lipY * Math.sin(an.rot), ly = lipX * Math.sin(an.rot) + lipY * Math.cos(an.rot);
+      const tx = pb.x - lx - an.dir * w * 0.1, tyC = pb.y - h - w * 0.25 - ly;
+      const cx = pa.x + (tx - pa.x) * e, cy = (pa.y - h / 2) + (tyC - (pa.y - h / 2)) * e - Math.sin(e * Math.PI) * h * 0.08;
+      const pk = Math.max(0, Math.min(1, (an.t - A_MOVE) / an.pourT));
+      const left = an.n * (an.t < A_MOVE ? 0 : pk);
+      const src = G.tubes[an.a].slice(0, G.tubes[an.a].length - an.n);
+      const o = drawTube(an.a, cx, cy + h / 2, rot, toBands(src, [an.col, an.n - left]), {});
+      if (an.t >= A_MOVE && an.t < A_MOVE + an.pourT) stream = { from: o.lip(an.dir), to: [pb.x, an.surf ?? pb.y], col: an.col };
+      if (an.t >= tot) finishPour();
+    }
+    if (stream) {
+      const [x0, y0] = stream.from, [x1, y1] = stream.to;
+      ctx.strokeStyle = PAL[stream.col]; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(3, L.w * 0.2);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(x1, y0, x1, y1); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = Math.max(1, L.w * 0.05); ctx.stroke();
+    }
+    if (shake.t > 0) shake.t -= dt;
+  }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const q = parts[i]; q.life -= dt * 1.2; if (q.life <= 0) { parts.splice(i, 1); continue; }
+    q.vy += 260 * dt; q.x += q.vx * dt; q.y += q.vy * dt; ctx.globalAlpha = q.life; ctx.fillStyle = q.col; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ── sound ──────────────────────────────────────────── */
+let AC = null;
+function ac() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { /* no sound */ } }
+function tone(f, f2, d, type = 'sine', v = 0.1, at = 0) {
+  if (!AC) return; const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + 0.02);
+}
+const sfx = {
+  tap: () => tone(660, 520, 0.07, 'triangle', 0.07),
+  no: () => tone(220, 160, 0.14, 'square', 0.04),
+  pour: (n) => { for (let i = 0; i < n * 3; i++) tone(340 + Math.random() * 200, 200, 0.08, 'sine', 0.05, A_MOVE + i * 0.04); },
+  done: () => [784, 988, 1319].forEach((f, i) => tone(f, f, 0.18, 'triangle', 0.08, i * 0.07)),
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f * 1.01, 0.3, 'triangle', 0.1, i * 0.1)),
+  start: () => tone(520, 780, 0.15, 'triangle', 0.07),
+  mix: () => { for (let i = 0; i < 8; i++) tone(300 + Math.random() * 400, 250, 0.06, 'sine', 0.05, i * 0.05); },
+};
+
+/* ── buttons ────────────────────────────────────────── */
+$('start').onclick = () => { ac(); newGame(); };
+$('again').onclick = () => { sfx.tap(); newGame(); };
+const toMenu = () => { sfx.tap(); clearTimeout(turnTimer); $('turn').classList.remove('show'); $('over').hidden = true; $('done').hidden = true; $('hud').hidden = true; $('solo').hidden = true; G.phase = 'setup'; G.tubes = []; renderSetup(); $('setup').hidden = false; };
+$('menu').onclick = toMenu; $('menu2').onclick = toMenu;
+$('next').onclick = () => { sfx.tap(); setup.level++; save(); newGame(); };
+$('undo').onclick = () => { if (G.anim || G.phase !== 'play' || !G.hist.length) return; sfx.tap(); G.tubes = G.hist.pop(); G.locked = G.tubes.map((t) => (done(t) ? 1 : false)); G.sel = -1; };
+$('restart').onclick = () => { if (G.anim || G.phase !== 'play') return; sfx.tap(); G.tubes = G.start.map((t) => t.slice()); G.locked = G.tubes.map(() => false); G.hist = []; G.sel = -1; };
+$('back').onclick = () => { if (history.length > 1) history.back(); else location.href = '/'; };
+
+resize(); renderSetup(); requestAnimationFrame(frame);
+if (POSTER) {
+  setup.mode = 3; setup.cols = [[0, 4], [3, 7], [2, 6]]; newGame(); G.phase = 'poster';
+  G.tubes = [[4, 7, 0, 3, 0, 0], [3, 3, 3, 3, 3, 3], [2, 0, 6, 7, 0], [6, 6, 4, 2], [7, 7, 7, 4, 2, 2], [4, 4, 6, 6, 6], [0, 2, 2, 7, 4], []];
+  G.locked = G.tubes.map((t) => (done(t) ? 1 : false)); layout();
+  G.anim = { a: 0, b: 6, n: 2, col: 0, dir: 1, t: 0.4, pourT: 0.5, rot: 1.3 };
+  G.tubes[6] = [4, 2, 7, 0];
+  const keep = G.anim; const tick = () => { if (G.anim) G.anim.t = 0.42; else G.anim = keep; requestAnimationFrame(tick); }; tick();
+}
+window.__ws = { G, setup, newGame, canPour, pour, solvable, L, layout };
+})();
+</script>
+<script src="/fullscreen.js"></script>
+</body>
+</html>
