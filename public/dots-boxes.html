@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Dots &amp; Boxes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; overflow: hidden; background: #bfe6a8; touch-action: none; }
+  body { font-family: "Baloo 2", system-ui, sans-serif; color: #2b2238; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  button { font-family: inherit; border: 0; cursor: pointer; background: none; color: inherit; }
+
+  /* the garden, softly out of focus behind the board */
+  #bg { position: fixed; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); filter: blur(5px) saturate(1.05); }
+  .veil { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(70% 62% at 50% 56%, rgba(255,255,255,.34), rgba(255,255,255,0) 72%); }
+  #board { position: fixed; left: 0; top: 0; touch-action: none; filter: drop-shadow(0 14px 22px rgba(30,60,20,.35)); }
+
+  /* the players along the top: the boxes they have won sit above their icon */
+  #hud { position: fixed; left: 0; right: 0; top: max(10px, env(safe-area-inset-top)); z-index: 5; display: flex; justify-content: center; gap: clamp(6px, 2vw, 16px); padding: 0 56px; pointer-events: none; }
+  .pl { position: relative; display: flex; flex-direction: column; align-items: center; width: clamp(52px, 13vw, 78px); transition: transform .35s cubic-bezier(.3,1.5,.5,1), opacity .3s; opacity: .78; }
+  .pl.now { transform: scale(1.14); opacity: 1; }
+  .cnt { min-width: 34px; height: 30px; padding: 3px 8px 0; border-radius: 15px; font-size: 21px; font-weight: 800; line-height: 27px; color: #fff; text-align: center; background: var(--c); box-shadow: 0 0 0 3px #fff, 0 6px 12px -6px rgba(0,0,0,.5); margin-bottom: -7px; position: relative; z-index: 1; }
+  .cnt.bump { animation: bump .45s cubic-bezier(.3,1.8,.5,1); }
+  @keyframes bump { 40% { transform: scale(1.45); } }
+  .av { width: clamp(46px, 11vw, 62px); height: clamp(46px, 11vw, 62px); border-radius: 50%; display: grid; place-items: center; font-size: clamp(26px, 6.4vw, 36px); background: #fff; box-shadow: 0 0 0 4px var(--c), 0 10px 18px -10px rgba(0,0,0,.55); }
+  .pl.now .av { box-shadow: 0 0 0 4px var(--c), 0 0 0 9px rgba(255,255,255,.85), 0 0 22px 8px var(--c); animation: glow 1.4s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 0 4px var(--c), 0 0 0 9px rgba(255,255,255,.6), 0 0 10px 3px var(--c); } }
+  .pl b { margin-top: 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(12px, 3.2vw, 15px); font-weight: 800; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .plus { position: absolute; top: -10px; left: 50%; font-size: 22px; font-weight: 800; color: var(--c); -webkit-text-stroke: 4px #fff; paint-order: stroke fill; animation: plus .9s ease-out forwards; pointer-events: none; }
+  @keyframes plus { from { transform: translate(-50%, 0) scale(.6); opacity: 1; } to { transform: translate(-50%, -34px) scale(1.15); opacity: 0; } }
+
+  #back { position: fixed; left: 10px; top: max(10px, env(safe-area-inset-top)); z-index: 6; width: 40px; height: 40px; border-radius: 13px; background: rgba(255,255,255,.8); font-size: 21px; font-weight: 800; color: #2b2238; box-shadow: 0 6px 14px -8px rgba(0,0,0,.5); }
+
+  .screen { position: fixed; inset: 0; z-index: 20; display: flex; overflow: auto; padding: 14px; background: rgba(255,255,255,.18); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  .card { margin: auto; width: min(560px, 100%); padding: 22px 18px 20px; border-radius: 30px; background: #fffdf7; text-align: center; box-shadow: 0 0 0 7px rgba(255,255,255,.7), 0 34px 70px -28px rgba(30,60,20,.7); }
+  .logo { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 14px; }
+  .logo svg { width: clamp(46px, 8vh, 62px); height: auto; flex: none; }
+  .logo h1 { font-size: clamp(36px, 6.6vh, 52px); font-weight: 800; line-height: 1; color: #ff8a1f; -webkit-text-stroke: 6px #3a2a4a; paint-order: stroke fill; text-shadow: 0 5px 0 #3a2a4a; letter-spacing: .01em; }
+  .seg { display: inline-flex; gap: 4px; padding: 5px; margin-bottom: 12px; border-radius: 20px; background: #f1ecdf; flex-wrap: wrap; justify-content: center; }
+  .seg button { min-width: 46px; padding: 8px 14px 4px; border-radius: 15px; font-size: 21px; font-weight: 800; color: #7b6a55; transition: background .2s, color .2s; }
+  .seg button.on { color: #fff; background: linear-gradient(180deg, #7fd03a, #46a015); box-shadow: 0 4px 0 #2f720b; }
+  .seg.size button { font-size: 18px; }
+  .names { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 4px 0 18px; }
+  .nm { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 3px var(--c), 0 4px 0 rgba(0,0,0,.06); }
+  .nm span { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: color-mix(in srgb, var(--c) 18%, #fff); }
+  .nm input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: 800 17px "Baloo 2", sans-serif; color: #2b2238; }
+  .go { font-size: 28px; font-weight: 800; color: #fff; padding: 11px 60px 7px; border-radius: 24px; background: linear-gradient(180deg, #ffb21f, #f06e0a); box-shadow: 0 6px 0 #a64905, 0 16px 26px -12px rgba(224,112,10,.8); }
+  .go:active { transform: translateY(4px); box-shadow: 0 2px 0 #a64905; }
+  .go.alt { background: #fff; color: #7b6a55; box-shadow: inset 0 0 0 3px #f1ecdf; padding: 9px 28px 5px; font-size: 20px; margin-left: 8px; }
+  .win { font-size: clamp(32px, 6vh, 44px); font-weight: 800; line-height: 1.05; margin-bottom: 12px; }
+  .rank { display: flex; flex-direction: column; gap: 7px; margin-bottom: 18px; }
+  .rk { display: flex; align-items: center; gap: 10px; padding: 6px 14px 4px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 3px var(--c); font-size: 20px; font-weight: 800; }
+  .rk .em { font-size: 26px; } .rk .n { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rk .s { min-width: 40px; padding: 2px 10px 0; border-radius: 12px; color: #fff; background: var(--c); }
+  .rk.top { background: #fff8db; }
+  @media (max-width: 420px) { .names { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="veil"></div>
+<canvas id="board"></canvas>
+<div id="hud"></div>
+<button id="back" aria-label="Back">←</button>
+
+<div class="screen" id="setup">
+  <div class="card">
+    <div class="logo">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="10" width="44" height="44" rx="6" fill="#ffe1ec"/><path d="M10 10H32V32H10Z" fill="#ff5d73" opacity=".85"/><path d="M32 32H54V54H32Z" fill="#3d8bff" opacity=".85"/>
+        <path d="M10 10H54M10 32H54M10 54H54M10 10V54M32 10V54M54 10V54" stroke="#3a2a4a" stroke-width="3.5" stroke-linecap="round"/>
+        <g fill="#3a2a4a"><circle cx="10" cy="10" r="5"/><circle cx="32" cy="10" r="5"/><circle cx="54" cy="10" r="5"/><circle cx="10" cy="32" r="5"/><circle cx="32" cy="32" r="5"/><circle cx="54" cy="32" r="5"/><circle cx="10" cy="54" r="5"/><circle cx="32" cy="54" r="5"/><circle cx="54" cy="54" r="5"/></g></svg>
+      <h1>DOTS &amp; BOXES</h1>
+    </div>
+    <div class="seg" id="count"></div><br>
+    <div class="seg size" id="size"></div>
+    <div class="names" id="names"></div>
+    <button class="go" id="start">▶ PLAY</button>
+  </div>
+</div>
+<div class="screen" id="over" hidden>
+  <div class="card">
+    <div class="win" id="wtitle"></div>
+    <div class="rank" id="rank"></div>
+    <button class="go" id="again">🔁 AGAIN</button><button class="go alt" id="menu">MENU</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* Dots & Boxes for 2 to 6 players on one device.
+     Players take turns drawing one line between two dots next to each other.
+     Whoever draws the fourth side of a box wins it and plays again; the game ends when every box is taken. */
+  const $ = (id) => document.getElementById(id);
+  const POSTER = new URLSearchParams(location.search).has('poster');
+  const PLAYERS = [
+    { c: '#ff4d5e', em: '🦁', def: 'Lion' }, { c: '#3a7bff', em: '🐼', def: 'Panda' }, { c: '#1fb35a', em: '🐸', def: 'Frog' },
+    { c: '#ff9419', em: '🦊', def: 'Fox' }, { c: '#9a5cf0', em: '🐨', def: 'Koala' }, { c: '#ff5fae', em: '🐰', def: 'Bunny' },
+  ];
+  const SIZES = [['Small', 4], ['Medium', 6], ['Big', 8]];
+  const setup = Object.assign({ n: 2, size: 6, names: [] }, (() => { try { return JSON.parse(localStorage.getItem('gp-dots-setup')) || {}; } catch (e) { return {}; } })());
+  const save = () => { try { localStorage.setItem('gp-dots-setup', JSON.stringify(setup)); } catch (e) { /* fine */ } };
+
+  function renderSetup() {
+    const c = $('count'); c.innerHTML = '';
+    for (let n = 2; n <= 6; n++) { const b = document.createElement('button'); b.textContent = n; b.className = setup.n === n ? 'on' : ''; b.onclick = () => { setup.n = n; save(); renderSetup(); }; c.appendChild(b); }
+    const z = $('size'); z.innerHTML = '';
+    SIZES.forEach(([t, v]) => { const b = document.createElement('button'); b.textContent = t; b.className = setup.size === v ? 'on' : ''; b.onclick = () => { setup.size = v; save(); renderSetup(); }; z.appendChild(b); });
+    const box = $('names'); box.innerHTML = '';
+    for (let i = 0; i < setup.n; i++) {
+      const P = PLAYERS[i], r = document.createElement('label'); r.className = 'nm'; r.style.setProperty('--c', P.c);
+      r.innerHTML = `<span>${P.em}</span><input maxlength="10">`;
+      const inp = r.querySelector('input'); inp.placeholder = P.def; inp.value = setup.names[i] || '';
+      inp.oninput = () => { setup.names[i] = inp.value; save(); };
+      box.appendChild(r);
+    }
+  }
+
+  /* ── sound: soft pops made on the fly ── */
+  let AC = null;
+  const ac = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { /* no sound */ } };
+  function tone(f, d, type = 'sine', v = 0.18, f2) {
+    if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d);
+  }
+  const sfx = { line: () => tone(520, 0.09, 'triangle', 0.14, 760), box: () => { tone(660, 0.12, 'sine', 0.2); setTimeout(() => tone(990, 0.18, 'sine', 0.18), 70); }, win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.18), i * 130)) };
+
+  /* ── the garden: painted once per size, then blurred by CSS so the board stays in focus ── */
+  const bg = $('bg'), bctx = bg.getContext('2d');
+  function paintGarden() {
+    const W = bg.clientWidth, H = bg.clientHeight, d = Math.min(devicePixelRatio || 1, 1.25);
+    bg.width = W * d; bg.height = H * d; const g = bctx; g.setTransform(d, 0, 0, d, 0, 0);
+    let seed = 11; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const sky = g.createLinearGradient(0, 0, 0, H * 0.6); sky.addColorStop(0, '#8fd3ff'); sky.addColorStop(1, '#e4f6ff'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    const sun = g.createRadialGradient(W * 0.82, H * 0.12, 0, W * 0.82, H * 0.12, H * 0.3); sun.addColorStop(0, 'rgba(255,250,210,.95)'); sun.addColorStop(1, 'rgba(255,250,210,0)'); g.fillStyle = sun; g.fillRect(0, 0, W, H);
+    const hill = (y, amp, col, ph) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W + 20; x += 20) g.lineTo(x, y + Math.sin(x / W * 5 + ph) * amp + Math.sin(x / W * 13 + ph * 2) * amp * 0.3); g.lineTo(W, H); g.fill(); };
+    hill(H * 0.42, 18, '#a8dc8a', 1); hill(H * 0.48, 14, '#8ccd6c', 3);
+    // trees with round crowns
+    for (let i = 0; i < 9; i++) { const x = (i + 0.3 + r() * 0.4) * W / 8.5, y = H * (0.47 + r() * 0.04), s = 30 + r() * 40;
+      g.fillStyle = '#8a5a35'; g.fillRect(x - s * 0.08, y - s * 0.2, s * 0.16, s * 0.9);
+      [['#4fa83a', 0, -s * 0.55, s * 0.62], ['#5fbf45', -s * 0.35, -s * 0.3, s * 0.45], ['#5fbf45', s * 0.38, -s * 0.32, s * 0.45], ['#7fd65a', -s * 0.1, -s * 0.75, s * 0.32]].forEach(([c, dx, dy, rr]) => { g.fillStyle = c; g.beginPath(); g.arc(x + dx, y + dy, rr, 0, 7); g.fill(); }); }
+    // the hedge and a white picket fence
+    g.fillStyle = '#3f9a35'; g.beginPath(); g.moveTo(0, H * 0.6); for (let x = 0; x <= W + 30; x += 30) g.quadraticCurveTo(x + 15, H * 0.555, x + 30, H * 0.6); g.lineTo(W, H * 0.66); g.lineTo(0, H * 0.66); g.fill();
+    g.fillStyle = '#fffaf0'; for (let x = 6; x < W; x += 26) { g.beginPath(); g.moveTo(x, H * 0.66); g.lineTo(x, H * 0.585); g.lineTo(x + 7, H * 0.572); g.lineTo(x + 14, H * 0.585); g.lineTo(x + 14, H * 0.66); g.fill(); }
+    g.fillRect(0, H * 0.6, W, 7); g.fillRect(0, H * 0.635, W, 7);
+    // the lawn with stripes, flowers and a path
+    const lawn = g.createLinearGradient(0, H * 0.65, 0, H); lawn.addColorStop(0, '#7fcf4f'); lawn.addColorStop(1, '#5fb83a'); g.fillStyle = lawn; g.fillRect(0, H * 0.65, W, H);
+    g.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 10; i++) { g.beginPath(); g.moveTo(W * (i / 10) - W * 0.1, H); g.lineTo(W * ((i + 0.5) / 10), H * 0.65); g.lineTo(W * ((i + 1) / 10), H * 0.65); g.lineTo(W * ((i + 0.5) / 10) + W * 0.05, H); g.fill(); }
+    g.fillStyle = '#efd9a6'; g.beginPath(); g.moveTo(W * 0.45, H * 0.65); g.lineTo(W * 0.55, H * 0.65); g.lineTo(W * 0.75, H); g.lineTo(W * 0.25, H); g.fill();
+    const fl = ['#ff5d73', '#ffd23f', '#ffffff', '#b06cff', '#ff8fc7', '#ff9a3c'];
+    for (let i = 0; i < 160; i++) { const x = r() * W, y = H * 0.6 + r() * H * 0.4, s = 3 + (y / H) * 6, c = fl[i % fl.length];
+      if (x > W * 0.3 && x < W * 0.7 && y > H * 0.8 && Math.abs(x - W / 2) < (y - H * 0.65) / (H * 0.35) * W * 0.25) continue;
+      g.strokeStyle = '#3d8f2c'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + s * 2.2); g.stroke();
+      g.fillStyle = c; for (let k = 0; k < 5; k++) { const a = k * 1.2566; g.beginPath(); g.arc(x + Math.cos(a) * s * 0.7, y + Math.sin(a) * s * 0.7, s * 0.6, 0, 7); g.fill(); }
+      g.fillStyle = '#ffcf33'; g.beginPath(); g.arc(x, y, s * 0.45, 0, 7); g.fill(); }
+  }
+
+  /* ── the board ── */
+  const cv = $('board'), ctx = cv.getContext('2d');
+  let DPR = 1, L = { ox: 0, oy: 0, s: 40, x: 0, y: 0, w: 0, h: 0 };
+  const G = { phase: 'setup', N: 6, players: [], turn: 0, h: [], v: [], box: [], anims: [], hover: null, last: null, left: 0 };
+  function layout() {
+    DPR = Math.min(devicePixelRatio || 1, 2);
+    const top = (document.querySelector('#hud').getBoundingClientRect().bottom || 100) + 14, bottom = 16 + (parseFloat(getComputedStyle(document.body).paddingBottom) || 0);
+    const aw = innerWidth - 24, ah = innerHeight - top - bottom, pad = 0.75;
+    const s = Math.floor(Math.min(aw / (G.N + pad * 2), ah / (G.N + pad * 2), 96));
+    const w = s * (G.N + pad * 2);
+    L = { s, w, h: w, x: Math.round((innerWidth - w) / 2), y: Math.round(top + (ah - w) / 2) };
+    L.ox = s * pad; L.oy = s * pad;
+    cv.style.left = L.x + 'px'; cv.style.top = L.y + 'px'; cv.style.width = w + 'px'; cv.style.height = w + 'px';
+    cv.width = w * DPR; cv.height = w * DPR; draw();
+  }
+  addEventListener('resize', () => { paintGarden(); layout(); });
+
+  function startGame() {
+    ac();
+    G.N = setup.size; G.turn = 0; G.anims = []; G.hover = null; G.last = null;
+    G.players = Array.from({ length: setup.n }, (_, i) => ({ ...PLAYERS[i], name: (setup.names[i] || '').trim() || PLAYERS[i].def, score: 0 }));
+    G.h = Array.from({ length: G.N + 1 }, () => Array(G.N).fill(-1));
+    G.v = Array.from({ length: G.N }, () => Array(G.N + 1).fill(-1));
+    G.box = Array.from({ length: G.N }, () => Array(G.N).fill(-1));
+    G.left = G.N * G.N; G.phase = 'play';
+    $('setup').hidden = true; $('over').hidden = true;
+    renderHud(); layout(); loop();
+  }
+
+  function renderHud() {
+    const hud = $('hud'); hud.innerHTML = '';
+    G.players.forEach((p, i) => {
+      const d = document.createElement('div'); d.className = 'pl' + (i === G.turn && G.phase === 'play' ? ' now' : ''); d.style.setProperty('--c', p.c); d.id = 'pl' + i;
+      d.innerHTML = `<div class="cnt">${p.score}</div><div class="av">${p.em}</div><b></b>`; d.querySelector('b').textContent = p.name;
+      hud.appendChild(d);
+    });
+  }
+  function setTurn(i) { G.turn = i; G.players.forEach((_, k) => $('pl' + k).classList.toggle('now', k === i)); }
+  function scored(i, n) {
+    const p = G.players[i]; p.score += n; const el = $('pl' + i), c = el.querySelector('.cnt');
+    c.textContent = p.score; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
+    const plus = document.createElement('div'); plus.className = 'plus'; plus.textContent = '+' + n; el.appendChild(plus); setTimeout(() => plus.remove(), 900);
+  }
+
+  /* which line is under the finger: the nearest free edge, if near enough */
+  function edgeAt(px, py) {
+    const gx = (px - L.ox) / L.s, gy = (py - L.oy) / L.s, N = G.N; let best = null, bd = 0.42;
+    const hr = Math.round(gy), hc = Math.floor(gx);
+    if (hr >= 0 && hr <= N && hc >= 0 && hc < N) { const d = Math.abs(gy - hr); if (d < bd) { bd = d; best = { t: 'h', r: hr, c: hc }; } }
+    const vc = Math.round(gx), vr = Math.floor(gy);
+    if (vc >= 0 && vc <= N && vr >= 0 && vr < N) { const d = Math.abs(gx - vc); if (d < bd) { bd = d; best = { t: 'v', r: vr, c: vc }; } }
+    if (best && (best.t === 'h' ? G.h : G.v)[best.r][best.c] >= 0) return null;
+    return best;
+  }
+  const sidesOf = (r, c) => (G.h[r][c] >= 0) + (G.h[r + 1][c] >= 0) + (G.v[r][c] >= 0) + (G.v[r][c + 1] >= 0);
+  function play(e) {
+    if (G.phase !== 'play' || !e) return;
+    const who = G.turn; (e.t === 'h' ? G.h : G.v)[e.r][e.c] = who; G.last = e;
+    G.anims.push({ k: 'line', e, who, t: 0 }); sfx.line(); if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) { /* fine */ }
+    // the boxes on either side of this line
+    const near = e.t === 'h' ? [[e.r - 1, e.c], [e.r, e.c]] : [[e.r, e.c - 1], [e.r, e.c]];
+    let made = 0;
+    near.forEach(([r, c]) => { if (r < 0 || c < 0 || r >= G.N || c >= G.N || G.box[r][c] >= 0) return; if (sidesOf(r, c) === 4) { G.box[r][c] = who; made++; G.anims.push({ k: 'box', r, c, who, t: -0.12 }); } });
+    if (made) { G.left -= made; setTimeout(() => { sfx.box(); scored(who, made); }, 120); }
+    else setTurn((who + 1) % G.players.length);
+    if (!G.left) { G.phase = 'done'; setTimeout(finish, 1100); }
+    loop();
+  }
+
+  const pos = (ev) => { const b = cv.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+  cv.addEventListener('pointermove', (ev) => { if (ev.pointerType !== 'mouse') return; const h = edgeAt(...pos(ev)); if (JSON.stringify(h) !== JSON.stringify(G.hover)) { G.hover = h; cv.style.cursor = h ? 'pointer' : 'default'; draw(); } });
+  cv.addEventListener('pointerleave', () => { G.hover = null; draw(); });
+  cv.addEventListener('pointerdown', (ev) => { ac(); ev.preventDefault(); play(edgeAt(...pos(ev))); });
+
+  /* ── drawing ── */
+  const ease = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+  const back = (t) => { t = Math.min(1, Math.max(0, t)); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function draw() {
+    const s = L.s, N = G.N; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, L.w, L.h);
+    if (G.phase === 'setup') return;
+    // the board: a clean paper card with a border in the colour of whoever is playing
+    const cur = G.players[G.turn]?.c || '#999';
+    ctx.fillStyle = '#fffdf6'; rr(4, 4, L.w - 8, L.h - 8, s * 0.42); ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = G.phase === 'play' ? cur : '#e8dfcc'; rr(4, 4, L.w - 8, L.h - 8, s * 0.42); ctx.stroke();
+    const X = (c) => L.ox + c * s, Y = (r) => L.oy + r * s, now = {};
+    G.anims.forEach((a) => { if (a.k === 'box') now[a.r + ',' + a.c] = a; });
+    // won boxes: filled with the winner's colour and animal, popping in
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const w = G.box[r][c]; if (w < 0) continue; const a = now[r + ',' + c], k = a ? back(a.t / 0.45) : 1; if (k <= 0) continue;
+      const P = G.players[w], cx = X(c) + s / 2, cy = Y(r) + s / 2, h = (s - 9) * k;
+      ctx.globalAlpha = Math.min(1, k); ctx.fillStyle = P.c + '38'; rr(cx - h / 2, cy - h / 2, h, h, s * 0.14); ctx.fill();
+      ctx.font = `${Math.round(s * 0.5 * k)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(P.em, cx, cy + s * 0.03); ctx.globalAlpha = 1;
+    }
+    // faint guides where lines can go
+    ctx.strokeStyle = 'rgba(80,60,100,.09)'; ctx.lineWidth = Math.max(2, s * 0.05); ctx.lineCap = 'round'; ctx.setLineDash([s * 0.08, s * 0.14]);
+    ctx.beginPath();
+    for (let r = 0; r <= N; r++) for (let c = 0; c < N; c++) if (G.h[r][c] < 0) { ctx.moveTo(X(c) + s * 0.18, Y(r)); ctx.lineTo(X(c + 1) - s * 0.18, Y(r)); }
+    for (let r = 0; r < N; r++) for (let c = 0; c <= N; c++) if (G.v[r][c] < 0) { ctx.moveTo(X(c), Y(r) + s * 0.18); ctx.lineTo(X(c), Y(r + 1) - s * 0.18); }
+    ctx.stroke(); ctx.setLineDash([]);
+    // the hovered line, in the colour of whoever is playing
+    const lw = Math.max(5, s * 0.13);
+    if (G.hover && G.phase === 'play') { const e = G.hover; ctx.globalAlpha = 0.4; ctx.strokeStyle = cur; ctx.lineWidth = lw; ctx.beginPath(); if (e.t === 'h') { ctx.moveTo(X(e.c), Y(e.r)); ctx.lineTo(X(e.c + 1), Y(e.r)); } else { ctx.moveTo(X(e.c), Y(e.r)); ctx.lineTo(X(e.c), Y(e.r + 1)); } ctx.stroke(); ctx.globalAlpha = 1; }
+    // drawn lines, growing from one dot to the next
+    const grow = {}; G.anims.forEach((a) => { if (a.k === 'line') grow[a.e.t + a.e.r + ',' + a.e.c] = ease(a.t / 0.18); });
+    const seg = (x0, y0, x1, y1, who, k, isLast) => {
+      const xe = x0 + (x1 - x0) * k, ye = y0 + (y1 - y0) * k, col = G.players[who].c;
+      ctx.strokeStyle = 'rgba(40,25,50,.22)'; ctx.lineWidth = lw + 4; ctx.beginPath(); ctx.moveTo(x0, y0 + 2); ctx.lineTo(xe, ye + 2); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(xe, ye); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = lw * 0.28; ctx.beginPath(); ctx.moveTo(x0, y0 - lw * 0.18); ctx.lineTo(xe, ye - lw * 0.18); ctx.stroke();
+      if (isLast && G.phase === 'play') { ctx.strokeStyle = col; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(performance.now() / 160); ctx.lineWidth = lw * 2.1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(xe, ye); ctx.stroke(); ctx.globalAlpha = 1; }
+    };
+    const L0 = G.last;
+    for (let r = 0; r <= N; r++) for (let c = 0; c < N; c++) { const w = G.h[r][c]; if (w >= 0) seg(X(c), Y(r), X(c + 1), Y(r), w, grow['h' + r + ',' + c] ?? 1, L0 && L0.t === 'h' && L0.r === r && L0.c === c); }
+    for (let r = 0; r < N; r++) for (let c = 0; c <= N; c++) { const w = G.v[r][c]; if (w >= 0) seg(X(c), Y(r), X(c), Y(r + 1), w, grow['v' + r + ',' + c] ?? 1, L0 && L0.t === 'v' && L0.r === r && L0.c === c); }
+    // the dots
+    const dr = Math.max(5, s * 0.115);
+    for (let r = 0; r <= N; r++) for (let c = 0; c <= N; c++) {
+      const x = X(c), y = Y(r);
+      ctx.fillStyle = 'rgba(40,25,50,.2)'; ctx.beginPath(); ctx.arc(x, y + 2, dr + 1, 0, 7); ctx.fill();
+      const g = ctx.createRadialGradient(x - dr * 0.35, y - dr * 0.4, dr * 0.1, x, y, dr); g.addColorStop(0, '#6c5a86'); g.addColorStop(1, '#2e2240');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, dr, 0, 7); ctx.fill();
+    }
+  }
+  let running = false, lastT = 0;
+  function loop() { if (running) return; running = true; lastT = performance.now(); requestAnimationFrame(tick); }
+  function tick(t) {
+    const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
+    G.anims.forEach((a) => { a.t += dt; }); G.anims = G.anims.filter((a) => a.t < (a.k === 'box' ? 0.5 : 0.2));
+    draw();
+    // keep going while something moves, or for the soft pulse on the last line
+    if (G.anims.length || (G.phase === 'play' && G.last)) requestAnimationFrame(tick); else running = false;
+  }
+
+  /* ── the end: everyone ranked by boxes ── */
+  function finish() {
+    G.phase = 'over'; renderHud(); sfx.win();
+    const ranked = G.players.map((p, i) => ({ ...p, i })).sort((a, b) => b.score - a.score), top = ranked[0].score, winners = ranked.filter((p) => p.score === top);
+    $('wtitle').textContent = winners.length > 1 ? '🤝 Draw!' : `🏆 ${winners[0].name} wins!`;
+    $('wtitle').style.color = winners.length > 1 ? '#2b2238' : winners[0].c;
+    const rk = $('rank'); rk.innerHTML = '';
+    ranked.forEach((p, k) => { const d = document.createElement('div'); d.className = 'rk' + (p.score === top ? ' top' : ''); d.style.setProperty('--c', p.c);
+      d.innerHTML = `<span class="em">${p.score === top ? '👑' : k + 1}</span><span class="em">${p.em}</span><span class="n"></span><span class="s">${p.score}</span>`; d.querySelector('.n').textContent = p.name; rk.appendChild(d); });
+    $('over').hidden = false; confetti();
+  }
+  function confetti() {
+    const cols = G.players.map((p) => p.c).concat(['#ffd23f', '#ffffff']);
+    for (let i = 0; i < 90; i++) { const d = document.createElement('i'); const s = 6 + Math.random() * 8;
+      d.style.cssText = `position:fixed;z-index:30;top:-20px;left:${Math.random() * 100}vw;width:${s}px;height:${s * 0.6}px;background:${cols[i % cols.length]};border-radius:2px;pointer-events:none`;
+      document.body.appendChild(d);
+      d.animate([{ transform: `translate(0,0) rotate(0)` }, { transform: `translate(${(Math.random() - 0.5) * 200}px, ${innerHeight + 40}px) rotate(${Math.random() * 900}deg)` }], { duration: 1800 + Math.random() * 1600, delay: Math.random() * 500, easing: 'cubic-bezier(.2,.6,.4,1)' }).onfinish = () => d.remove(); }
+  }
+
+  $('start').onclick = startGame;
+  $('again').onclick = startGame;
+  $('menu').onclick = () => { $('over').hidden = true; G.phase = 'setup'; $('hud').innerHTML = ''; draw(); renderSetup(); $('setup').hidden = false; };
+  $('back').onclick = () => { if (G.phase !== 'setup') { $('menu').onclick(); $('over').hidden = true; } else location.href = '/brain-games.html'; };
+
+  paintGarden(); renderSetup(); layout();
+  window.__dots = { G, setup, startGame, play, edgeAt, L: () => L, draw };
+  if (POSTER) $('back').style.display = 'none';
+})();
+</script>
+<script src="/fullscreen.js"></script>
+</body>
+</html>
