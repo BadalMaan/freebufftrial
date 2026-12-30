@@ -193,7 +193,8 @@ const topRun = (t) => { if (!t.length) return 0; let r = 1; while (r < t.length 
 function canPour(a, b) {
   if (a === b) return false; const A = G.tubes[a], B = G.tubes[b];
   if (!A.length || G.locked[a] || B.length >= CAP) return false;
-  return !B.length || B[B.length - 1] === A[A.length - 1];
+  // with players, any tube with room takes it: pour your colour on top of someone else's to block them
+  return !G.solo || !B.length || B[B.length - 1] === A[A.length - 1];
 }
 const anyMove = () => G.tubes.some((_, a) => G.tubes.some((__, b) => canPour(a, b) && !(G.tubes[b].length === 0 && topRun(G.tubes[a]) === G.tubes[a].length)));
 
