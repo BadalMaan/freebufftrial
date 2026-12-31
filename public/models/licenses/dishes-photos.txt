@@ -1,5 +1,5 @@
 Photos from Wikimedia Commons (free licences: see each file page for author and licence).
-dishes/baklava.jpg  https://commons.wikimedia.org/wiki/File:Baklava(1).png
+dishes/baklava.jpg  https://commons.wikimedia.org/wiki/File:Baklava.jpg
 dishes/bibimbap.jpg  https://commons.wikimedia.org/wiki/File:Dolsot-bibimbap.jpg
 dishes/biryani.jpg  https://commons.wikimedia.org/wiki/File:Hyderabadi_Chicken_Biryani.jpg
 dishes/borscht.jpg  https://commons.wikimedia.org/wiki/File:Borscht_served.jpg
@@ -21,11 +21,10 @@ dishes/kebab.jpg  https://commons.wikimedia.org/wiki/File:Adana_kebab.jpg
 dishes/kimchi.jpg  https://commons.wikimedia.org/wiki/File:Korean_cuisine-Kimchi-08.jpg
 dishes/lasagna.jpg  https://commons.wikimedia.org/wiki/File:Lasagne_-_stonesoup.jpg
 dishes/momo.jpg  https://commons.wikimedia.org/wiki/File:Momo_nepal.jpg
-dishes/naan.jpg  https://commons.wikimedia.org/wiki/File:Naan.jpg
 dishes/nachos.jpg  https://commons.wikimedia.org/wiki/File:Nachos-cheese.jpg
 dishes/padthai.jpg  https://commons.wikimedia.org/wiki/File:Phat_Thai_kung_Chang_Khien_street_stall.jpg
 dishes/paella.jpg  https://commons.wikimedia.org/wiki/File:01_Paella_Valenciana_original.jpg
-dishes/pasta.jpg  https://commons.wikimedia.org/wiki/File:Spaghetti_bolognese_(hozinja).jpg
+dishes/pasta.jpg  https://commons.wikimedia.org/wiki/File:Spaghetti_bolognese.jpg
 dishes/pekingduck.jpg  https://commons.wikimedia.org/wiki/File:Peking_Duck,_2014_(02).jpg
 dishes/pho.jpg  https://commons.wikimedia.org/wiki/File:Pho-Beef-Noodles-2008.jpg
 dishes/pizza.jpg  https://commons.wikimedia.org/wiki/File:Pizza-3007395.jpg
@@ -37,5 +36,6 @@ dishes/stroopwafel.jpg  https://commons.wikimedia.org/wiki/File:Stroopwafels_01.
 dishes/sushi.jpg  https://commons.wikimedia.org/wiki/File:Sushi_platter.jpg
 dishes/tacos.jpg  https://commons.wikimedia.org/wiki/File:001_Tacos_de_carnitas,_carne_asada_y_al_pastor.jpg
 dishes/tagine.jpg  https://commons.wikimedia.org/wiki/File:Moroccan_tajine.jpg
+dishes/tandoori.jpg  https://commons.wikimedia.org/wiki/File:Tandoori_Chicken.jpg
 dishes/tomyum.jpg  https://commons.wikimedia.org/wiki/File:Tom_yam_kung_maenam.jpg
 dishes/waffle.jpg  https://commons.wikimedia.org/wiki/File:Belgian_waffle.jpg

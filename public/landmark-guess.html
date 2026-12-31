@@ -325,21 +325,24 @@
   .pl.hard .minus{background:linear-gradient(180deg,#f2566a,#c41c36)}
   .pl.hard .plus{background:linear-gradient(180deg,#a463f2,#7232d0)}
   /* ---------- photo card ---------- */
-  #stage{background:
-    radial-gradient(60% 55% at 50% 48%,rgba(255,255,255,.85),rgba(255,255,255,0) 72%),
-    linear-gradient(180deg,#bfe3ff 0%,#e2f2ff 60%,#f5fbff 100%)!important}
-  #card{position:absolute;left:50%;top:var(--top,62px);bottom:calc(var(--bottom,104px) - 70px);transform:translateX(-50%);width:min(94%,980px);display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;pointer-events:none}
-  #card.in{animation:cardIn .5s cubic-bezier(.2,1.25,.4,1) forwards}
+  #stage{background:radial-gradient(28% 16% at 18% 22%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%),radial-gradient(24% 14% at 30% 18%,rgba(255,255,255,.8),rgba(255,255,255,0) 70%),radial-gradient(30% 16% at 82% 26%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%),radial-gradient(22% 12% at 70% 20%,rgba(255,255,255,.8),rgba(255,255,255,0) 70%),radial-gradient(60% 50% at 50% 60%,rgba(255,255,255,.75),rgba(255,255,255,0) 72%),linear-gradient(180deg,#8fcbff 0%,#c4e4ff 45%,#eef7ff 100%)!important}
+  #card{position:absolute;left:50%;top:var(--top,62px);bottom:calc(var(--bottom,104px) - 12px);transform:translateX(-50%);width:min(94%,1040px);display:flex;flex-direction:column;align-items:center;gap:10px;opacity:0;pointer-events:none}
+  #card.in{animation:cardIn .55s cubic-bezier(.2,1.2,.4,1) forwards;pointer-events:auto}
   #card.out{animation:cardOut .3s ease-in forwards}
-  @keyframes cardIn{from{opacity:0;transform:translateX(-50%) translateY(28px) scale(.94)}to{opacity:1;transform:translateX(-50%)}}
-  @keyframes cardOut{from{opacity:1;transform:translateX(-50%)}to{opacity:0;transform:translateX(-50%) translateY(-22px) scale(.96)}}
-  #card .ttl{flex:none;max-width:100%;padding:8px 26px 4px;border-radius:999px;background:#fff;color:#1f2a44;font-family:'Baloo 2','Trebuchet MS',system-ui,sans-serif;font-weight:800;font-size:clamp(24px,4.6vh,40px);line-height:1.15;text-align:center;box-shadow:0 10px 24px -12px rgba(20,40,80,.45),0 0 0 3px #7cc0ff inset;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #card .ph{position:relative;flex:1;min-height:0;width:100%;border-radius:24px;overflow:hidden;background:#e9eef5;box-shadow:0 22px 44px -22px rgba(20,40,80,.55),0 0 0 6px #fff}
-  #card .blur{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(24px) saturate(1.1);opacity:.75}
-  #card img{position:relative;display:block;width:100%;height:100%;object-fit:contain}
-  .ans .b{color:rgba(255,255,255,.82);margin-bottom:0}
+  @keyframes cardIn{from{opacity:0;transform:translateX(-50%) translateY(26px) scale(.95)}to{opacity:1;transform:translateX(-50%)}}
+  @keyframes cardOut{from{opacity:1;transform:translateX(-50%)}to{opacity:0;transform:translateX(-50%) translateY(-20px) scale(.97)}}
+  #card .ttl{flex:none;max-width:100%;padding:7px 30px 3px;border-radius:999px;background:linear-gradient(180deg,#fff,#f6f8fc);color:#1f2a44;font-family:'Baloo 2','Trebuchet MS',system-ui,sans-serif;font-weight:800;font-size:clamp(24px,4.6vh,42px);line-height:1.15;text-align:center;box-shadow:0 12px 26px -14px rgba(20,40,80,.5),0 0 0 3px #7cc0ff inset;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #card .ccBtn{flex:none;border:0;border-radius:999px;padding:6px 16px;font:800 15px/1.2 'Baloo 2','Trebuchet MS',system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#5db3ff,#2f86e6);box-shadow:0 6px 14px -6px rgba(30,100,200,.7);cursor:pointer;transition:transform .15s,opacity .2s}
+  #card .ccBtn:active{transform:scale(.94)}
+  #card .ccBtn.used{opacity:.45;pointer-events:none}
+  #card .ph{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+  #card img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;border:7px solid #fff;border-radius:22px;background:#fff;box-shadow:0 26px 50px -24px rgba(20,40,80,.6),0 2px 0 1px rgba(0,0,0,.04)}
+  .ans .b{color:rgba(255,255,255,.85);margin-bottom:0}
   .ans .fl{flex:0 0 auto;width:38px;height:28px;border-radius:5px;object-fit:cover;box-shadow:0 0 0 1.5px rgba(0,0,0,.12),0 3px 6px -2px rgba(0,0,0,.3)}
-  @media (max-width:760px){#card{width:94%;gap:8px}#card .ph{border-radius:18px}}
+  #answers:not(.showcc) .ans .fl,#answers:not(.showcc) .ans .b{display:none}
+  #answers.showcc .ans .b,#answers.showcc .ans .fl{animation:ccIn .35s ease-out}
+  @keyframes ccIn{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+  @media (max-width:760px){#card{width:96%;gap:7px}#card img{border-width:5px;border-radius:16px}#card .ccBtn{font-size:13px;padding:5px 12px}}
   .mode{align-items:center;justify-content:center;text-align:center;min-height:64px}
   #setup .modes{margin:16px 0 14px}
   #setup .count{margin-bottom:14px}
@@ -426,8 +429,8 @@ const ALL = [["af","Afghanistan","as"],["al","Albania","eu"],["dz","Algeria","af
 
 /* LANDMARKS: [picture, landmark, city, country code] (photos: Wikimedia Commons, see /models/licenses/landmarks-photos.txt)
    Each becomes [picture, city, continent, landmark, country code] */
-const CITIES = [["Agra", "in"], ["Delhi", "in"], ["New Delhi", "in"], ["Mumbai", "in"], ["Jaipur", "in"], ["Amritsar", "in"], ["Hyderabad", "in"], ["Kolkata", "in"], ["Chennai", "in"], ["Bengaluru", "in"], ["Chandigarh", "in"], ["Lucknow", "in"], ["Paris", "fr"], ["Lyon", "fr"], ["Marseille", "fr"], ["New York", "us"], ["San Francisco", "us"], ["Seattle", "us"], ["Los Angeles", "us"], ["Washington, D.C.", "us"], ["Chicago", "us"], ["Las Vegas", "us"], ["London", "gb"], ["Manchester", "gb"], ["Edinburgh", "gb"], ["Rome", "it"], ["Pisa", "it"], ["Milan", "it"], ["Venice", "it"], ["Florence", "it"], ["Dubai", "ae"], ["Abu Dhabi", "ae"], ["Sharjah", "ae"], ["Sydney", "au"], ["Melbourne", "au"], ["Brisbane", "au"], ["Rio de Janeiro", "br"], ["São Paulo", "br"], ["Brasília", "br"], ["Kuala Lumpur", "my"], ["Penang", "my"], ["Singapore", "sg"], ["Tokyo", "jp"], ["Kyoto", "jp"], ["Osaka", "jp"], ["Siem Reap", "kh"], ["Phnom Penh", "kh"], ["Giza", "eg"], ["Cairo", "eg"], ["Alexandria", "eg"], ["Athens", "gr"], ["Thessaloniki", "gr"], ["Barcelona", "es"], ["Madrid", "es"], ["Seville", "es"], ["Berlin", "de"], ["Munich", "de"], ["Hamburg", "de"], ["Moscow", "ru"], ["Saint Petersburg", "ru"], ["Toronto", "ca"], ["Vancouver", "ca"], ["Montreal", "ca"], ["Istanbul", "tr"], ["Ankara", "tr"], ["Izmir", "tr"], ["Cape Town", "za"], ["Johannesburg", "za"], ["Durban", "za"], ["Islamabad", "pk"], ["Lahore", "pk"], ["Karachi", "pk"], ["Bangkok", "th"], ["Chiang Mai", "th"], ["Phuket", "th"], ["Seoul", "kr"], ["Busan", "kr"], ["Beijing", "cn"], ["Shanghai", "cn"], ["Brussels", "be"], ["Antwerp", "be"], ["Amsterdam", "nl"]];
-const FLAGS = [["taj", "Taj Mahal", "Agra", "in"], ["eiffel", "Eiffel Tower", "Paris", "fr"], ["liberty", "Statue of Liberty", "New York", "us"], ["bigben", "Big Ben", "London", "gb"], ["colosseum", "Colosseum", "Rome", "it"], ["pisa", "Leaning Tower of Pisa", "Pisa", "it"], ["burj", "Burj Khalifa", "Dubai", "ae"], ["opera", "Sydney Opera House", "Sydney", "au"], ["christ", "Christ the Redeemer", "Rio de Janeiro", "br"], ["goldengate", "Golden Gate Bridge", "San Francisco", "us"], ["goldentemple", "Golden Temple", "Amritsar", "in"], ["indiagate", "India Gate", "New Delhi", "in"], ["hawamahal", "Hawa Mahal", "Jaipur", "in"], ["charminar", "Charminar", "Hyderabad", "in"], ["victoria", "Victoria Memorial", "Kolkata", "in"], ["lotus", "Lotus Temple", "New Delhi", "in"], ["petronas", "Petronas Towers", "Kuala Lumpur", "my"], ["tokyotower", "Tokyo Tower", "Tokyo", "jp"], ["angkor", "Angkor Wat", "Siem Reap", "kh"], ["pyramids", "Pyramids of Giza", "Giza", "eg"], ["acropolis", "Acropolis", "Athens", "gr"], ["sagrada", "Sagrada Família", "Barcelona", "es"], ["brandenburg", "Brandenburg Gate", "Berlin", "de"], ["towerbridge", "Tower Bridge", "London", "gb"], ["basil", "Saint Basil's Cathedral", "Moscow", "ru"], ["hagia", "Hagia Sophia", "Istanbul", "tr"], ["needle", "Space Needle", "Seattle", "us"], ["hollywood", "Hollywood Sign", "Los Angeles", "us"], ["whitehouse", "White House", "Washington, D.C.", "us"], ["table", "Table Mountain", "Cape Town", "za"], ["faisal", "Faisal Mosque", "Islamabad", "pk"], ["watarun", "Wat Arun", "Bangkok", "th"], ["notredame", "Notre-Dame", "Paris", "fr"], ["louvre", "Louvre", "Paris", "fr"], ["arc", "Arc de Triomphe", "Paris", "fr"], ["buckingham", "Buckingham Palace", "London", "gb"], ["trevi", "Trevi Fountain", "Rome", "it"], ["kiyomizu", "Kiyomizu-dera", "Kyoto", "jp"], ["harbour", "Sydney Harbour Bridge", "Sydney", "au"]].map(([k, n, city, cc]) => { const c = ALL.find((a) => a[0] === cc); return [k, city, c[2], n, cc]; });
+const CITIES = [["Agra", "in"], ["Delhi", "in"], ["New Delhi", "in"], ["Mumbai", "in"], ["Jaipur", "in"], ["Amritsar", "in"], ["Hyderabad", "in"], ["Kolkata", "in"], ["Chennai", "in"], ["Bengaluru", "in"], ["Chandigarh", "in"], ["Lucknow", "in"], ["Paris", "fr"], ["Lyon", "fr"], ["Marseille", "fr"], ["New York", "us"], ["San Francisco", "us"], ["Seattle", "us"], ["Los Angeles", "us"], ["Washington, D.C.", "us"], ["Chicago", "us"], ["Las Vegas", "us"], ["London", "gb"], ["Manchester", "gb"], ["Edinburgh", "gb"], ["Rome", "it"], ["Pisa", "it"], ["Milan", "it"], ["Venice", "it"], ["Florence", "it"], ["Dubai", "ae"], ["Abu Dhabi", "ae"], ["Sharjah", "ae"], ["Sydney", "au"], ["Melbourne", "au"], ["Brisbane", "au"], ["Rio de Janeiro", "br"], ["São Paulo", "br"], ["Brasília", "br"], ["Kuala Lumpur", "my"], ["Penang", "my"], ["Singapore", "sg"], ["Tokyo", "jp"], ["Kyoto", "jp"], ["Osaka", "jp"], ["Siem Reap", "kh"], ["Phnom Penh", "kh"], ["Giza", "eg"], ["Cairo", "eg"], ["Alexandria", "eg"], ["Athens", "gr"], ["Thessaloniki", "gr"], ["Barcelona", "es"], ["Madrid", "es"], ["Seville", "es"], ["Berlin", "de"], ["Munich", "de"], ["Hamburg", "de"], ["Moscow", "ru"], ["Saint Petersburg", "ru"], ["Toronto", "ca"], ["Vancouver", "ca"], ["Montreal", "ca"], ["Istanbul", "tr"], ["Ankara", "tr"], ["Izmir", "tr"], ["Cape Town", "za"], ["Johannesburg", "za"], ["Durban", "za"], ["Islamabad", "pk"], ["Lahore", "pk"], ["Karachi", "pk"], ["Bangkok", "th"], ["Chiang Mai", "th"], ["Phuket", "th"], ["Seoul", "kr"], ["Busan", "kr"], ["Beijing", "cn"], ["Shanghai", "cn"], ["Brussels", "be"], ["Antwerp", "be"], ["Amsterdam", "nl"], ["St. Louis", "us"], ["Jodhpur", "in"], ["Cologne", "de"], ["Lhasa", "cn"], ["Buenos Aires", "ar"], ["Budapest", "hu"], ["Prague", "cz"]];
+const FLAGS = [["taj", "Taj Mahal", "Agra", "in"], ["eiffel", "Eiffel Tower", "Paris", "fr"], ["liberty", "Statue of Liberty", "New York", "us"], ["bigben", "Big Ben", "London", "gb"], ["colosseum", "Colosseum", "Rome", "it"], ["pisa", "Leaning Tower of Pisa", "Pisa", "it"], ["burj", "Burj Khalifa", "Dubai", "ae"], ["opera", "Sydney Opera House", "Sydney", "au"], ["christ", "Christ the Redeemer", "Rio de Janeiro", "br"], ["goldengate", "Golden Gate Bridge", "San Francisco", "us"], ["goldentemple", "Golden Temple", "Amritsar", "in"], ["indiagate", "India Gate", "New Delhi", "in"], ["hawamahal", "Hawa Mahal", "Jaipur", "in"], ["charminar", "Charminar", "Hyderabad", "in"], ["victoria", "Victoria Memorial", "Kolkata", "in"], ["lotus", "Lotus Temple", "New Delhi", "in"], ["petronas", "Petronas Towers", "Kuala Lumpur", "my"], ["tokyotower", "Tokyo Tower", "Tokyo", "jp"], ["angkor", "Angkor Wat", "Siem Reap", "kh"], ["pyramids", "Pyramids of Giza", "Giza", "eg"], ["acropolis", "Acropolis", "Athens", "gr"], ["sagrada", "Sagrada Família", "Barcelona", "es"], ["brandenburg", "Brandenburg Gate", "Berlin", "de"], ["towerbridge", "Tower Bridge", "London", "gb"], ["basil", "Saint Basil's Cathedral", "Moscow", "ru"], ["hagia", "Hagia Sophia", "Istanbul", "tr"], ["needle", "Space Needle", "Seattle", "us"], ["hollywood", "Hollywood Sign", "Los Angeles", "us"], ["whitehouse", "White House", "Washington, D.C.", "us"], ["table", "Table Mountain", "Cape Town", "za"], ["faisal", "Faisal Mosque", "Islamabad", "pk"], ["watarun", "Wat Arun", "Bangkok", "th"], ["notredame", "Notre-Dame", "Paris", "fr"], ["louvre", "Louvre", "Paris", "fr"], ["arc", "Arc de Triomphe", "Paris", "fr"], ["buckingham", "Buckingham Palace", "London", "gb"], ["trevi", "Trevi Fountain", "Rome", "it"], ["kiyomizu", "Kiyomizu-dera", "Kyoto", "jp"], ["harbour", "Sydney Harbour Bridge", "Sydney", "au"], ["empire", "Empire State Building", "New York", "us"], ["gatewayarch", "Gateway Arch", "St. Louis", "us"], ["amber", "Amber Fort", "Jaipur", "in"], ["mehrangarh", "Mehrangarh Fort", "Jodhpur", "in"], ["howrah", "Howrah Bridge", "Kolkata", "in"], ["stpauls", "St Paul's Cathedral", "London", "gb"], ["royalmadrid", "Royal Palace", "Madrid", "es"], ["cologne", "Cologne Cathedral", "Cologne", "de"], ["skytree", "Tokyo Skytree", "Tokyo", "jp"], ["heaven", "Temple of Heaven", "Beijing", "cn"], ["potala", "Potala Palace", "Lhasa", "cn"], ["obelisco", "Obelisco", "Buenos Aires", "ar"], ["sphinx", "Great Sphinx", "Giza", "eg"], ["kremlin", "Moscow Kremlin", "Moscow", "ru"], ["sacre", "Sacré-Cœur", "Paris", "fr"], ["mtfuji", "Kinkaku-ji", "Kyoto", "jp"], ["parliament", "Hungarian Parliament", "Budapest", "hu"], ["charles", "Charles Bridge", "Prague", "cz"]].map(([k, n, city, cc]) => { const c = ALL.find((a) => a[0] === cc); return [k, city, c[2], n, cc]; });
 const countryName = (cc) => (ALL.find((a) => a[0] === cc) || [, cc])[1];
 const PLAYER_STYLE = [
   { emoji: '🦁', c1: '#3b82f6', c2: '#1d4ed8' }, { emoji: '🐯', c1: '#f97316', c2: '#c2410c' },
@@ -471,12 +474,15 @@ const Sound = (() => {
 /* =====================================================================
    THE PICTURE: a photo card with its name above it
    ===================================================================== */
+const CCBTN = true;
 const stage = document.getElementById('stage');
 const WEAK = (navigator.hardwareConcurrency || 8) <= 4;
 const card = document.createElement('div'); card.id = 'card';
-card.innerHTML = '<div class="ttl"></div><div class="ph"><div class="blur"></div><img alt=""></div>';
+card.innerHTML = '<div class="ttl"></div>' + (CCBTN ? '<button class="ccBtn" type="button">🌍 Show country</button>' : '') + '<div class="ph"><img alt=""></div>';
 stage.appendChild(card);
-const cardTitle = card.querySelector('.ttl'), cardImg = card.querySelector('img'), cardBlur = card.querySelector('.blur');
+const cardTitle = card.querySelector('.ttl'), cardImg = card.querySelector('img');
+const ccBtn = card.querySelector('.ccBtn');
+if (ccBtn) ccBtn.addEventListener('click', () => { document.getElementById('answers').classList.add('showcc'); ccBtn.classList.add('used'); });
 const imgCache = new Map();
 function loadFlag(item) {
   if (imgCache.has(item[0])) return imgCache.get(item[0]);
@@ -496,7 +502,8 @@ let flash = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function lower() { if (!current) return; card.classList.remove('in'); card.classList.add('out'); await wait(320); }
 async function raise(url, item) {
-  cardTitle.textContent = item[3]; cardImg.src = url; cardBlur.style.backgroundImage = `url("${url}")`;
+  cardTitle.textContent = item[3]; cardImg.src = url;
+  document.getElementById('answers').classList.remove('showcc'); if (ccBtn) ccBtn.classList.remove('used');
   card.classList.remove('out'); void card.offsetWidth; card.classList.add('in'); Sound.flap(); await wait(450);
 }
 function tick() {}
@@ -728,7 +735,7 @@ function answer(i, btn) {
       const rightBtn = [...document.querySelectorAll('.ans')][state.options.findIndex(o => o[1])];
       setTimeout(() => { rightBtn.classList.add('right'); rightBtn.querySelector('.mark').textContent = '✅'; }, 450);
       [...document.querySelectorAll('.ans')].forEach(b => b.disabled = true);
-      banner('info', `${current.flag[1]}, ${countryName(current.flag[4])}`, '', 2000);
+      banner('info', current.flag[1], '', 2000);
       setTimeout(newRound, 2300);
     }
   }
@@ -783,10 +790,10 @@ function startGame() {
 }
 $('stopBtn').onclick = () => { if (state.started) showResults(); };
 $('nextBtn').onclick = () => $('skipBtn').onclick();
-$('skipBtn').onclick = () => { if (!state.locked && current) { if (state.mode === 'easy') banner('info', `${current.flag[1]}, ${countryName(current.flag[4])}`, '', 1400); state.locked = true; setTimeout(newRound, state.mode === 'easy' ? 450 : 0); } };
+$('skipBtn').onclick = () => { if (!state.locked && current) { if (state.mode === 'easy') banner('info', current.flag[1], '', 1400); state.locked = true; setTimeout(newRound, state.mode === 'easy' ? 450 : 0); } };
 $('revealBtn').onclick = () => {
   if (state.locked || !current) return;
-  $('revealName').textContent = `${current.flag[1]}, ${countryName(current.flag[4])}`; $('hardBar').classList.add('shown');
+  $('revealName').textContent = current.flag[1]; $('hardBar').classList.add('shown');
   Sound.good(); flash = 1;
   const r = $('revealName').getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + 10, 70, .7);
   if (state.players.length > 1 && !side.classList.contains('open')) $('drawerBtn').classList.add('ask');

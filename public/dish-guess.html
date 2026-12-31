@@ -325,21 +325,22 @@
   .pl.hard .minus{background:linear-gradient(180deg,#f2566a,#c41c36)}
   .pl.hard .plus{background:linear-gradient(180deg,#a463f2,#7232d0)}
   /* ---------- photo card ---------- */
-  #stage{background:
-    radial-gradient(60% 55% at 50% 48%,rgba(255,255,255,.85),rgba(255,255,255,0) 72%),
-    linear-gradient(180deg,#ffe2c4 0%,#fff1e2 60%,#fffaf3 100%)!important}
-  #card{position:absolute;left:50%;top:var(--top,62px);bottom:calc(var(--bottom,104px) - 70px);transform:translateX(-50%);width:min(94%,980px);display:flex;flex-direction:column;align-items:center;gap:12px;opacity:0;pointer-events:none}
-  #card.in{animation:cardIn .5s cubic-bezier(.2,1.25,.4,1) forwards}
+  #stage{background:radial-gradient(70% 60% at 50% 45%,rgba(255,255,255,.9),rgba(255,255,255,0) 75%),repeating-linear-gradient(0deg,rgba(255,120,90,.07) 0 36px,transparent 36px 72px),repeating-linear-gradient(90deg,rgba(255,120,90,.07) 0 36px,transparent 36px 72px),linear-gradient(180deg,#fff4e6,#ffe6cf)!important}
+  #card{position:absolute;left:50%;top:var(--top,62px);bottom:calc(var(--bottom,104px) - 12px);transform:translateX(-50%);width:min(94%,1040px);display:flex;flex-direction:column;align-items:center;gap:10px;opacity:0;pointer-events:none}
+  #card.in{animation:cardIn .55s cubic-bezier(.2,1.2,.4,1) forwards;pointer-events:auto}
   #card.out{animation:cardOut .3s ease-in forwards}
-  @keyframes cardIn{from{opacity:0;transform:translateX(-50%) translateY(28px) scale(.94)}to{opacity:1;transform:translateX(-50%)}}
-  @keyframes cardOut{from{opacity:1;transform:translateX(-50%)}to{opacity:0;transform:translateX(-50%) translateY(-22px) scale(.96)}}
-  #card .ttl{flex:none;max-width:100%;padding:8px 26px 4px;border-radius:999px;background:#fff;color:#1f2a44;font-family:'Baloo 2','Trebuchet MS',system-ui,sans-serif;font-weight:800;font-size:clamp(24px,4.6vh,40px);line-height:1.15;text-align:center;box-shadow:0 10px 24px -12px rgba(20,40,80,.45),0 0 0 3px #ffb46b inset;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #card .ph{position:relative;flex:1;min-height:0;width:100%;border-radius:24px;overflow:hidden;background:#e9eef5;box-shadow:0 22px 44px -22px rgba(20,40,80,.55),0 0 0 6px #fff}
-  #card .blur{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(24px) saturate(1.1);opacity:.75}
-  #card img{position:relative;display:block;width:100%;height:100%;object-fit:contain}
-  .ans .b{color:rgba(255,255,255,.82);margin-bottom:0}
+  @keyframes cardIn{from{opacity:0;transform:translateX(-50%) translateY(26px) scale(.95)}to{opacity:1;transform:translateX(-50%)}}
+  @keyframes cardOut{from{opacity:1;transform:translateX(-50%)}to{opacity:0;transform:translateX(-50%) translateY(-20px) scale(.97)}}
+  #card .ttl{flex:none;max-width:100%;padding:7px 30px 3px;border-radius:999px;background:linear-gradient(180deg,#fff,#f6f8fc);color:#1f2a44;font-family:'Baloo 2','Trebuchet MS',system-ui,sans-serif;font-weight:800;font-size:clamp(24px,4.6vh,42px);line-height:1.15;text-align:center;box-shadow:0 12px 26px -14px rgba(20,40,80,.5),0 0 0 3px #ffb46b inset;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #card .ccBtn{flex:none;border:0;border-radius:999px;padding:6px 16px;font:800 15px/1.2 'Baloo 2','Trebuchet MS',system-ui,sans-serif;color:#fff;background:linear-gradient(180deg,#5db3ff,#2f86e6);box-shadow:0 6px 14px -6px rgba(30,100,200,.7);cursor:pointer;transition:transform .15s,opacity .2s}
+  #card .ccBtn:active{transform:scale(.94)}
+  #card .ccBtn.used{opacity:.45;pointer-events:none}
+  #card .ph{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+  #card img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;border:7px solid #fff;border-radius:22px;background:#fff;box-shadow:0 26px 50px -24px rgba(20,40,80,.6),0 2px 0 1px rgba(0,0,0,.04)}
+  .ans .b{color:rgba(255,255,255,.85);margin-bottom:0}
   .ans .fl{flex:0 0 auto;width:38px;height:28px;border-radius:5px;object-fit:cover;box-shadow:0 0 0 1.5px rgba(0,0,0,.12),0 3px 6px -2px rgba(0,0,0,.3)}
-  @media (max-width:760px){#card{width:94%;gap:8px}#card .ph{border-radius:18px}}
+  
+  @media (max-width:760px){#card{width:96%;gap:7px}#card img{border-width:5px;border-radius:16px}#card .ccBtn{font-size:13px;padding:5px 12px}}
   .mode{align-items:center;justify-content:center;text-align:center;min-height:64px}
   #setup .modes{margin:16px 0 14px}
   #setup .count{margin-bottom:14px}
@@ -426,7 +427,7 @@ const ALL = [["af","Afghanistan","as"],["al","Albania","eu"],["dz","Algeria","af
 
 /* DISHES: [picture, dish, country code] (photos: Wikimedia Commons, see /models/licenses/dishes-photos.txt)
    Each becomes [picture, country, continent, dish, country code] */
-const FLAGS = [["pizza", "Pizza", "it"], ["pasta", "Spaghetti", "it"], ["sushi", "Sushi", "jp"], ["ramen", "Ramen", "jp"], ["tacos", "Tacos", "mx"], ["burrito", "Burrito", "mx"], ["croissant", "Croissant", "fr"], ["paella", "Paella", "es"], ["biryani", "Biryani", "in"], ["dosa", "Dosa", "in"], ["butterchicken", "Butter Chicken", "in"], ["kimchi", "Kimchi", "kr"], ["bibimbap", "Bibimbap", "kr"], ["pekingduck", "Peking Duck", "cn"], ["padthai", "Pad Thai", "th"], ["tomyum", "Tom Yum", "th"], ["pho", "Pho", "vn"], ["rendang", "Rendang", "id"], ["burger", "Hamburger", "us"], ["hotdog", "Hot Dog", "us"], ["fishchips", "Fish and Chips", "gb"], ["borscht", "Borscht", "ua"], ["baklava", "Baklava", "tr"], ["hummus", "Hummus", "lb"], ["feijoada", "Feijoada", "br"], ["poutine", "Poutine", "ca"], ["stroopwafel", "Stroopwafel", "nl"], ["momo", "Momo", "np"], ["fondue", "Fondue", "ch"], ["waffle", "Waffles", "be"], ["falafel", "Falafel", "eg"], ["tagine", "Tagine", "ma"], ["gulab", "Gulab Jamun", "in"], ["idli", "Idli", "in"], ["naan", "Naan", "in"], ["kebab", "Kebab", "tr"], ["shawarma", "Shawarma", "lb"], ["nachos", "Nachos", "mx"], ["lasagna", "Lasagna", "it"], ["chole", "Chole Bhature", "in"]].map(([k, n, cc]) => { const c = ALL.find((a) => a[0] === cc); return [k, c[1], c[2], n, cc]; });
+const FLAGS = [["pizza", "Pizza", "it"], ["pasta", "Spaghetti", "it"], ["sushi", "Sushi", "jp"], ["ramen", "Ramen", "jp"], ["tacos", "Tacos", "mx"], ["burrito", "Burrito", "mx"], ["croissant", "Croissant", "fr"], ["paella", "Paella", "es"], ["biryani", "Biryani", "in"], ["dosa", "Dosa", "in"], ["butterchicken", "Butter Chicken", "in"], ["kimchi", "Kimchi", "kr"], ["bibimbap", "Bibimbap", "kr"], ["pekingduck", "Peking Duck", "cn"], ["padthai", "Pad Thai", "th"], ["tomyum", "Tom Yum", "th"], ["pho", "Pho", "vn"], ["rendang", "Rendang", "id"], ["burger", "Hamburger", "us"], ["hotdog", "Hot Dog", "us"], ["fishchips", "Fish and Chips", "gb"], ["borscht", "Borscht", "ua"], ["baklava", "Baklava", "tr"], ["hummus", "Hummus", "lb"], ["feijoada", "Feijoada", "br"], ["poutine", "Poutine", "ca"], ["stroopwafel", "Stroopwafel", "nl"], ["momo", "Momo", "np"], ["fondue", "Fondue", "ch"], ["waffle", "Waffles", "be"], ["falafel", "Falafel", "eg"], ["tagine", "Tagine", "ma"], ["gulab", "Gulab Jamun", "in"], ["idli", "Idli", "in"], ["kebab", "Kebab", "tr"], ["shawarma", "Shawarma", "lb"], ["nachos", "Nachos", "mx"], ["lasagna", "Lasagna", "it"], ["chole", "Chole Bhature", "in"], ["tandoori", "Tandoori Chicken", "in"]].map(([k, n, cc]) => { const c = ALL.find((a) => a[0] === cc); return [k, c[1], c[2], n, cc]; });
 const PLAYER_STYLE = [
   { emoji: '🦁', c1: '#3b82f6', c2: '#1d4ed8' }, { emoji: '🐯', c1: '#f97316', c2: '#c2410c' },
   { emoji: '🦊', c1: '#a855f7', c2: '#7e22ce' }, { emoji: '🐼', c1: '#10b981', c2: '#047857' },
@@ -469,12 +470,15 @@ const Sound = (() => {
 /* =====================================================================
    THE PICTURE: a photo card with its name above it
    ===================================================================== */
+const CCBTN = false;
 const stage = document.getElementById('stage');
 const WEAK = (navigator.hardwareConcurrency || 8) <= 4;
 const card = document.createElement('div'); card.id = 'card';
-card.innerHTML = '<div class="ttl"></div><div class="ph"><div class="blur"></div><img alt=""></div>';
+card.innerHTML = '<div class="ttl"></div>' + (CCBTN ? '<button class="ccBtn" type="button">🌍 Show country</button>' : '') + '<div class="ph"><img alt=""></div>';
 stage.appendChild(card);
-const cardTitle = card.querySelector('.ttl'), cardImg = card.querySelector('img'), cardBlur = card.querySelector('.blur');
+const cardTitle = card.querySelector('.ttl'), cardImg = card.querySelector('img');
+const ccBtn = card.querySelector('.ccBtn');
+if (ccBtn) ccBtn.addEventListener('click', () => { document.getElementById('answers').classList.add('showcc'); ccBtn.classList.add('used'); });
 const imgCache = new Map();
 function loadFlag(item) {
   if (imgCache.has(item[0])) return imgCache.get(item[0]);
@@ -494,7 +498,8 @@ let flash = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function lower() { if (!current) return; card.classList.remove('in'); card.classList.add('out'); await wait(320); }
 async function raise(url, item) {
-  cardTitle.textContent = item[3]; cardImg.src = url; cardBlur.style.backgroundImage = `url("${url}")`;
+  cardTitle.textContent = item[3]; cardImg.src = url;
+  document.getElementById('answers').classList.remove('showcc'); if (ccBtn) ccBtn.classList.remove('used');
   card.classList.remove('out'); void card.offsetWidth; card.classList.add('in'); Sound.flap(); await wait(450);
 }
 function tick() {}
@@ -625,7 +630,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.ra
 // the best-known countries come first: each deck shows every one of them once
 // (about 70 % of the flags) mixed with 15 others (about 30 %); the others take
 // turns from deck to deck so every country still comes up over time
-const POPULAR = ['pizza','pasta','sushi','ramen','tacos','burger','hotdog','fishchips','croissant','biryani','butterchicken','dosa','idli','naan','chole','gulab','momo','kimchi','padthai','pekingduck','waffle','baklava','falafel','kebab','shawarma','nachos','lasagna','paella'];
+const POPULAR = ['pizza','pasta','sushi','ramen','tacos','burger','hotdog','fishchips','croissant','biryani','butterchicken','dosa','idli','chole','gulab','momo','kimchi','padthai','pekingduck','waffle','baklava','falafel','kebab','shawarma','nachos','lasagna','paella'];
 const POP_IDX = FLAGS.map((_, i) => i).filter(i => POPULAR.includes(FLAGS[i][0]));
 const OTHER_IDX = FLAGS.map((_, i) => i).filter(i => !POPULAR.includes(FLAGS[i][0]));
 const OTHERS_PER_DECK = OTHER_IDX.length;
