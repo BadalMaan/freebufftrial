@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#8fd3ff">
+<title>Compass Duel</title>
+<script type="importmap">
+{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}
+</script>
+<link rel="modulepreload" href="/vendor/three.module.js" crossorigin />
+<link rel="modulepreload" href="/compass-duel.js" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #bfe6ff; touch-action: manipulation; }
+  body { font-family: 'Baloo 2', system-ui, sans-serif; color: #1e2a44; -webkit-user-select: none; user-select: none; }
+  button { font-family: inherit; border: 0; cursor: pointer; background: none; color: inherit; }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* name tags above heads */
+  #tags { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+  .tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; transform: translate(-50%, -100%); transition: opacity .3s; will-change: transform; }
+  .tag b { font-size: 14px; font-weight: 800; color: #fff; line-height: 1; padding: 5px 11px 3px; border-radius: 999px; background: var(--c); box-shadow: 0 3px 0 rgba(0,0,0,.18), 0 6px 14px -6px rgba(0,0,0,.45); white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+  .tag .hp { width: 62px; height: 8px; border-radius: 6px; background: rgba(20,30,50,.35); overflow: hidden; box-shadow: 0 0 0 2px #fff; }
+  .tag .hp i { display: block; height: 100%; width: 100%; border-radius: 6px; background: linear-gradient(90deg, #22c55e, #4ade80); transition: width .6s cubic-bezier(.2,.8,.2,1), background .3s; }
+  .tag .hp i.half { background: linear-gradient(90deg, #f97316, #fbbf24); }
+  .tag .pw { position: absolute; bottom: calc(100% + 4px); font-size: 30px; line-height: 1; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); transform: scale(0); transition: transform .45s cubic-bezier(.3,1.6,.5,1); }
+  .tag .pw.on { transform: scale(1); }
+  .tag.dead b { background: #8b93a3; }
+  .tag.dead .hp { opacity: .4; }
+  .tag.now b { box-shadow: 0 0 0 3px #fff, 0 0 18px 4px var(--c); }
+  .dmg { position: fixed; z-index: 3; pointer-events: none; font-size: 34px; font-weight: 800; color: #ff3b4f; -webkit-text-stroke: 2px #fff; paint-order: stroke; transform: translate(-50%, -50%); animation: dmg 1.3s ease-out forwards; }
+  @keyframes dmg { 0% { opacity: 0; transform: translate(-50%, -20%) scale(.5); } 15% { opacity: 1; transform: translate(-50%, -60%) scale(1.25); } 100% { opacity: 0; transform: translate(-50%, -190%) scale(1); } }
+
+  /* HUD */
+  #quit { position: fixed; z-index: 6; top: max(12px, env(safe-area-inset-top)); left: 12px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.92); font-size: 20px; font-weight: 800; color: #394766; box-shadow: 0 6px 16px -6px rgba(20,40,80,.45); }
+  #banner { position: fixed; z-index: 5; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translate(-50%, -140%); display: flex; align-items: center; gap: 10px; padding: 8px 22px 6px; border-radius: 999px; background: #fff; font-size: 22px; font-weight: 800; box-shadow: 0 8px 22px -8px rgba(20,40,80,.5); transition: transform .45s cubic-bezier(.3,1.4,.5,1); white-space: nowrap; }
+  #banner.on { transform: translate(-50%, 0); }
+  #banner .d { width: 16px; height: 16px; border-radius: 50%; background: var(--c, #888); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--c, #888); }
+  #spin { position: fixed; z-index: 5; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); transform: translate(-50%, 200%); padding: 12px 40px 8px; border-radius: 26px; font-size: 30px; font-weight: 800; color: #fff; background: linear-gradient(180deg, #ffb547, #ff7a1a); box-shadow: 0 6px 0 #c4560b, 0 16px 30px -10px rgba(160,70,0,.6); transition: transform .4s cubic-bezier(.3,1.4,.5,1); }
+  #spin.on { transform: translate(-50%, 0); animation: pulse 1.4s ease-in-out .4s infinite; }
+  #spin:active { box-shadow: 0 2px 0 #c4560b; }
+  @keyframes pulse { 50% { transform: translate(-50%, 0) scale(1.06); } }
+  #targets { position: fixed; z-index: 5; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: min(94vw, 760px); transition: opacity .3s, transform .3s; }
+  #targets[hidden] { display: flex; opacity: 0; pointer-events: none; transform: translate(-50%, 30px); }
+  #targets button { display: flex; align-items: center; gap: 8px; padding: 9px 18px 6px 10px; border-radius: 18px; background: #fff; font-size: 19px; font-weight: 800; box-shadow: 0 5px 0 var(--c), 0 12px 24px -10px rgba(20,40,80,.5); }
+  #targets button i { width: 26px; height: 26px; border-radius: 50%; background: var(--c); display: grid; place-items: center; font-style: normal; font-size: 14px; }
+  #targets button:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--c); }
+
+  /* screens */
+  .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 18px; background: radial-gradient(120% 90% at 50% 20%, rgba(255,255,255,.35), rgba(120,190,240,.55)); backdrop-filter: blur(3px); }
+  .screen[hidden] { display: none; }
+  .card { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 22px 22px 24px; border-radius: 30px; background: #fff; box-shadow: 0 30px 60px -20px rgba(20,50,100,.55); text-align: center; }
+  .card h1 { font-size: 44px; line-height: 1; font-weight: 800; margin: 4px 0 16px; background: linear-gradient(180deg, #ffb547, #f0650f); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 #ffe1bd); }
+  #count { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  #count button { width: 50px; height: 50px; border-radius: 16px; font-size: 24px; font-weight: 800; background: #f1f4fb; box-shadow: inset 0 0 0 2px #e0e6f3; }
+  #count button.on { color: #fff; background: linear-gradient(180deg, #ffb547, #ff7a1a); box-shadow: 0 4px 0 #c4560b; }
+  #names { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-bottom: 18px; }
+  .nm { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 16px; background: #f6f8fd; box-shadow: inset 0 0 0 2px var(--c); }
+  .nm i { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; background: var(--c); color: #fff; font-style: normal; font-weight: 800; display: grid; place-items: center; font-size: 15px; }
+  .nm input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; font: 800 17px 'Baloo 2', sans-serif; color: #1e2a44; padding-top: 3px; }
+  .go { padding: 12px 44px 8px; border-radius: 22px; font-size: 28px; font-weight: 800; color: #fff; background: linear-gradient(180deg, #4ade80, #16a34a); box-shadow: 0 6px 0 #0f7a36, 0 14px 26px -10px rgba(10,110,50,.6); }
+  .go:active { transform: translateY(4px); box-shadow: 0 2px 0 #0f7a36; }
+  .go.alt { background: linear-gradient(180deg, #7cc4ff, #3b82f6); box-shadow: 0 6px 0 #1f5fc4; }
+  #over .card h2 { font-size: 46px; line-height: 1.1; font-weight: 800; margin: 6px 0 18px; color: #f0650f; }
+  #over .row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  #over { background: transparent; backdrop-filter: none; align-items: end; padding-bottom: max(26px, env(safe-area-inset-bottom)); }
+  #over .card { width: auto; padding: 16px 24px 20px; }
+  @media (max-width: 520px) {
+    .card h1 { font-size: 36px; }
+    #names { grid-template-columns: 1fr 1fr; gap: 7px; }
+    .nm input { font-size: 15px; }
+    #count button { width: 42px; height: 46px; font-size: 21px; }
+    #targets button { font-size: 16px; padding: 7px 13px 4px 7px; }
+    #banner { font-size: 18px; }
+    .tag b { font-size: 12px; padding: 4px 8px 2px; }
+    .tag .hp { width: 46px; height: 6px; }
+    .tag .pw { font-size: 24px; }
+  }
+  body.poster #quit, body.poster #banner, body.poster #spin, body.poster #targets, body.poster .screen, body.poster #gp-fullscreen, body.poster #tags { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="tags"></div>
+<button id="quit" title="Back">✕</button>
+<div id="banner"><span class="d"></span><span id="btxt"></span></div>
+<button id="spin">🧭 SPIN</button>
+<div id="targets" hidden></div>
+
+<div class="screen" id="setup">
+  <div class="card">
+    <h1>COMPASS DUEL</h1>
+    <div id="count"></div>
+    <div id="names"></div>
+    <button class="go" id="start">▶ PLAY</button>
+  </div>
+</div>
+<div class="screen" id="over" hidden>
+  <div class="card">
+    <h2 id="wname"></h2>
+    <div class="row"><button class="go" id="again">🔁 AGAIN</button><button class="go alt" id="menu">MENU</button></div>
+  </div>
+</div>
+<script src="/fullscreen.js"></script>
+<script type="module" src="/compass-duel.js"></script>
+</body>
+</html>
