@@ -3,7 +3,9 @@
    The shooter picks anyone and fires: a hit takes 50%, so two hits knock a player out.
    Each round up to 3 other players secretly hold a power that nobody knows about
    until the bullet arrives: Shield blocks it, Bounce Back sends it to the shooter,
-   Turn Away sends it to someone else. Powers work on their own. Last one sitting wins. */
+   Turn Away sends it to someone else, Dodge jumps out of the way, Ghost lets it pass
+   through to whoever sits behind, Heal turns it into a heart, Split breaks it in two
+   for two other players, and Bomb blows it up on both neighbours. Powers work on their own. Last one sitting wins. */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createHeroRig, setHeroMode, updateHeroRig } from './maze-heroes.js';
@@ -17,6 +19,11 @@ const POWERS = {
   shield: { icon: '🛡️', col: '#38bdf8' },
   reflect: { icon: '🔁', col: '#facc15' },
   redirect: { icon: '↪️', col: '#c084fc' },
+  dodge: { icon: '💨', col: '#e2e8f0' },
+  ghost: { icon: '👻', col: '#bae6fd' },
+  heal: { icon: '💚', col: '#4ade80' },
+  split: { icon: '✨', col: '#f472b6' },
+  bomb: { icon: '💣', col: '#fb923c' },
 };
 const SEAT_Y = 0.2, TABLE_TOP = 0.92, CHEST = 1.08;
 const rnd = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; };
@@ -59,6 +66,11 @@ const sfx = {
   redirect: () => { tone(300, 1200, 0.45, 'sine', 0.09); tone(450, 1800, 0.4, 'sine', 0.05, 0.08); },
   out: () => [392, 330, 262, 196].forEach((f, i) => tone(f, f * 0.98, 0.25, 'triangle', 0.09, i * 0.12)),
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f * 1.01, 0.3, 'triangle', 0.1, i * 0.1)),
+  whoosh: () => { noise(0.35, 0.3, 900); tone(500, 200, 0.3, 'sine', 0.05); },
+  ghost: () => { tone(700, 350, 0.6, 'sine', 0.07); tone(1050, 520, 0.6, 'sine', 0.04, 0.05); },
+  heal: () => [660, 880, 1100, 1320].forEach((f, i) => tone(f, f * 1.02, 0.2, 'sine', 0.08, i * 0.07)),
+  split: () => { tone(1200, 2400, 0.2, 'triangle', 0.08); tone(1200, 600, 0.2, 'triangle', 0.08, 0.06); },
+  boom: () => { noise(0.9, 0.7, 500); tone(120, 40, 0.8, 'sawtooth', 0.12); },
   reveal: () => [880, 1175, 1568].forEach((f, i) => tone(f, f, 0.18, 'sine', 0.06, i * 0.08)),
 };
 
@@ -379,7 +391,7 @@ function makePlayers(n) {
     tag.innerHTML = '<span class="pw"></span><b></b><div class="hp"><i></i></div>'; tag.querySelector('b').textContent = name;
     $('tags').appendChild(tag);
     const p = { i, name, color: COLORS[i], ang, dir, seat, holder, rig, blaster, ring, hit, tag, hp: 100, dead: false,
-      yaw0, yaw: 0, yawT: 0, aimK: 0, aimT: 0, fallT: -1, stars: null, power: null };
+      yaw0, yaw: 0, yawT: 0, dodgeT: -1, dodgeSide: 1, aimK: 0, aimT: 0, fallT: -1, stars: null, power: null };
     hit.userData.p = p;
     players.push(p);
   }
@@ -398,6 +410,13 @@ function posePlayer(p, dt) {
   updateHeroRig(r, dt);
   p.yaw = lerpAngle(p.yaw, p.yawT, damp(7, dt));
   p.holder.rotation.y = p.yaw;
+  if (p.dodgeT >= 0) {
+    p.dodgeT = Math.min(1, p.dodgeT + dt * 1.5);
+    const k = Math.sin(p.dodgeT * Math.PI);
+    p.holder.position.set(p.dodgeSide * k * 0.75, k * 0.45, -k * 0.2);
+    p.holder.rotation.z = -p.dodgeSide * k * 0.35;
+    if (p.dodgeT >= 1) { p.dodgeT = -1; p.holder.position.set(0, 0, 0); p.holder.rotation.z = 0; }
+  }
   p.aimK += (p.aimT - p.aimK) * damp(9, dt);
   if (p.fallT >= 0) {
     // knocked off the chair, onto the patio behind it
@@ -545,6 +564,59 @@ function portalFx(p, from) {
     g.scale.setScalar(0.01 + s); sw.rotation.z -= 0.12;
   } });
 }
+const heartTex = canvasTex(128, 128, (x) => {
+  x.translate(64, 70); x.beginPath();
+  x.moveTo(0, 38); x.bezierCurveTo(-70, -8, -40, -62, 0, -26); x.bezierCurveTo(40, -62, 70, -8, 0, 38); x.closePath();
+  const g = x.createLinearGradient(0, -50, 0, 40); g.addColorStop(0, '#86efac'); g.addColorStop(1, '#16a34a');
+  x.fillStyle = g; x.fill(); x.lineWidth = 6; x.strokeStyle = '#fff'; x.stroke();
+});
+function heartFx(p) {
+  const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false }));
+  const gl = new THREE.Sprite(glowMat('#4ade80', 0.8));
+  const c = chestOf(p); h.position.copy(c); gl.position.copy(c); scene.add(gl); scene.add(h);
+  fx.push({ obj: h, t: 0, life: 1.8, upd: (e, k) => {
+    const pop = Math.min(1, e.t / 0.25), s = (0.3 + pop * 0.9) * (1 + Math.sin(e.t * 14) * 0.06);
+    h.scale.setScalar(s); h.position.y = c.y + k * 0.9; h.material.opacity = k < 0.7 ? 1 : (1 - k) / 0.3;
+    gl.position.copy(h.position); gl.scale.setScalar(s * 2.2); gl.material.opacity = 0.8 * (1 - k);
+    if (k >= 1) scene.remove(gl);
+  } });
+}
+function ghostFx(p) {
+  const saved = [];
+  p.rig.root.traverse((o) => { if (o.isMesh) { saved.push([o, o.material]); o.material = o.material.clone(); o.material.transparent = true; o.material.depthWrite = false; } });
+  const gl = new THREE.Sprite(glowMat('#dbeafe', 0.7)); gl.position.copy(chestOf(p)); gl.scale.setScalar(1.8); scene.add(gl);
+  fx.push({ obj: gl, t: 0, life: 2.0, upd: (e, k) => {
+    const a = k < 0.15 ? 1 - k / 0.15 * 0.78 : k > 0.8 ? 0.22 + (k - 0.8) / 0.2 * 0.78 : 0.22 + Math.sin(e.t * 18) * 0.05;
+    saved.forEach(([o]) => { o.material.opacity = a; });
+    gl.material.opacity = 0.7 * Math.sin(k * Math.PI);
+    if (k >= 1) saved.forEach(([o, m]) => { o.material.dispose(); o.material = m; });
+  } });
+}
+function boomFx(c) {
+  burst(c, '#fb923c', 120, 6, 1.0, -2); burst(c, '#fde047', 80, 4, 0.8, -1); burst(c, '#78716c', 40, 2, 1.4, 1.2);
+  const f = new THREE.Sprite(glowMat('#ff8a3d', 1)); f.position.copy(c); scene.add(f);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffb36b', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.copy(c).setY(TABLE_TOP + 0.05); scene.add(ring);
+  fx.push({ obj: f, t: 0, life: 0.9, upd: (e, k) => { f.scale.setScalar(0.5 + Math.sqrt(k) * 5); f.material.opacity = 1 - k;
+    ring.scale.setScalar(0.3 + k * 3.2); ring.material.opacity = 1 - k; if (k >= 1) { scene.remove(ring); ring.geometry.dispose(); } } });
+}
+function miniShot(from, q, side) {
+  return new Promise((done) => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), new THREE.MeshBasicMaterial({ color: '#ffffff' })));
+    const gl = new THREE.Sprite(glowMat(POWERS.split.col, 1)); gl.scale.setScalar(0.45); g.add(gl);
+    g.position.copy(from); scene.add(g);
+    const to = chestOf(q), mid = from.clone().lerp(to, 0.5);
+    const off = new V3(-(to.z - from.z), 0, to.x - from.x).normalize().multiplyScalar(side * 0.9); mid.add(off).setY(mid.y + 0.7);
+    const dur = Math.max(0.7, from.distanceTo(to) / 6);
+    let lastP = from.clone();
+    fx.push({ obj: g, t: 0, life: dur, upd: (e, k) => {
+      const t = 1 - Math.pow(1 - k, 1.6); g.position.copy(bez(from, mid, to, t));
+      if (g.position.distanceTo(lastP) > 0.12) { burst(g.position.clone(), POWERS.split.col, 2, 0.3, 0.35, 0); lastP.copy(g.position); }
+      if (k >= 1) done();
+    } });
+  });
+}
 function hitFx(p, from) {
   const c = chestOf(p);
   burst(c, '#ffb340', 60, 4.2, 0.7); burst(c, '#ff3b4f', 30, 2.4, 0.9);
@@ -610,9 +682,9 @@ function banner(text, color) {
   if (!text) { b.classList.remove('on'); return; }
   b.style.setProperty('--c', color || '#ff7a1a'); $('btxt').textContent = text; b.classList.add('on');
 }
-function dmgPop(p, text) {
+function dmgPop(p, text, color) {
   const v = chestOf(p).setY(1.55).project(camera);
-  const d = document.createElement('div'); d.className = 'dmg'; d.textContent = text;
+  const d = document.createElement('div'); d.className = 'dmg'; d.textContent = text; if (color) d.style.color = color;
   d.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + 'px'; d.style.top = ((-v.y * 0.5 + 0.5) * innerHeight) + 'px';
   document.body.appendChild(d); setTimeout(() => d.remove(), 1400);
 }
@@ -651,7 +723,7 @@ function assignPowers(shooter) {
   players.forEach((p) => { p.power = null; });
   const others = alive().filter((p) => p !== shooter);
   const count = Math.min(3, Math.max(0, others.length - 1));
-  const kinds = ['shield', 'reflect', 'redirect'];
+  const kinds = Object.keys(POWERS);
   shuffle(others).slice(0, count).forEach((p) => { p.power = pick(kinds); });
 }
 
@@ -733,19 +805,80 @@ async function shootAt(target) {
   while (true) {
     const end = chestOf(to);
     const pw = to !== S && to.power && !used.has(to) ? to.power : null;
-    await fly(from, end, pw ? 0.85 : 0.05, ctrl);
+    const stop = !pw ? 0.05 : pw === 'dodge' ? 1.5 : pw === 'heal' || pw === 'bomb' ? 0.55 : 0.85;
+    await fly(from, end, stop, ctrl);
     from = bullet.position.clone(); ctrl = null; legs++;
-    if (!pw || legs > 4) { await hitPlayer(to, prev); break; }
+    if (!pw || legs > 5) { await hitPlayer(to, prev); break; }
     used.add(to);
     showPower(to);
+    const dIn = bullet.userData.dir ? bullet.userData.dir.clone() : end.clone().sub(from).normalize();
     if (pw === 'shield') {
       bullet.visible = false; cam.shake = 0.4;
       burst(from, POWERS.shield.col, 50, 3, 0.7); shieldFx(to, from); sfx.shield();
-      sideView(to, S); banner('🛡️ ' + to.name, POWERS.shield.col);
+      sideView(to, prev); banner('🛡️ ' + to.name, POWERS.shield.col);
       await wait(1800); break;
     }
+    if (pw === 'heal') {
+      bullet.visible = false; sideView(to, prev); banner('💚 ' + to.name, POWERS.heal.col); sfx.heal();
+      heartFx(to); burst(chestOf(to), '#4ade80', 60, 2.2, 1.0, 1.5);
+      const gain = Math.min(50, 100 - to.hp); to.hp += gain; updateTag(to);
+      dmgPop(to, '+' + gain + '%', '#16a34a');
+      await wait(1900); break;
+    }
+    if (pw === 'dodge' || pw === 'ghost') {
+      banner(POWERS[pw].icon + ' ' + to.name, POWERS[pw].col);
+      sideView(to, prev); cam.k = 5;
+      let behind = null;
+      if (pw === 'dodge') {
+        const right = new V3(-dIn.z, 0, dIn.x);
+        to.dodgeSide = rnd() < 0.5 ? 1 : -1; to.dodgeT = 0; sfx.whoosh();
+        burst(to.seat.position.clone().setY(0.3), '#f1f5f9', 30, 1.6, 0.8, 0.5);
+        void right;
+      } else {
+        ghostFx(to); sfx.ghost();
+        // the bullet passes through to whoever sits straight behind
+        const T = chestOf(to);
+        let best = 1.0;
+        alive().forEach((q) => {
+          if (q === to || q === S) return;
+          const v = chestOf(q).sub(T), t = v.dot(dIn); if (t < 0.4) return;
+          const perp = v.clone().addScaledVector(dIn, -t).length(); if (perp < best) { best = perp; behind = q; }
+        });
+      }
+      await wait(pw === 'dodge' ? 380 : 650);
+      if (behind) { prev = to; to = behind; cam.mode = 'bullet'; continue; }
+      // no one there: it flies on into the hedge
+      const miss = end.clone().addScaledVector(dIn, patioR + 0.6 - seatR).setY(0.75);
+      await fly(bullet.position.clone(), miss, 0.05);
+      burst(bullet.position.clone(), '#a3e635', 40, 2.4, 0.8); sfx.hit(); bullet.visible = false;
+      sideView(to, prev);
+      await wait(1500); break;
+    }
+    if (pw === 'split') {
+      bullet.visible = false; banner('✨ ' + to.name, POWERS.split.col); sfx.split(); cam.shake = 0.3;
+      burst(from, POWERS.split.col, 60, 3, 0.7, 0);
+      const pool = shuffle(alive().filter((q) => q !== to)).slice(0, 2);
+      cam.mode = 'side'; cam.k = 2.6; topView(true); cam.k = 2.6;
+      await Promise.all(pool.map((q, k) => miniShot(from, q, k ? 1 : -1)));
+      sfx.hit(); cam.shake = 0.7;
+      const outs = pool.filter((q) => damage(q));
+      await wait(500); outs.forEach(knockOut); if (outs.length) sfx.out();
+      await wait(1600); break;
+    }
+    if (pw === 'bomb') {
+      bullet.visible = false; banner('💣 ' + to.name, POWERS.bomb.col); sfx.boom(); cam.shake = 1.4;
+      boomFx(chestOf(to));
+      const ring = alive().sort((a, b) => a.i - b.i), k = ring.indexOf(to);
+      const near = [...new Set([ring[(k + 1) % ring.length], ring[(k - 1 + ring.length) % ring.length]])].filter((q) => q !== to);
+      cam.mode = 'side'; cam.k = 2.4;
+      cam.tPos.copy(to.seat.position).multiplyScalar(0.2).setY(seatR * 1.5 + 2.6).addScaledVector(to.dir, -0.2);
+      cam.tLook.copy(to.seat.position).setY(0.9);
+      await wait(350);
+      const outs = near.filter((q) => damage(q));
+      await wait(700); outs.forEach(knockOut); if (outs.length) sfx.out();
+      await wait(1700); break;
+    }
     const next = pw === 'reflect' ? S : pick(alive().filter((q) => q !== S && q !== to)) || S;
-    const dIn = bullet.userData.dir ? bullet.userData.dir.clone() : end.clone().sub(from).normalize();
     sideView(to, S);
     if (pw === 'reflect') { mirrorFx(to, from); sfx.reflect(); setBulletColor(POWERS.reflect.col); banner('🔁 ' + to.name, POWERS.reflect.col); }
     else { portalFx(to, from); sfx.redirect(); setBulletColor(POWERS.redirect.col); banner('↪️ ' + to.name, POWERS.redirect.col); }
@@ -786,18 +919,24 @@ function sideView(p, S) {
   cam.tPos.copy(T).addScaledVector(right, 2.3 * far).addScaledVector(d, -1.6 * far).setY(1.9 + (far - 1) * 0.5);
   cam.tLook.copy(T).addScaledVector(d, -0.4);
 }
+function damage(p) {
+  hitFx(p); setHeroMode(p.rig, 'hit');
+  p.hp = Math.max(0, p.hp - 50); updateTag(p); dmgPop(p, '-50%');
+  return p.hp <= 0;
+}
+function knockOut(p) {
+  p.dead = true; p.fallT = 0; p.aimT = 0; p.blaster.visible = false; updateTag(p);
+  const st = new THREE.Group();
+  for (let k = 0; k < 5; k++) { const s = new THREE.Sprite(glowMat('#ffe45c', 1)); const a = k / 5 * TAU; s.position.set(Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32); s.scale.setScalar(0.22); st.add(s); }
+  st.visible = false; p.holder.add(st); p.stars = st;
+}
 async function hitPlayer(p, by) {
   bullet.visible = false;
   sideView(p, by === p ? G.shooter : by);
-  hitFx(p); sfx.hit(); cam.shake = 0.9;
-  setHeroMode(p.rig, 'hit');
-  p.hp = Math.max(0, p.hp - 50); updateTag(p); dmgPop(p, '-50%');
-  if (p.hp <= 0) {
+  sfx.hit(); cam.shake = 0.9;
+  if (damage(p)) {
     await wait(500);
-    p.dead = true; p.fallT = 0; p.aimT = 0; p.blaster.visible = false; updateTag(p); sfx.out();
-    const st = new THREE.Group();
-    for (let k = 0; k < 5; k++) { const s = new THREE.Sprite(glowMat('#ffe45c', 1)); const a = k / 5 * TAU; s.position.set(Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32); s.scale.setScalar(0.22); st.add(s); }
-    st.visible = false; p.holder.add(st); p.stars = st;
+    knockOut(p); sfx.out();
     await wait(1500);
   } else await wait(1500);
 }
