@@ -247,7 +247,7 @@ function defaults(n) {
 }
 function renderSetup() {
   $('modes').innerHTML = '';
-  [0, 2, 3, 4, 5, 6].forEach((n) => {
+  [0, 2, 3, 4, 5, 6, 7, 8].forEach((n) => {
     const b = document.createElement('button'); b.textContent = n ? `${n} Players` : 'Solo';
     b.classList.toggle('on', setup.mode === n); b.onclick = () => { sfx.tap(); setup.mode = n; save(); renderSetup(); };
     $('modes').appendChild(b);

@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════════
-   SKY BRIDGE — every player owns a bridge. 2–6 players.
+   SKY BRIDGE — every player owns a bridge. 2–8 players.
 
    TURNS      Each player gets their own bridge, fixed before the game starts
               (one safe tile per row) and never changed while it runs. When
@@ -122,7 +122,9 @@ const HEROES = [
   { key: 'robot',     name: 'Robot',     tint: '#7b879b' },
   { key: 'zombie',    name: 'Zombie',    tint: '#4fc93f' },
   { key: 'princess',  name: 'Princess',  tint: '#ff5fa2' },
-  { key: 'robot',     name: 'Knight',    tint: '#5b8def' }
+  { key: 'robot',     name: 'Knight',    tint: '#5b8def' },
+  { key: 'zombie',    name: 'Monster',   tint: '#a855f7' },
+  { key: 'princess',  name: 'Fairy',     tint: '#f5b50b' }
 ];
 
 /* one difficulty only: normal mixes the lanes of every row */
@@ -2151,13 +2153,13 @@ function nearestSafe(p, col){
 
 function waitSpot(i, total){
   const k = i - (total - 1) / 2;
-  return new THREE.Vector3(k * 1.9, 0, START_ROW_Z + 2.0);
+  return new THREE.Vector3(k * (total > 6 ? 1.6 : 1.9), 0, START_ROW_Z + 2.0);
 }
 
 /* the second point past the bridge, where everyone waits for the rest */
 function shoreSpot(p){
   const n = state.players.length;
-  return new THREE.Vector3((p.order - (n - 1) / 2) * 1.9, 0, CROSS_ROW_Z + 1.3);
+  return new THREE.Vector3((p.order - (n - 1) / 2) * (n > 6 ? 1.6 : 1.9), 0, CROSS_ROW_Z + 1.3);
 }
 
 /* ── turn flow ───────────────────────────────────────────── */
@@ -4221,7 +4223,7 @@ function showResult(winnersIn){
 
 /* ── setup screens ───────────────────────────────────────── */
 function renderCounts(){
-  $('#counts').innerHTML = [2, 3, 4, 5, 6].map((n) =>
+  $('#counts').innerHTML = [2, 3, 4, 5, 6, 7, 8].map((n) =>
     `<button data-n="${n}" class="${state.count === n ? 'sel' : ''}">${n}</button>`
   ).join('');
   $('#counts').querySelectorAll('button').forEach((b) => {

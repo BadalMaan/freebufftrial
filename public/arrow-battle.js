@@ -14,10 +14,10 @@
 
   const WW = 4200, WH = 1500;
   const G = 820, VMIN = 420, VMAX = 2050;
-  const DMG = { 1: [50, 20], 2: [60, 30], 3: [70, 40] };     // [head, body] per team size
+  const DMG = { 1: [50, 20], 2: [60, 30], 3: [70, 40], 4: [75, 45] };     // [head, body] per team size
   const TEAM = {
-    blue: { name: 'Team Blue', dark: '#1f3f9e', ring: '#3d7bff', cloth: ['#2f80ff', '#00c2e0', '#7b5cff'] },
-    red: { name: 'Team Red', dark: '#7c1426', ring: '#ff3b4f', cloth: ['#ff2d3f', '#ff8a00', '#ff3fa4'] },
+    blue: { name: 'Team Blue', dark: '#1f3f9e', ring: '#3d7bff', cloth: ['#2f80ff', '#00c2e0', '#7b5cff', '#22c55e'] },
+    red: { name: 'Team Red', dark: '#7c1426', ring: '#ff3b4f', cloth: ['#ff2d3f', '#ff8a00', '#ff3fa4', '#facc15'] },
   };
 
   /* ── setup ─────────────────────────────────────────────── */
@@ -25,7 +25,7 @@
   const save = () => { try { localStorage.setItem('gp-arrow-setup', JSON.stringify(setup)); } catch (e) { /* fine */ } };
   function renderSetup() {
     const m = $('modes'); m.innerHTML = '';
-    [1, 2, 3].forEach((n) => { const b = document.createElement('button'); b.textContent = `${n} vs ${n}`; b.className = setup.n === n ? 'on' : ''; b.onclick = () => { setup.n = n; save(); renderSetup(); }; m.appendChild(b); });
+    [1, 2, 3, 4].forEach((n) => { const b = document.createElement('button'); b.textContent = `${n} vs ${n}`; b.className = setup.n === n ? 'on' : ''; b.onclick = () => { setup.n = n; save(); renderSetup(); }; m.appendChild(b); });
     ['blue', 'red'].forEach((t) => {
       const box = $(t === 'blue' ? 'nb' : 'nr'); box.innerHTML = '';
       for (let i = 0; i < setup.n; i++) {
@@ -47,7 +47,7 @@
     const x0 = side === 'blue' ? 330 : WW - 330 - 1250, span = 1250, w = span / n;
     // the one furthest back stands highest and the one nearest the middle lowest,
     // so nobody stands in a teammate's way
-    const heights = n === 3 ? [rand(330, 410), rand(580, 650), rand(830, 900)] : [rand(380, 470), rand(780, 870)];
+    const heights = n === 4 ? [rand(310, 370), rand(500, 560), rand(680, 740), rand(840, 890)] : n === 3 ? [rand(330, 410), rand(580, 650), rand(830, 900)] : [rand(380, 470), rand(780, 870)];
     const isl = Array.from({ length: n }, (_, i) => {
       const x = x0 + w * i + rand(140, Math.max(160, w - 140));
       return { x, y: rand(520, 820), w: rand(190, 240), d: rand(120, 170), seed: Math.random() * 100 };
@@ -71,6 +71,7 @@
     S.order = []; for (let i = 0; i < n; i++) S.order.push(B[i], R[i]);
     S.arrows = []; S.fx = []; S.pops = []; S.turn = -1; S.lastTeam = null; S.ptr = { blue: -1, red: -1 }; S.aim = null; S.fly = null;
     buildHud();
+    document.body.classList.toggle('four', n === 4);
     $('setup').hidden = true; $('over').hidden = true; $('tb').hidden = $('tr').hidden = false;
     S.phase = 'aim';
     S.cam.x = B[0].x + 300; S.cam.y = B[0].y - 100;

@@ -35,7 +35,8 @@
   /* ── setup ─────────────────────────────── */
   #setup h1 { font-size: clamp(44px, 9vw, 74px); line-height: .9; font-weight: 800; letter-spacing: 1px; margin-bottom: 18px;
     background: linear-gradient(180deg, #ff5d9e, #8a3df0); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #fff) drop-shadow(0 8px 12px rgba(138,61,240,.25)); }
-  #count { display: flex; gap: 10px; margin-bottom: 16px; }
+  #count { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  @media (max-width: 520px) { #count { gap: 6px; } #count button { width: 42px; height: 46px; font-size: 22px; border-radius: 14px; } }
   #count button { width: 54px; height: 54px; border-radius: 18px; font-size: 26px; font-weight: 800; background: #fff; box-shadow: 0 0 0 2px #eadcf5, 0 6px 12px -8px rgba(60,20,90,.4); transition: transform .15s; }
   #count button.on { color: #fff; background: linear-gradient(180deg, #a565ff, #7a35e0); box-shadow: 0 4px 0 #5520a8; transform: translateY(-2px); }
   #names { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 10px 14px; margin-bottom: 22px; }
@@ -199,7 +200,7 @@
     'M12 2v5 M12 17v5 M2 12h5 M17 12h5 M5 5l3.5 3.5 M15.5 15.5L19 19 M5 19l3.5-3.5 M15.5 8.5L19 5', // spark
   ];
   const ICONS = ICON_PATHS.map((d) => `<svg class="ico" viewBox="0 0 24 24"><path d="${d}"/></svg>`);
-  const COLORS = [['#ff7aa8', '#e2397b'], ['#5ab8ff', '#2878e0'], ['#ffb547', '#f07c10'], ['#6ad49a', '#22a35f'], ['#b07aff', '#7a3ee6'], ['#ff8a6a', '#e0482a']];
+  const COLORS = [['#ff7aa8', '#e2397b'], ['#5ab8ff', '#2878e0'], ['#ffb547', '#f07c10'], ['#6ad49a', '#22a35f'], ['#b07aff', '#7a3ee6'], ['#ff8a6a', '#e0482a'], ['#4fd6d0', '#15a39c'], ['#f7d154', '#d4a20f']];
   // [category, [word, emoji], ...]
   const SETS = [
     ['Drink', ['Tea', '🍵'], ['Milk', '🥛'], ['Juice', '🧃'], ['Coffee', '☕'], ['Water', '💧'], ['Lassi', '🥤']],
@@ -238,7 +239,8 @@
   ];
 
   const KEY = 'gp-imposter-setup';
-  const setup = Object.assign({ n: 4, names: [], icons: [0, 1, 2, 3, 6, 5] }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  const setup = Object.assign({ n: 4, names: [], icons: [0, 1, 2, 3, 6, 5, 4, 7] }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
+  for (let i = 0; i < 8; i++) if (setup.icons[i] == null) setup.icons[i] = i;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(setup)); } catch (e) { /* fine */ } };
   const show = (id) => ['setup', 'flip', 'all', 'final'].forEach((s) => { $(s).hidden = s !== id; });
 
@@ -261,7 +263,7 @@
   /* ── setup ─────────────────────────────── */
   function renderSetup() {
     $('count').innerHTML = '';
-    for (let n = 3; n <= 6; n++) {
+    for (let n = 3; n <= 8; n++) {
       const b = document.createElement('button'); b.textContent = n; b.classList.toggle('on', n === setup.n);
       b.onclick = () => { sfx.tap(); setup.n = n; save(); renderSetup(); };
       $('count').appendChild(b);

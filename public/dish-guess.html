@@ -140,7 +140,7 @@
   .sheet h2{font-family:'Baloo 2','Trebuchet MS',system-ui,sans-serif;font-size:40px;font-weight:800;line-height:1}
   .sheet .sub{color:var(--muted);font-weight:700;margin-top:6px}
   .lbl{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--muted);text-transform:uppercase;margin:22px 0 10px}
-  .count{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .count{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
   .count button{height:58px;border-radius:16px;font-family:'Baloo 2','Trebuchet MS',system-ui,sans-serif;font-size:26px;font-weight:800;background:#f1f5f9;box-shadow:0 0 0 2px #e2e8f0 inset;transition:all .2s cubic-bezier(.3,1.5,.5,1)}
   .count button:hover{transform:translateY(-2px)}
   .count button.on{color:#fff;background:linear-gradient(150deg,#2f80ff,#1257c9);box-shadow:0 10px 20px -8px rgba(18,87,201,.75);transform:scale(1.05)}
@@ -432,6 +432,7 @@ const PLAYER_STYLE = [
   { emoji: '🦁', c1: '#3b82f6', c2: '#1d4ed8' }, { emoji: '🐯', c1: '#f97316', c2: '#c2410c' },
   { emoji: '🦊', c1: '#a855f7', c2: '#7e22ce' }, { emoji: '🐼', c1: '#10b981', c2: '#047857' },
   { emoji: '🐸', c1: '#ec4899', c2: '#be185d' }, { emoji: '🐵', c1: '#eab308', c2: '#a16207' },
+  { emoji: '🐨', c1: '#06b6d4', c2: '#0e7490' }, { emoji: '🐰', c1: '#ef4444', c2: '#b91c1c' },
 ];
 const POINTS_FIRST = 10, POINTS_SECOND = 5;
 
@@ -517,7 +518,7 @@ function ensurePlayers(n) {
 }
 function renderSetup() {
   const cb = $('countBtns'); cb.innerHTML = '';
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 8; i++) {
     const b = document.createElement('button'); b.textContent = i; b.className = i === state.count ? 'on' : '';
     b.onclick = () => { state.count = i; ensurePlayers(i); Sound.tick(); renderSetup(); };
     cb.appendChild(b);

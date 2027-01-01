@@ -1,5 +1,5 @@
 /* ══════════════════════════════════════════════════════════════════
-   CAR RACE — up to 6 players, 12 cars, 6 maps.
+   CAR RACE — up to 8 players, 12 cars, 6 maps.
    Every gate is a wall of doors, one per lane (painted "?" walls, ice
    blocks, walls of fire or wooden crates): tap a door. Behind the painted
    walls traps hide a hazard (cutters, hammers, spikes, fire, crusher). Pick a lane: a clear
@@ -33,7 +33,7 @@ const CARS = [
 ];
 CARS.forEach((c) => { c.url = `/models/cars-race/${c.id}.glb`; c.img = `/images/race-cars/${c.id}.png?v=2`; });
 
-const COLORS = ['#2f7cf6', '#ef4444', '#16a34a', '#f59e0b', '#9333ea', '#ec4899'];
+const COLORS = ['#2f7cf6', '#ef4444', '#16a34a', '#f59e0b', '#9333ea', '#ec4899', '#0d9488', '#a16207'];
 const MAPS = [
   { id: 'bridge', name: 'Sea Bridge' },
   { id: 'city', name: 'City' },
@@ -52,17 +52,19 @@ const X0 = 40;           // first gate
 const ROAD_W = 22, RH = ROAD_W / 2, EDGE = 9.6;
 let LANES = 4, LANE = 2 * EDGE / 4;
 let FINX = X0 + (NG - 1) * GAP + 42, PODX = FINX + 95;
-function setLanes(n) { LANES = n; LANE = 2 * EDGE / n; NG = n === 3 ? 9 : 7; FINX = X0 + (NG - 1) * GAP + 42; PODX = FINX + 95; }
+function setLanes(n) { LANES = n; LANE = 2 * EDGE / n; NG = Math.min(NG_MAX, Math.max(5, +setup.levels || 9)); FINX = X0 + (NG - 1) * GAP + 42; PODX = FINX + 95; }
 const ROAD_START = -90, ROAD_END = X0 + (NG_MAX - 1) * GAP + 42 + 175, ROAD_LEN = ROAD_END - ROAD_START;
 const gateX = (i) => X0 + i * GAP;
 const laneZ = (i) => (i - (LANES - 1) / 2) * LANE;
 
 /* ── saved setup ──────────────────────────────────────────────────── */
 const SAVE_KEY = 'gp-car-race-v1';
-const setup = Object.assign({ count: 2, names: [], cars: [0, 1, 2, 3, 4, 5], map: 0, mode: 'easy' }, (() => {
+const setup = Object.assign({ count: 2, names: [], cars: [0, 1, 2, 3, 4, 5, 6, 7], map: 0, mode: 'easy', levels: 9 }, (() => {
   try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; }
 })());
-for (let i = 0; i < 6; i++) if (!setup.names[i]) setup.names[i] = 'Player ' + (i + 1);
+for (let i = 0; i < 8; i++) if (!setup.names[i]) setup.names[i] = 'Player ' + (i + 1);
+for (let i = 0; i < 8; i++) if (setup.cars[i] == null || setup.cars.slice(0, i).includes(setup.cars[i])) setup.cars[i] = CARS.findIndex((_, k) => !setup.cars.slice(0, i).includes(k));
+if (![5, 6, 7, 8, 9].includes(setup.levels)) setup.levels = 9;
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(setup)); } catch (e) { /* private mode */ } };
 
 /* ── renderer ─────────────────────────────────────────────────────── */
@@ -694,7 +696,7 @@ function numberTex(n, bg, fg = '#ffffff') {
 }
 const PODIUM_BASE = 0.4;
 const PODIUM_STEPS = [{ z: 0, h: 2.7, c: ['#ffe27a', '#f2b300'] }, { z: -6.4, h: 1.9, c: ['#eef3f8', '#aab8c8'] }, { z: 6.4, h: 1.2, c: ['#ffc58f', '#cf7a35'] }];
-const PODIUM_FRONT = [-6.6, 0, 6.6];
+const PODIUM_FRONT = [-6.6, 0, 6.6, -12, 12];
 function podiumSpot(r) {
   if (r < 3) { const st = PODIUM_STEPS[r]; return new THREE.Vector3(PODX, PODIUM_BASE + st.h, st.z); }
   return new THREE.Vector3(PODX - 11, 0.32, PODIUM_FRONT[r - 3]);
@@ -1166,6 +1168,7 @@ function standings() {
 }
 function renderHud() {
   const order = standings();
+  $('#board').classList.toggle('many', G.players.length > 6);
   $('#board').innerHTML = order.map((i, r) => {
     const p = G.players[i], cls = p.power > 55 ? '' : p.power > 25 ? 'mid' : 'low';
     return `<div class="row ${i === G.turn ? 'now' : ''} ${p.out ? 'out' : ''}" style="--c:${p.color}"><span class="rk">${r + 1}</span><b>${esc(p.name)}</b><div class="pw ${cls}"><i style="width:${p.power}%"></i><span>${p.out ? '🔧' : p.power + '%'}</span></div></div>`;
@@ -1859,7 +1862,7 @@ function makePlan(others = []) {
 /* the map is built (and its shaders warmed up) while the players are still
    choosing, so RACE starts at once; only the road blocks are new each race */
 let worldKey = '', baseAnimated = 0, blocksGroup = null, prepTimer = 0;
-const wantKey = () => String(setup.map);
+const wantKey = () => setup.map + ':' + setup.levels;
 function prepareWorld() {
   clearTimeout(prepTimer);
   if (worldKey === wantKey()) return;
@@ -1979,7 +1982,8 @@ function quitRace() {
 /* ── setup screen ─────────────────────────────────────────────────── */
 let pickFor = -1;
 function renderSetup() {
-  $('#count').innerHTML = [2, 3, 4, 5, 6].map((n) => `<button class="${n === setup.count ? 'on' : ''}" data-n="${n}">${n}</button>`).join('');
+  $('#levels').innerHTML = [5, 6, 7, 8, 9].map((n) => `<button class="${n === setup.levels ? 'on' : ''}" data-lv="${n}">🏁 ${n}</button>`).join('');
+  $('#count').innerHTML = [2, 3, 4, 5, 6, 7, 8].map((n) => `<button class="${n === setup.count ? 'on' : ''}" data-n="${n}">${n}</button>`).join('');
   $('#players').innerHTML = Array.from({ length: setup.count }, (_, i) => `
     <div class="pl" style="--c:${COLORS[i]}">
       <button class="car-btn" data-pick="${i}" style="background-image:url(${CARS[setup.cars[i]].img})" title="${esc(CARS[setup.cars[i]].name)}"></button>
@@ -2021,6 +2025,7 @@ $('#cars').addEventListener('click', (e) => {
 });
 $('#picker').addEventListener('click', (e) => { if (e.target.id === 'picker') $('#picker').hidden = true; });
 $('#maps').addEventListener('click', (e) => { const b = e.target.closest('[data-map]'); if (!b) return; setup.map = +b.dataset.map; save(); renderSetup(); sfx.tap(); schedulePrepare(); });
+$('#levels').addEventListener('click', (e) => { const b = e.target.closest('[data-lv]'); if (!b) return; setup.levels = +b.dataset.lv; save(); renderSetup(); sfx.tap(); schedulePrepare(); });
 $('#go').addEventListener('click', startRace);
 $('#quit').addEventListener('click', quitRace);
 $('#again').addEventListener('click', startRace);

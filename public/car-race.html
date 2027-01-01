@@ -68,6 +68,13 @@
     font-size: 22px; font-weight: 900; box-shadow: 0 4px 0 #d3e4f6;
   }
   .count button.on { background: linear-gradient(160deg, #ffb547, #ff8a1f); color: #fff; box-shadow: 0 4px 0 #c9620b; }
+  .count { flex-wrap: wrap; }
+  .count.levels button { width: auto; min-width: 64px; padding: 0 12px; font-size: 19px; }
+  .board.many { gap: 4px; }
+  .board.many .row { padding: 4px 9px; }
+  .board.many .row b { font-size: 13px; }
+  .board.many .row .pw { height: 9px; }
+  @media (max-width: 760px) { .count { gap: 5px; } .count button { width: 37px; height: 44px; font-size: 18px; border-radius: 12px; } .count.levels button { min-width: 50px; padding: 0 6px; font-size: 14px; } }
   .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
   .pl {
     display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 18px;
@@ -261,6 +268,7 @@
   <div class="card">
     
     <div class="count" id="count"></div>
+    <div class="count levels" id="levels"></div>
     <div class="players" id="players"></div>
   </div>
   <div class="card"><div class="maps" id="maps"></div></div>
@@ -276,7 +284,7 @@
   <div class="turn" id="turn"><img id="turnImg" alt=""><span id="turnName"></span><span id="turnStreak"></span></div>
   <div class="track" id="track"></div>
   <div class="board" id="board"></div>
-  <div class="lvl" id="lvl">1 / 9</div>
+  <div class="lvl" id="lvl"></div>
   <div class="lanes" id="lanes">
     <button data-lane="0" style="--a:#ff8a8a;--b:#ef4444;--s:#b42323">1</button>
     <button data-lane="1" style="--a:#ffd45a;--b:#f5a30b;--s:#b97706">2</button>
